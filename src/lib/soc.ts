@@ -149,7 +149,6 @@ export const getCheckAttempt = (id: string, n: number) => api.get<{ review: Chec
  * mark. The practice queues gate nothing; the SOC 101 certificate needs CAP and L1 passed (QUEUE_SPEC.md J).
  * An alert arrives as Wazuh wrote it: every call below passes `keep: "alert"`, so its field names are not camelCased.
  */
-export type QVerdict = Exclude<Verdict, "IND">;
 /** One alert's three decisions: verdict, priority, what settles it (a cause key). Any may be null. */
 export type QAnswer = [string | null, string | null, string | null];
 export interface QueueLive extends CheckSitting { /** The part (capstone day) that is open. */ part: number }
@@ -172,7 +171,13 @@ export interface QueueClient {
   sites: { site: string; code: string; role: string; utcOffset: string; officeHoursUtc: string; network: string }[];
   agents: { id: string; name: string; ip: string; what: string }[];
   devices: { host: string; ip: string; role: string; product: string }[];
-  ops?: { change_windows?: string[]; scanners?: string[]; service_accounts?: string[]; travel?: string[]; known_noise?: string[] };
+  /** Fresh practice sets only (docs/range/FRESH_SETS.md): what the client's own systems say was planned. */
+  records?: {
+    changes: { ref: string; windowUtc: string; who: string; what: string }[];
+    travel: { ref: string; who: string; where: string; dates: string }[];
+    scanners: { name: string; address: string; schedule: string }[];
+    serviceAccounts: { name: string; runs: string; from: string }[];
+  };
 }
 /** A Wazuh 4.14 alert, unchanged. Only what the screen names is typed; the rest is walked as leaves. */
 export interface WazuhAlert {
@@ -184,7 +189,7 @@ export interface QueueAlert { /** "TQ1-07": the alert's name everywhere. */ ref:
 export interface QueueSet<A extends QueueAlert = QueueAlert> { id: string; client: QueueClient; alerts: A[] }
 /** The open part only. `causes` is key then label, in screen order. */
 export interface QueuePaper extends QueueLive {
-  partsDone: number[]; verdicts: QVerdict[]; priorities: string[]; causes: [string, string][]; note: { minWords: number } | null;
+  partsDone: number[]; /** IND is in it only for a fresh practice set, with its cause "unsettled". */ verdicts: Verdict[]; priorities: string[]; causes: [string, string][]; note: { minWords: number } | null;
   sets: QueueSet[]; draft: { answers: Record<string, QAnswer>; note: string };
 }
 export interface QueueReviewAlert extends QueueAlert { answer: QAnswer; key: { verdict: string; priority: string; cause: string }; right: [boolean, boolean, boolean]; points: number; reason: string; evidence: string; step: string | null }

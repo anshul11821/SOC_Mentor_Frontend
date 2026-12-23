@@ -131,7 +131,7 @@ You stay signed in for 7 days, then sign in again. After 10 failed sign-ins for 
     // Added 22 Dec 2026 with the page app/app/lab/page.tsx. Nothing here is enforced by code: the lab is outside the app.
     id: "lab",
     title: "The home lab (optional)",
-    md: `Most desk steps check your answer against a key. A few ask you to type a search and run it over a table of events: the step scores on whether your search returns the right rows. The **Home Lab** page, in the menu under Reference, goes further: you install Wazuh, a free SIEM, on your own computer, load the alerts of the two practice triage queues into it and answer questions by writing the searches yourself.
+    md: `Most desk steps check your answer against a key. A few ask you to type a search and run it over a table of events: the step scores on whether your search returns the right rows. The **Home Lab** page, in the menu under Reference, goes further: you install Wazuh, a free SIEM, on your own computer, load the alerts of two practice triage sets into it and answer questions by writing the searches yourself.
 
 - **It is optional and not marked.** No task, queue, exam or certificate needs it, and nothing you do in it is sent to SOC Mentor.
 - **It needs a capable computer.** The Wazuh documentation asks for at least 8 GB of memory, 4 processor cores and 50 GB of disk.

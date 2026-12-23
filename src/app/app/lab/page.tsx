@@ -247,7 +247,7 @@ export default function LabPage() {
                   <li><strong className="font-semibold text-slate-900">On your own computer.</strong> SOC Mentor does not host a SIEM. You install one, use it and remove it.</li>
                   <li><strong className="font-semibold text-slate-900">Time in a real tool.</strong> On the desk the evidence is laid out for you. Here you write each search, get too much or nothing, and fix it.</li>
                   <li>
-                    <strong className="font-semibold text-slate-900">The two practice alert sets.</strong> {A.client.count} alerts
+                    <strong className="font-semibold text-slate-900">Two practice alert sets.</strong> {A.client.count} alerts
                     from {NAMES.cloudtech} dated {(F("client").days as string[]).join(", ")} 2027 and {F("client").other} from {NAMES.metro} dated {(F("client").otherDays as string[]).join(", ")} 2027.
                     No exam or capstone alert is in the file.
                   </li>

@@ -5,7 +5,7 @@ import { Icon } from "@/components/icon";
 import { MachineTag } from "@/components/app/page-bits";
 import { OrgBadge } from "@/components/org-badge";
 import { ApiError } from "@/lib/api";
-import { VERDICTS, VERDICT_MEANS, draftQueue, getQueue, getQueueAttempt, startQueue, submitQueue, type LabSummary, type QAnswer, type QVerdict, type QueueAlert, type QueueClient, type QueueCondition, type QueueNote, type QueuePaper, type QueueReview, type QueueReviewAlert, type QueueSend, type QueueSet, type QueueSummary, type WazuhAlert } from "@/lib/soc";
+import { VERDICTS, VERDICT_MEANS, draftQueue, getQueue, getQueueAttempt, startQueue, submitQueue, type LabSummary, type QAnswer, type Verdict, type QueueAlert, type QueueClient, type QueueCondition, type QueueNote, type QueuePaper, type QueueReview, type QueueReviewAlert, type QueueSend, type QueueSet, type QueueSummary, type WazuhAlert } from "@/lib/soc";
 import { fmtDate } from "@/lib/record";
 import { useDesk } from "./desk-context";
 
@@ -66,8 +66,12 @@ const CAUSES: [string, string][] = [
   ["duplicate", "A duplicate of another alert, raised by a second sensor"], ["noisy_rule", "A known noisy rule firing on normal activity"],
   ["broken_rule", "A broken rule that fires on everything"], ["user_error", "An ordinary user mistake"], ["business_normal", "Normal business activity for this client"],
 ];
+/** The one cause that goes with Indeterminate. Only a fresh practice set offers the pair (backend queues.UNSETTLED), so it is not among the ten. */
+const UNSETTLED: [string, string] = ["unsettled", "Nothing on this screen settles it: escalate"];
+/** As VERDICT_MEANS, but a practice queue is untimed: "in the time allowed" would not be true here. */
+const meansOf = (k: Verdict) => (k === "IND" ? "Nothing on this screen settles it: someone else has the missing fact." : VERDICT_MEANS[k]);
 const verdictName = (v: string | null) => VERDICTS.find(([k]) => k === v)?.[1] ?? "Not decided";
-const causeName = (c: string | null, list = CAUSES) => list.find(([k]) => k === c)?.[1] ?? "Not decided";
+const causeName = (c: string | null, list = [...CAUSES, UNSETTLED]) => list.find(([k]) => k === c)?.[1] ?? "Not decided";
 
 // ── Reading an alert ─────────────────────────────────────────────────────────────────────────────────────────────────
 /** Wazuh writes "+0000"; a date needs "+00:00". The alert's time in UTC, or the text as it came when it is not a date. */
@@ -131,6 +135,41 @@ function Dot({ m }: { m: RowMark }) {
   return <span className={`relative block h-3.5 w-3.5 shrink-0 overflow-hidden rounded-full border-[1.5px] ${m === "empty" ? "border-[#aab7d6] bg-white" : "border-[var(--accent)] bg-white"}`}><span className={`absolute inset-y-0 left-0 bg-[var(--accent)] ${m === "full" ? "w-full" : m === "half" ? "w-1/2" : "w-0"}`} /><span className="sr-only">{m === "full" ? "decided" : m === "half" ? "partly decided" : "not decided"}</span></span>;
 }
 
+/** What the client's own systems say was planned, beside the alert it may or may not explain. Fresh practice sets only. */
+function ClientRecords({ r, id }: { r: NonNullable<QueueClient["records"]>; id: string }) {
+  const lists: [string, { id: string; when: string; who: string; what?: string }[]][] = [
+    ["Change calendar (UTC)", r.changes.map((x) => ({ id: x.ref, when: x.windowUtc, who: x.who, what: x.what }))],
+    ["Travel notices", r.travel.map((x) => ({ id: x.ref, when: x.dates, who: x.who, what: x.where }))],
+    ["Service accounts", r.serviceAccounts.map((x) => ({ id: x.name, when: "", who: x.runs, what: `From ${x.from}` }))],
+    ["Approved scanners", r.scanners.map((x) => ({ id: x.name, when: x.address, who: x.schedule }))],
+  ];
+  return (
+    <section data-q-records aria-labelledby={`${id}-rec`} className="mt-5">
+      <h3 id={`${id}-rec`} className="m-0 text-[14px] font-semibold text-slate-900">Client records</h3>
+      <p className="m-0 mt-0.5 text-[12px] leading-[1.5] text-slate-600">What the client planned or approved. Compare the time, the host and the person with the alert before you rely on a record.</p>
+      <div className="mt-2 grid items-start gap-2 @[1160px]:grid-cols-2">
+        {lists.map(([name, rows]) => (
+          <details key={name} open className="group/r min-w-0 rounded-lg border border-slate-200 bg-white">
+            <summary className="focus-ring flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-[13px] font-medium text-[#0d1526] max-md:min-h-11 [&::-webkit-details-marker]:hidden">
+              {name}<span className="font-mono text-[12px] font-normal text-slate-600">{rows.length}</span>
+              <Icon name="chevronDown" size={14} className="ml-auto shrink-0 text-[#586688] transition-transform duration-150 group-open/r:rotate-180" />
+            </summary>
+            <ul className="m-0 list-none border-t border-slate-200 px-3 py-0 text-[12.5px] leading-[1.45] text-slate-700">
+              {rows.map((x) => (
+                <li key={x.id} className="border-b border-slate-200 py-2 [overflow-wrap:anywhere] last:border-b-0">
+                  <p className="m-0 flex flex-wrap items-baseline justify-between gap-x-3 font-mono text-[12px] text-[#0d1526]"><span className="font-semibold">{x.id}</span>{x.when && <span>{x.when}</span>}</p>
+                  <p className="m-0 mt-0.5 text-[#0d1526]">{x.who}</p>
+                  {x.what && <p className="m-0">{x.what}</p>}
+                </li>
+              ))}
+            </ul>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** The client, folded: the name and what it does are open, the rest is one click each. Only what the build may show (QUEUE_SPEC.md A3). */
 /** `bare`: the opener says only what it does, for a page that already shows the badge, name and industry above it. */
 export function ClientCard({ c, open = false, bare = false }: { c: QueueClient; open?: boolean; bare?: boolean }) {
@@ -157,7 +196,6 @@ export function ClientCard({ c, open = false, bare = false }: { c: QueueClient; 
       {fold("Domains", 2, <dl className={body}><div><dt className="inline text-slate-500">Internal </dt><dd className={`m-0 inline break-all ${mono}`}>{c.domains.internal}</dd></div><div><dt className="inline text-slate-500">Public </dt><dd className={`m-0 inline break-all ${mono}`}>{c.domains.public}</dd></div></dl>)}
       {fold("Agents", c.agents.length, <ul className={body}>{c.agents.map((a) => <li key={a.id}><span className={mono}>{a.id} {a.name}</span> <span className={`${mono} text-slate-600`}>{a.ip}</span><br />{a.what}</li>)}</ul>)}
       {fold("Devices", c.devices.length, <ul className={body}>{c.devices.map((d) => <li key={d.host + d.ip}><span className={mono}>{d.host}</span> <span className={`${mono} text-slate-600`}>{d.ip}</span><br />{d.role}{d.product ? `, ${d.product}` : ""}</li>)}</ul>)}
-      {c.ops && (() => { const entries: [string, string[]][] = ([["Change windows", c.ops.change_windows], ["Vulnerability scanners", c.ops.scanners], ["Service accounts", c.ops.service_accounts], ["Travel and VPN", c.ops.travel], ["Known noisy rules", c.ops.known_noise]] as const).filter((e): e is [string, string[]] => !!e[1]?.length); return entries.length ? fold("Operational context", entries.reduce((n, e) => n + e[1].length, 0), <dl className={body}>{entries.map(([k, vs]) => <div key={k}><dt className="font-medium text-[#0d1526]">{k}</dt>{vs.map((v, i) => <dd key={i} className="m-0">{v}</dd>)}</div>)}</dl>) : null; })()}
       {fold("Systems, data and rules", null, (
         <dl className={body}>
           {([["On site", c.systemsOnSite], ["In the cloud", c.systemsCloud], ["Data it holds", c.data], ["Regulator", c.regulator], ["Regulator's rules", c.regulatorRules], ["Standards", c.standards]] as const).map(([k, v]) => <div key={k}><dt className="font-medium text-[#0d1526]">{k}</dt><dd className="m-0">{v}</dd></div>)}
@@ -352,6 +390,7 @@ function Triage({ id, sets, markOf, top, stickyTop, side, noteSide, listHead, no
               </ul>
             )}
           </section>
+          {e.set.client.records && <ClientRecords r={e.set.client.records} id={id} />}
         </section>
 
         {/* ── The side column: the decisions (or the key), or the handover note ── */}
@@ -387,7 +426,8 @@ function rules(q: QueueSummary): [string, React.ReactNode][] {
     ["alertTriangle", "True positives are seeded far more often here than a real shift would show, on purpose, so that a short queue can be graded. Most alerts are still not attacks."],
     ["sparkle", <>The alerts are AI-written training data, not a real organisation&rsquo;s logs. <MachineTag>AI-written training data</MachineTag></>],
     ["target", `Passed at ${q.passRule}${exam ? " You are right on hostile or not when you call an alert a true positive exactly when the key does. Choosing benign true positive where the key says false positive, or the other way round, does not count against you there." : ""}${exam || cap ? " A high-severity true positive is one the key marks P1 or P2." : ""}`],
-    ["refresh", q.attemptsAllowed === null ? "No time limit, and you can take it as often as you like. Every attempt is the same alerts. Your best is kept." : `At most ${sittings(q.attemptsAllowed, q)}, the same alerts each time. Your best is kept.`],
+    ...(q.kind === "practice" ? [["clipboard", "Some sets come with the client's records: planned changes, travel, service accounts and approved scanners. They are under each alert. A record explains an alert only if the time, the host and the person all match."] as [string, React.ReactNode]] : []),
+    ["refresh", q.attemptsAllowed === null ? "No time limit, and you can take it as often as you like. A retake may bring a different set of alerts: each client has two, served in turn. Your best is kept." : `At most ${sittings(q.attemptsAllowed, q)}, the same alerts each time. Your best is kept.`],
     ["save", `Your decisions are saved as you make them, so you can close the page and come back${exam ? ". The clock keeps running." : "."}`],
     ["checkCircle", `Marked against an answer key the moment you submit. ${exam ? "The answers stay hidden until you pass or use your last sitting." : cap ? "You see each day's score at once; the answers for all three days open when day 3 is submitted, because one attack runs through them." : "You then see the key's answer and its reason for every alert."}`],
     ["chart", exam || cap
@@ -407,16 +447,19 @@ export function conditionText(x: QueueCondition): string {
 
 /** Your answer beside the key's, one decision a line: a green tick or an amber mark. */
 function Compare({ r, causes }: { r: QueueReviewAlert; causes?: [string, string][] }) {
-  const line = (label: string, i: 0 | 1 | 2, name: (v: string | null) => string) => (
+  const line = (label: string, i: 0 | 1 | 2, name: (v: string | null) => string) => {
+    const keyed = [r.key.verdict, r.key.priority, r.key.cause][i];
+    return (
     <div className="grid grid-cols-[16px_minmax(0,1fr)] gap-x-2 border-b border-[var(--frame-hair)] py-2 last:border-b-0">
       <span className={`mt-0.5 grid h-4 w-4 place-items-center rounded-full text-white ${r.right[i] ? "bg-emerald-600" : "bg-amber-500"}`}><Icon name={r.right[i] ? "check" : "minus"} size={10} strokeWidth={3.5} /></span>
       <div className="min-w-0 text-[13px] leading-[1.45]">
         <p className={`m-0 text-[12px] font-semibold ${r.right[i] ? "text-emerald-700" : "text-amber-800"}`}>{label}: {r.right[i] ? "right" : r.answer[i] === null ? "not decided" : "not right"}, {r.right[i] ? (i === 0 ? 60 : 20) : 0} of {i === 0 ? 60 : 20}</p>
         <p className="m-0 mt-0.5 text-slate-700"><span className="text-slate-500">Your answer: </span>{name(r.answer[i])}</p>
-        {!r.right[i] && <p className="m-0 text-[#0d1526]"><span className="text-slate-500">The key: </span><span className="font-medium">{name(([r.key.verdict, r.key.priority, r.key.cause] as const)[i])}</span></p>}
+        {r.answer[i] !== keyed && <p className="m-0 text-[#0d1526]"><span className="text-slate-500">The key: </span><span className="font-medium">{name(keyed)}</span>{r.right[i] && <span className="block text-slate-700">Your answer is accepted as well.</span>}</p>}
       </div>
     </div>
-  );
+    );
+  };
   return (
     <div data-q-compare={r.ref}>
       <p className={sideLabel}>Alert {r.ref}: your answer and the key</p>
@@ -696,7 +739,7 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
                   <div className="grid gap-1.5">{paper.verdicts.map((k) => (
                     <label key={k} data-q-verdict={k} className={radio(v === k)}>
                       <input type="radio" name={`${id}-${e.ref}-v`} checked={v === k} onChange={() => decide(e.ref, 0, k)} className="mt-[2px] h-4 w-4 shrink-0 accent-[var(--accent)] outline-none" />
-                      <span className="min-w-0"><span className="block font-medium">{verdictName(k)}</span><span className="block text-[12px] text-slate-600">{VERDICT_MEANS[k as QVerdict]}</span></span>
+                      <span className="min-w-0"><span className="block font-medium">{verdictName(k)}</span><span className="block text-[12px] text-slate-600">{meansOf(k)}</span></span>
                     </label>
                   ))}</div>
                 </fieldset>
@@ -913,7 +956,7 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
           <dl className="m-0 mt-3 overflow-hidden rounded-lg border border-slate-200 text-[13px] leading-[1.5]">
             <div className="border-b border-slate-200 bg-white px-3 py-2.5">
               <dt className="font-semibold text-slate-900">1. Verdict</dt>
-              <dd className="m-0 mt-1 grid gap-1">{VERDICTS.filter(([k]) => k !== "IND").map(([k, name]) => <span key={k} className="grid grid-cols-[38px_minmax(0,1fr)] gap-x-2"><span className="font-mono font-semibold text-sky-800">{k}</span><span className="text-slate-700"><span className="font-medium text-slate-900">{name}.</span> {VERDICT_MEANS[k]}</span></span>)}</dd>
+              <dd className="m-0 mt-1 grid gap-1">{VERDICTS.filter(([k]) => k !== "IND" || queue.kind === "practice").map(([k, name]) => <span key={k} className="grid grid-cols-[38px_minmax(0,1fr)] gap-x-2"><span className="font-mono font-semibold text-sky-800">{k}</span><span className="text-slate-700"><span className="font-medium text-slate-900">{name}.</span> {meansOf(k)}{k === "IND" && " Only some alert sets offer it; the form shows it when yours does."}</span></span>)}</dd>
             </div>
             <div className="border-b border-slate-200 bg-white px-3 py-2.5">
               <dt className="font-semibold text-slate-900">2. Priority</dt>
@@ -921,7 +964,7 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
             </div>
             <div className="bg-white px-3 py-2.5">
               <dt className="font-semibold text-slate-900">3. What settles it</dt>
-              <dd className="m-0 mt-1 text-slate-700">The one cause that explains the alert, from a list of ten: {CAUSES.map(([, n]) => n.charAt(0).toLowerCase() + n.slice(1)).join("; ")}.</dd>
+              <dd className="m-0 mt-1 text-slate-700">The one cause that explains the alert, from a list of ten: {CAUSES.map(([, n]) => n.charAt(0).toLowerCase() + n.slice(1)).join("; ")}.{queue.kind === "practice" && ` A set that offers Indeterminate adds one more for it: ${UNSETTLED[1].charAt(0).toLowerCase() + UNSETTLED[1].slice(1)}.`}</dd>
             </div>
           </dl>
         </section>
@@ -967,5 +1010,6 @@ export function demo(): void {
   // The exam is judged on hostile or not; a sitting marked before 22 Dec 2026 has no such figure and falls back to verdict accuracy.
   console.assert(queueBest({ ...q, bestHostile: 95 }) === 95 && queueBest({ ...q, bestHostile: null }) === 70 && queueBest({ ...q, kind: "capstone" }) === 60, "queue best");
   console.assert(conditionText({ key: "points", ok: false, got: 1919, of: 2400, needs: 80 }) === "Points: 1,919 of 2,400 (79%). Needs 80%. Not met." && conditionText({ key: "missed", ok: true, got: 0, of: null, needs: 0 }) === "High-severity true positives missed: 0. Needs none. Met.", "condition lines");
+  console.assert(causeName("unsettled") === UNSETTLED[1] && verdictName("IND") === "Indeterminate" && causeName(null) === "Not decided", "the fourth verdict");
   console.info("queue-screen demo: ran");
 }
