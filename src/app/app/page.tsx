@@ -158,7 +158,7 @@ export default function Dashboard() {
   const n = d.next;
 
   return (
-    <div className="page-shell !pb-36">
+    <div className="page-shell">
       <header>
         <h1 className={PAGE_TITLE}>Good to see you, {first}.</h1>
         <p className="mt-1.5 text-[14px] leading-[1.55] text-slate-600">
