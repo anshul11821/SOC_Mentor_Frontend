@@ -172,6 +172,7 @@ export interface QueueClient {
   sites: { site: string; code: string; role: string; utcOffset: string; officeHoursUtc: string; network: string }[];
   agents: { id: string; name: string; ip: string; what: string }[];
   devices: { host: string; ip: string; role: string; product: string }[];
+  ops?: { change_windows?: string[]; scanners?: string[]; service_accounts?: string[]; travel?: string[]; known_noise?: string[] };
 }
 /** A Wazuh 4.14 alert, unchanged. Only what the screen names is typed; the rest is walked as leaves. */
 export interface WazuhAlert {
