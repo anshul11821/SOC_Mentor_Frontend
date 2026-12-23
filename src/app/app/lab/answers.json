@@ -1,0 +1,399 @@
+{
+ "client": {
+  "dql": "agent.labels.tenant: \"cloudtech-solutions-enterprise\"",
+  "count": 20,
+  "rows": [],
+  "facts": {
+   "all": 40,
+   "other": 20,
+   "days": [
+    "11 Jan"
+   ],
+   "otherDays": [
+    "12 Jan"
+   ],
+   "clients": 2
+  }
+ },
+ "window": {
+  "dql": "agent.name: \"ber-apicol-01\" and timestamp >= \"2027-01-11T02:00:00.000Z\" and timestamp < \"2027-01-11T05:00:00.000Z\"",
+  "count": 6,
+  "rows": [
+   {
+    "time": "11 Jan 02:11:36",
+    "rule": "99657",
+    "level": 3,
+    "agent": "ber-apicol-01",
+    "text": "MS Graph message: Risk detection event."
+   },
+   {
+    "time": "11 Jan 02:19:48",
+    "rule": "105952",
+    "level": 8,
+    "agent": "ber-apicol-01",
+    "text": "Microsoft Entra ID: User lena.vogt granted consent to application 'DocSync Helper'."
+   },
+   {
+    "time": "11 Jan 02:41:05",
+    "rule": "91158",
+    "level": 3,
+    "agent": "ber-apicol-01",
+    "text": "GitHub Git clone."
+   },
+   {
+    "time": "11 Jan 03:02:27",
+    "rule": "107961",
+    "level": 3,
+    "agent": "ber-apicol-01",
+    "text": "Qualys VMDR: Scan 'Weekly web application scan' launched from scanner 203.0.113.50 against 10.1.30.22."
+   },
+   {
+    "time": "11 Jan 04:31:12",
+    "rule": "104446",
+    "level": 7,
+    "agent": "ber-apicol-01",
+    "text": "HashiCorp Terraform: Run run-8Qm3zK7yH2VdP4Ls applied in workspace prod-edge-network by svc_build."
+   },
+   {
+    "time": "11 Jan 04:35:08",
+    "rule": "105686",
+    "level": 7,
+    "agent": "ber-apicol-01",
+    "text": "Microsoft Azure: Security rule allow-https-ingress written in prod-edge-nsg by svc_build@corp.cloudtech.example."
+   }
+  ]
+ },
+ "level": {
+  "dql": "rule.level >= 10",
+  "count": 8,
+  "rows": [
+   {
+    "time": "11 Jan 03:07:11",
+    "rule": "65296",
+    "level": 12,
+    "agent": "ber-col-01",
+    "text": "F5 BigIP ASM: Violation detected, attack_type is Predictable Resource Location"
+   },
+   {
+    "time": "11 Jan 09:23:03",
+    "rule": "62123",
+    "level": 12,
+    "agent": "ber-ws-02",
+    "text": "Windows Defender: Antimalware platform detected Low potentially unwanted software (C:\\Users\\tobias.brandt\\Downloads\\PDFConverterSetup.exe)"
+   },
+   {
+    "time": "11 Jan 14:21:18",
+    "rule": "108391",
+    "level": 10,
+    "agent": "ber-apicol-01",
+    "text": "Salesforce Sales Cloud: User maya.johnson exported 4812 rows from report Weekly Pipeline Review."
+   },
+   {
+    "time": "12 Jan 00:30:41",
+    "rule": "60204",
+    "level": 10,
+    "agent": "waw-fs-01",
+    "text": "Multiple Windows Logon Failures"
+   },
+   {
+    "time": "12 Jan 02:10:33",
+    "rule": "110068",
+    "level": 12,
+    "agent": "waw-col-01",
+    "text": "Veeam Data Platform: Backup job waw-web-01 nightly was disabled by mkowalczyk."
+   },
+   {
+    "time": "12 Jan 04:03:40",
+    "rule": "5763",
+    "level": 10,
+    "agent": "waw-app-01",
+    "text": "sshd: brute force trying to get access to the system. Authentication failed."
+   },
+   {
+    "time": "12 Jan 09:15:46",
+    "rule": "104431",
+    "level": 10,
+    "agent": "waw-col-01",
+    "text": "Harvard Dataverse: User jkaminska downloaded dataset 10.70112/OPENDATA/4QX7LM (18.4 GB)."
+   },
+   {
+    "time": "12 Jan 11:20:04",
+    "rule": "108535",
+    "level": 10,
+    "agent": "waw-col-01",
+    "text": "SchedMD Slurm: User jkaminska submitted 60 jobs within 10 minutes."
+   }
+  ],
+  "facts": {
+   "level10": 5,
+   "level12": 3
+  }
+ },
+ "quiet": {
+  "dql": "agent.labels.tenant: \"metropolitan-research-university\" and not rule.level: 3",
+  "count": 13,
+  "rows": [],
+  "facts": {
+   "client": 20,
+   "level3": 7
+  }
+ },
+ "failed": {
+  "dql": "rule.groups: \"authentication_failed\" or rule.groups: \"authentication_failures\"",
+  "count": 7,
+  "rows": [
+   {
+    "time": "11 Jan 01:00:21",
+    "rule": "5716",
+    "level": 5,
+    "agent": "ber-app-01",
+    "text": "sshd: authentication failed."
+   },
+   {
+    "time": "11 Jan 12:12:44",
+    "rule": "105403",
+    "level": 5,
+    "agent": "ber-col-01",
+    "text": "Kong Gateway: Authentication failure for consumer tenant-t4471-integration from 192.0.2.171."
+   },
+   {
+    "time": "11 Jan 13:47:20",
+    "rule": "60122",
+    "level": 5,
+    "agent": "nyc-ws-02",
+    "text": "Logon Failure - Unknown user or bad password"
+   },
+   {
+    "time": "12 Jan 00:30:41",
+    "rule": "60204",
+    "level": 10,
+    "agent": "waw-fs-01",
+    "text": "Multiple Windows Logon Failures"
+   },
+   {
+    "time": "12 Jan 04:03:40",
+    "rule": "5763",
+    "level": 10,
+    "agent": "waw-app-01",
+    "text": "sshd: brute force trying to get access to the system. Authentication failed."
+   },
+   {
+    "time": "12 Jan 05:42:19",
+    "rule": "106503",
+    "level": 5,
+    "agent": "waw-col-01",
+    "text": "Moodle: User s2031847 failed to log in."
+   },
+   {
+    "time": "12 Jan 08:03:23",
+    "rule": "108123",
+    "level": 5,
+    "agent": "waw-col-01",
+    "text": "Keycloak: User twojcik failed to log in from 198.51.100.140."
+   }
+  ],
+  "facts": {
+   "failed": 5,
+   "failures": 2
+  }
+ },
+ "account": {
+  "dql": "data.win.eventdata.targetUserName: \"daniel.okafor\"",
+  "count": 2,
+  "rows": [
+   {
+    "time": "11 Jan 13:47:20",
+    "rule": "60122",
+    "level": 5,
+    "agent": "nyc-ws-02",
+    "text": "Logon Failure - Unknown user or bad password"
+   },
+   {
+    "time": "11 Jan 13:47:58",
+    "rule": "60106",
+    "level": 3,
+    "agent": "nyc-ws-02",
+    "text": "Windows Logon Success"
+   }
+  ],
+  "facts": {
+   "seconds": 38
+  }
+ },
+ "service": {
+  "dql": "data.dstuser: \"svc_backup\" or data.duser: \"svc_backup\" or data.win.eventdata.targetUserName: \"svc_backup\"",
+  "count": 5,
+  "rows": [
+   {
+    "time": "11 Jan 00:35:48",
+    "rule": "101026",
+    "level": 7,
+    "agent": "ber-col-01",
+    "text": "BeyondTrust Password Safe: Scheduled password change for managed account svc_backup on ber-dc-01 succeeded."
+   },
+   {
+    "time": "11 Jan 01:00:21",
+    "rule": "5716",
+    "level": 5,
+    "agent": "ber-app-01",
+    "text": "sshd: authentication failed."
+   },
+   {
+    "time": "11 Jan 01:00:49",
+    "rule": "110074",
+    "level": 5,
+    "agent": "ber-col-01",
+    "text": "Veeam Data Platform: Job Nightly-ber-app-01 failed, unable to authenticate as svc_backup."
+   },
+   {
+    "time": "12 Jan 00:30:41",
+    "rule": "60204",
+    "level": 10,
+    "agent": "waw-fs-01",
+    "text": "Multiple Windows Logon Failures"
+   },
+   {
+    "time": "12 Jan 00:31:27",
+    "rule": "100914",
+    "level": 5,
+    "agent": "waw-col-01",
+    "text": "Bacula: Backup job waw-fs-01-nightly failed with a fatal error."
+   }
+  ],
+  "facts": {
+   "cloudtech": 3,
+   "metro": 2
+  }
+ },
+ "address": {
+  "dql": "data.ms-graph.ipAddress: \"198.51.100.77\" or data.initiatedBy.user.ipAddress: \"198.51.100.77\" or data.github.actor_ip: \"198.51.100.77\"",
+  "count": 3,
+  "rows": [
+   {
+    "time": "11 Jan 02:11:36",
+    "rule": "99657",
+    "level": 3,
+    "agent": "ber-apicol-01",
+    "text": "MS Graph message: Risk detection event."
+   },
+   {
+    "time": "11 Jan 02:19:48",
+    "rule": "105952",
+    "level": 8,
+    "agent": "ber-apicol-01",
+    "text": "Microsoft Entra ID: User lena.vogt granted consent to application 'DocSync Helper'."
+   },
+   {
+    "time": "11 Jan 02:41:05",
+    "rule": "91158",
+    "level": 3,
+    "agent": "ber-apicol-01",
+    "text": "GitHub Git clone."
+   }
+  ],
+  "facts": {
+   "fields": 3
+  }
+ },
+ "noisy": {
+  "dql": "rule.id: (\"50504\" or \"86601\" or \"99657\" or \"104294\")",
+  "count": 8,
+  "rows": [
+   {
+    "time": "11 Jan 02:11:36",
+    "rule": "99657",
+    "level": 3,
+    "agent": "ber-apicol-01",
+    "text": "MS Graph message: Risk detection event."
+   },
+   {
+    "time": "11 Jan 05:49:33",
+    "rule": "50504",
+    "level": 5,
+    "agent": "ber-db-01",
+    "text": "PostgreSQL error message."
+   },
+   {
+    "time": "11 Jan 10:14:55",
+    "rule": "99657",
+    "level": 3,
+    "agent": "ber-apicol-01",
+    "text": "MS Graph message: Risk detection event."
+   },
+   {
+    "time": "11 Jan 20:05:41",
+    "rule": "50504",
+    "level": 5,
+    "agent": "ber-db-01",
+    "text": "PostgreSQL error message."
+   },
+   {
+    "time": "12 Jan 01:05:02",
+    "rule": "104294",
+    "level": 5,
+    "agent": "waw-col-01",
+    "text": "Grafana: Alert rule 'Disk free below 10 percent - all hosts' is in state Alerting for all 212 instances."
+   },
+   {
+    "time": "12 Jan 04:06:22",
+    "rule": "86601",
+    "level": 3,
+    "agent": "waw-col-01",
+    "text": "Suricata: Alert - ET SCAN Potential VNC Scan 5900-5920"
+   },
+   {
+    "time": "12 Jan 04:06:22",
+    "rule": "86601",
+    "level": 3,
+    "agent": "waw-col-01",
+    "text": "Suricata: Alert - ET SCAN Potential VNC Scan 5900-5920"
+   },
+   {
+    "time": "12 Jan 13:05:03",
+    "rule": "104294",
+    "level": 5,
+    "agent": "waw-col-01",
+    "text": "Grafana: Alert rule 'Disk free below 10 percent - all hosts' is in state Alerting for all 212 instances."
+   }
+  ],
+  "facts": {
+   "rules": 36,
+   "repeated": 4,
+   "most": 2,
+   "once": 32,
+   "agent": "waw-col-01",
+   "agentCount": 13,
+   "hosts": 8
+  }
+ },
+ "attack": {
+  "dql": "rule.mitre.id: \"T1110\"",
+  "count": 3,
+  "rows": [
+   {
+    "time": "11 Jan 01:00:21",
+    "rule": "5716",
+    "level": 5,
+    "agent": "ber-app-01",
+    "text": "sshd: authentication failed."
+   },
+   {
+    "time": "12 Jan 00:30:41",
+    "rule": "60204",
+    "level": 10,
+    "agent": "waw-fs-01",
+    "text": "Multiple Windows Logon Failures"
+   },
+   {
+    "time": "12 Jan 04:03:40",
+    "rule": "5763",
+    "level": 10,
+    "agent": "waw-app-01",
+    "text": "sshd: brute force trying to get access to the system. Authentication failed."
+   }
+  ],
+  "facts": {
+   "anyTechnique": 6
+  }
+ }
+}

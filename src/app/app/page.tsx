@@ -1,0 +1,352 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo } from "react";
+import { Bar, Card } from "@/components/ui/primitives";
+import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
+import { CountUp, ErrorState, EmptyState, LIST, PAGE_TITLE, RowLink, SectionHead, Status } from "@/components/app/page-bits";
+import { YourClients } from "@/components/app/your-clients";
+import { TiltStage } from "@/components/app/tilt-stage";
+import { useRecord } from "@/components/app/use-record";
+import { Medal } from "@/components/app/medal";
+import { Icon } from "@/components/ui/icon";
+import { WEEKS, chapterHref, currentWeek, nextUp, progWeek, type NextUp } from "@/lib/desk";
+import { useCachedQuery } from "@/lib/use-query";
+import { deriveBadges } from "@/lib/badges";
+import { fmtDate, type RecordChapter } from "@/lib/record";
+import { TIERS, getChapter, labState, sealed, taskCode, taskName, type StepKind } from "@/lib/soc";
+
+/** The step types, in the task sheet's own words (components/desk/task-sheet.tsx). */
+const KIND: Record<StepKind, string> = { read: "Read", pick: "Choose one", multi: "Tick all", fill: "Fill in", verdict: "Verdict", write: "Write", query: "Search" };
+const field = "text-[12px] uppercase tracking-[0.08em] text-[var(--stage-muted)]";
+
+/** A task as the desk loads it: its steps with their type and points. One cached read per task; the record carries only counts. */
+const useTask = (id: string) => useCachedQuery(`chapter:${id}`, () => getChapter(id)).data?.chapter;
+/** The task's pass line, as the desk states it: the pass mark as a share of the task's own maximum. */
+const passAt = (c: RecordChapter) => Math.ceil((c.lab.max * c.lab.passMark) / 100);
+
+/** How many steps of each type a task has, as chips. Holds its height while the task loads, so the row does not jump. */
+function Mix({ id }: { id: string }) {
+  const steps = useTask(id)?.lab.steps.filter((s) => s.kind !== "read");
+  const kinds = (Object.keys(KIND) as StepKind[]).map((k) => [k, steps?.filter((s) => s.kind === k).length ?? 0] as const).filter(([, n]) => n);
+  return (
+    <span className="flex min-h-[22px] flex-wrap gap-1.5">
+      {kinds.map(([k, n]) => (
+        <span key={k} className="rounded-md border border-slate-200 px-1.5 py-px text-[12px] text-slate-600"><span className="font-mono tabular-nums text-slate-900">{n}</span> {KIND[k]}</span>
+      ))}
+    </span>
+  );
+}
+
+/** A task's steps as squares: met, not met, the one in hand, not reached. With the count beside it in mono. */
+function StepMeter({ c }: { c: RecordChapter }) {
+  return (
+    <span className="flex items-center gap-2.5">
+      <span aria-hidden className="flex gap-[3px]">
+        {Array.from({ length: c.lab.steps }, (_, i) => {
+          const a = c.steps.find((x) => x.n === i + 1);
+          return <span key={i} className={`h-2 w-2 rounded-[2px] ${a ? (a.passed ? "bg-emerald-500" : "bg-amber-500") : "bg-slate-200"}`} />;
+        })}
+      </span>
+      <span className="font-mono text-[12px] tabular-nums text-slate-600">{c.lab.done}/{c.lab.steps}<span className="sr-only"> steps done</span></span>
+    </span>
+  );
+}
+
+/** One task in a list: its id in mono, what it is, and its state in words. The whole row opens it on the desk. `mix` adds the step types. */
+function Row({ c, title, sub, mix = false }: { c: RecordChapter; title: string; sub: string; mix?: boolean }) {
+  const s = labState(c.lab);
+  return (
+    <RowLink href={chapterHref(c.id)} code={taskCode(c)} title={title} sub={sub} meta={mix ? <Mix id={c.id} /> : undefined}>
+      <span className="flex flex-wrap items-center gap-x-5 gap-y-1">{mix && <StepMeter c={c} />}<Status tone={s.tone}>{s.label}</Status></span>
+    </RowLink>
+  );
+}
+
+/**
+ * The lead card's right side: the task sheet, small. The reading, then every step with its type and points, the one
+ * in hand marked. Rows are drawn from the record's count at once ("Step 3") and take their wording when the task
+ * arrives, at the same height. Under them, the score rule in the desk's words.
+ */
+function LeadSteps({ n }: { n: NextUp }) {
+  const c = n.chapter;
+  const steps = useTask(c.id)?.lab.steps;
+  const sum = steps?.reduce((a, s) => a + s.pts, 0);
+  return (
+    <div data-block className="hidden min-w-0 flex-col border-l border-[var(--stage-hair)] @2xl:flex">
+      <ol aria-label="This task, step by step" className="py-2.5 text-[13px]">
+        {Array.from({ length: c.lab.steps + 1 }, (_, i) => {
+          const step = steps?.find((s) => s.n === i);
+          const answer = c.steps.find((x) => x.n === i);
+          const here = i === n.step;
+          return (
+            <li key={i} aria-current={here ? "step" : undefined} className={`grid h-[30px] grid-cols-[18px_minmax(0,1fr)_auto_52px] items-center gap-x-2.5 px-5 ${here ? "bg-[var(--stage-active)] text-white" : answer ? "text-[var(--stage-text)]" : "text-[var(--stage-dim)]"}`}>
+              <span className={`font-mono text-[12px] tabular-nums ${here ? "text-sky-300" : answer ? (answer.passed ? "text-emerald-400" : "text-amber-400") : "text-[var(--stage-muted)]"}`}>{i || "R"}</span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate">{i === 0 ? "Read the chapter" : step?.t ?? `Step ${i}`}</span>
+                {step?.critical && <Icon name="alertTriangle" size={13} className="shrink-0 text-rose-400" />}
+                {step?.critical && <span className="sr-only">Wrong here fails the task.</span>}
+                {answer && <span className="sr-only">{answer.passed ? "Met." : "Not met."}</span>}
+              </span>
+              <span className={`whitespace-nowrap font-mono text-[11px] ${here ? "text-sky-300" : "text-[var(--stage-muted)]"}`}>{here ? "Up next" : i === 0 ? "" : step ? KIND[step.kind] : ""}</span>
+              <span className="whitespace-nowrap text-right font-mono text-[12px] tabular-nums text-[var(--stage-muted)]">{i > 0 && step ? `${step.pts} pts` : ""}</span>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="mt-auto min-h-[38px] border-t border-[var(--stage-hair)] px-5 py-2.5 font-mono text-[12px] leading-[1.5] tabular-nums text-[var(--stage-muted)]">
+        {sum !== undefined && c.lab.max > sum ? `${sum} from the steps, ${c.lab.max - sum} from your Inbox reply. ` : ""}You pass at {passAt(c)} of {c.lab.max}.
+      </p>
+    </div>
+  );
+}
+
+/** A label and its figure on one line of the progress panel. */
+function Fact({ label, value, href }: { label: string; value: string; href?: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-2.5">
+      <dt className="text-[13px] text-slate-600">{href ? <Link href={href} className="focus-ring rounded-sm text-slate-600 underline decoration-slate-300 underline-offset-2 hover:text-slate-900">{label}</Link> : label}</dt>
+      <dd className="font-mono text-[13px] font-medium tabular-nums text-slate-900">{value}</dd>
+    </div>
+  );
+}
+
+/** The dashboard: where you are, the next thing to do, how far through each tier, this week's chapters and your latest results. All from /me/record. */
+export default function Dashboard() {
+  const { rec, loading, failed, message, retry } = useRecord();
+  const d = useMemo(() => {
+    if (!rec) return null;
+    const cs = rec.chapters;
+    const complete = cs.filter((c) => sealed(c.lab));
+    const passed = cs.filter((c) => c.lab.passed);
+    return {
+      cs, passed: passed.length,
+      steps: cs.reduce((a, c) => a + c.lab.done, 0),
+      avg: complete.length ? Math.round(complete.reduce((a, c) => a + (100 * c.lab.score) / c.lab.max, 0) / complete.length) : null,
+      techniques: new Set(passed.flatMap((c) => c.attack ?? [])).size,
+      badges: deriveBadges(rec),
+      next: nextUp(cs),
+      started: cs.some((c) => c.lab.done > 0),
+      weeks: WEEKS,
+      week: currentWeek(rec.startedAt),
+      finished: cs.filter((c) => sealed(c.lab) && (c.submittedAt ?? c.finishedAt)).sort((a, b) => (b.submittedAt ?? b.finishedAt ?? 0) - (a.submittedAt ?? a.finishedAt ?? 0)).slice(0, 5),
+    };
+  }, [rec]);
+
+  if (failed) return <div className="page-shell"><ErrorState message={message} onRetry={retry} /></div>;
+  if (loading || !rec || !d) {
+    return (
+      <div className="page-shell animate-pulse" aria-busy="true">
+        <Skeleton className="h-7 w-64" />
+        <Skeleton className="mt-2 h-4 w-80 max-w-full opacity-70" />
+        <div className="mt-6 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="space-y-8">
+            <div className="h-[340px] rounded-xl bg-slate-300/70" />
+            <SkeletonRows rows={3} className="animate-none" />
+          </div>
+          <Skeleton className="h-[380px] rounded-xl" />
+        </div>
+      </div>
+    );
+  }
+
+  const total = d.cs.length;
+  const pct = total ? Math.round((100 * d.passed) / total) : 0;
+  const thisWeek = d.cs.filter((c) => progWeek(c.tier, c.week) === d.week);
+  const first = rec.name ? rec.name.split(" ")[0] : "there";
+  const earned = d.badges.filter((b) => b.earned).length;
+  const n = d.next;
+
+  return (
+    <div className="page-shell !pb-36">
+      <header>
+        <h1 className={PAGE_TITLE}>Good to see you, {first}.</h1>
+        <p className="mt-1.5 text-[14px] leading-[1.55] text-slate-600">
+          {!n ? "Every task submitted" : d.started ? "Pick up where you left off" : "Not started yet"}. Week {Math.min(d.week, d.weeks)} of {d.weeks} suggested.
+        </p>
+      </header>
+
+      <div className="mt-6 grid grid-cols-1 items-start gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-10">
+          {/* The lead: the next thing to do, as the open alert of the queue, on the stage (tilt-stage.tsx). */}
+          <TiltStage labelledBy="next">
+            <div className="flex items-center justify-between gap-4 border-b border-[var(--stage-hair)] px-5 py-3 font-mono sm:px-6">
+              <h2 id="next" className={field}>{n ? (d.started ? "Your next step" : "Your first step") : "Programme"}</h2>
+              {n && <span className={`flex items-center gap-2 ${field}`}><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-emerald-400" />Open</span>}
+            </div>
+            {n ? (
+              <div className="@container"><div className="grid @2xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+              <div data-block className="px-5 pb-6 pt-5 sm:px-6">
+                {n.chapter.taskId && <p className="font-mono text-[14px] font-medium text-sky-300">{n.chapter.taskId}</p>}
+                <p className="font-display mt-1.5 max-w-[30ch] text-[24px] font-semibold leading-[1.18] tracking-[-0.02em] text-white sm:text-[26px]" style={{ textWrap: "balance" }}>
+                  {n.chapter.taskId ? n.chapter.taskTitle ?? n.chapter.title : n.chapter.title}
+                </p>
+                <dl className="mt-5 font-mono text-[13px]">
+                  {([
+                    ["Chapter", n.chapter.title],
+                    ["Tier", `${TIERS[n.chapter.tier]?.name ?? n.chapter.tier}${TIERS[n.chapter.tier] ? `, ${TIERS[n.chapter.tier].volume}` : ""}, week ${n.chapter.week}`],
+                  ] as const).map(([k, v]) => (
+                    <div key={k} className="grid grid-cols-[72px_minmax(0,1fr)] items-baseline gap-x-4 border-b border-[var(--stage-hair)] py-2">
+                      <dt className={field}>{k}</dt>
+                      <dd className="truncate">{v}</dd>
+                    </div>
+                  ))}
+                  <div className="grid grid-cols-[72px_minmax(0,1fr)] items-baseline gap-x-4 border-b border-[var(--stage-hair)] py-2">
+                    <dt className={field}>Marks</dt>
+                    <dd>Pass at {passAt(n.chapter)} of {n.chapter.lab.max}</dd>
+                  </div>
+                  <div className="grid grid-cols-[72px_minmax(0,1fr)] items-baseline gap-x-4 py-2">
+                    <dt className={field}>Step</dt>
+                    <dd className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                      <span className="text-white">{n.label}</span>
+                      <span aria-hidden className="flex gap-1 @2xl:hidden">
+                        {Array.from({ length: n.chapter.lab.steps }).map((_, i) => (
+                          <span key={i} className={`h-2.5 w-2.5 rounded-[2px] ${i < n.chapter.lab.done ? "bg-emerald-400" : i === n.chapter.lab.done ? "bg-white" : "bg-[#34467e]"}`} />
+                        ))}
+                      </span>
+                    </dd>
+                  </div>
+                </dl>
+                <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+                  <Link href={n.href} className="btn-stage max-sm:w-full">{d.started ? "Continue" : "Start"}</Link>
+                  <span className="font-mono text-[13px] tabular-nums text-[var(--stage-muted)]">{n.chapter.lab.done} of {n.chapter.lab.steps} task steps done</span>
+                </div>
+              </div>
+              <LeadSteps n={n} />
+              </div></div>
+            ) : (
+              <div className="px-5 pb-6 pt-5 sm:px-6">
+                <p className="max-w-[60ch] text-[15px] leading-[1.6] text-white">You have submitted every task. Open the desk to see your scores or start again on a task you did not pass.</p>
+                <Link href="/app/desk" className="btn-stage mt-5 max-sm:w-full">Open the Working Desk</Link>
+              </div>
+            )}
+          </TiltStage>
+
+          <YourClients />
+
+          <section aria-labelledby="this-week">
+            <SectionHead id="this-week" title={d.week >= 1 && d.week <= d.weeks ? `This week, week ${d.week} of ${d.weeks}` : "This week"}>
+              <Link href="/app/calendar" className="focus-ring rounded-sm font-medium text-sky-700 no-underline hover:underline">Calendar</Link>
+            </SectionHead>
+            {/* The programme, a cell a week, a square a task. On a new account every square is empty: this is what fills in. */}
+            <ol data-block aria-label="The suggested weeks" className="mb-3 grid grid-cols-8 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 lg:grid-cols-16">
+              {Array.from({ length: d.weeks }, (_, k) => {
+                const w = k + 1;
+                const tasks = d.cs.filter((c) => progWeek(c.tier, c.week) === w);
+                // A week with no task (15, 16) draws its queue item (the capstone, the L1 triage exam) as its square.
+                const q = tasks.length ? undefined : rec.queues?.find((x) => x.week === w);
+                const now = w === d.week;
+                return (
+                  <li key={w} aria-current={now ? "date" : undefined} className={`px-2 py-2.5 ${now ? "bg-sky-50 shadow-[inset_0_2px_0_#2644a8]" : "bg-white"}`}>
+                    <span className={`block font-mono text-[12px] tabular-nums ${now ? "font-semibold text-sky-800" : w < d.week ? "text-slate-900" : "text-slate-500"}`}>W{w}</span>
+                    <span aria-hidden className="mt-2 flex min-h-2 flex-wrap gap-[3px]">
+                      {tasks.map((c) => <span key={c.id} className={`h-2 w-2 rounded-[2px] ${c.lab.passed ? "bg-emerald-500" : sealed(c.lab) ? "bg-amber-500" : c.lab.done ? "bg-sky-600" : "bg-slate-300"}`} />)}
+                      {q && <span title={q.title} className={`h-2 w-4 rounded-[2px] ${q.passed ? "bg-emerald-500" : q.live ? "bg-sky-600" : q.attempts.length ? "bg-amber-500" : "bg-slate-300"}`} />}
+                    </span>
+                    <span className="sr-only">{q ? `${q.title}, ${q.passed ? "passed" : q.live ? "in progress" : q.attempts.length ? "not passed yet" : "not started"}` : `${tasks.length} tasks, ${tasks.filter((c) => c.lab.passed).length} passed`}{now ? ", this week" : ""}</span>
+                  </li>
+                );
+              })}
+            </ol>
+            {thisWeek.length ? (
+              <ul className={LIST}>{thisWeek.map((c) => <Row key={c.id} mix c={c} title={c.title} sub={c.taskTitle || c.labTitle} />)}</ul>
+            ) : (
+              <p data-block className="rounded-xl border border-slate-200 bg-white px-5 py-4 text-[14px] leading-[1.55] text-slate-700">
+                {d.week > d.weeks ? `The ${d.weeks} suggested weeks have passed since you started on ${fmtDate(rec.startedAt)}. Open the Working Desk to carry on.` : rec.queues?.some((x) => x.week === d.week) ? <>This week has no chapter. Its work is <Link href={`/app/desk#${rec.queues.find((x) => x.week === d.week)!.id}`} className="focus-ring rounded-sm font-medium text-sky-700 no-underline hover:underline">{rec.queues.find((x) => x.week === d.week)!.title}</Link>, on the Working Desk.</> : "No chapters are suggested for this week."}
+              </p>
+            )}
+            <div data-block className="mt-2.5 flex flex-wrap items-start justify-between gap-x-8 gap-y-2">
+              <p className="max-w-[64ch] text-[13px] leading-[1.55] text-slate-600">The weeks are a suggested pace from the day you started. A task opens when the earlier tasks of its tier are submitted.</p>
+              <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-slate-600">
+                {([["bg-slate-300", "Not started"], ["bg-sky-600", "In progress"], ["bg-emerald-500", "Passed"], ["bg-amber-500", "Not passed"]] as const).map(([dot, label]) => (
+                  <span key={label} className="flex items-center gap-1.5"><span aria-hidden className={`h-2 w-2 rounded-[2px] ${dot}`} />{label}</span>
+                ))}
+              </p>
+            </div>
+          </section>
+
+          <section aria-labelledby="recent">
+            <SectionHead id="recent" title="Recent results">
+              <Link href="/app/submissions" className="focus-ring rounded-sm font-medium text-sky-700 no-underline hover:underline">My Submissions</Link>
+            </SectionHead>
+            {d.finished.length ? (
+              <ol className={LIST}>
+                {d.finished.map((c) => <Row key={c.id} c={c} title={taskName(c)} sub={`Submitted ${fmtDate(c.submittedAt ?? c.finishedAt)}${c.tries ? `, attempt ${c.tries + 1}` : ""}`} />)}
+              </ol>
+            ) : (
+              <EmptyState quiet title="No task submitted yet">A task shows here once you have submitted it.</EmptyState>
+            )}
+          </section>
+        </div>
+
+        {/* The side column: where the learner stands. One panel, one large figure, the rest inline. */}
+        <div className="min-w-0 space-y-6">
+        <Card>
+          <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-slate-900">Progress overview</h2>
+          <div className="mt-4" role="img" aria-label={`${pct} percent of tasks passed, ${d.passed} of ${total}`}>
+            <p className="flex items-baseline gap-2">
+              <span className="font-mono text-[44px] font-semibold leading-none tracking-[-0.04em] tabular-nums text-slate-900"><CountUp value={d.passed} /></span>
+              <span className="font-mono text-[15px] tabular-nums text-slate-500">/ {total}</span>
+              <span className="ml-auto font-mono text-[13px] font-medium tabular-nums text-slate-900"><CountUp value={pct} />%</span>
+            </p>
+            <p className="mt-1.5 text-[13px] text-slate-600">Tasks passed</p>
+            <Bar draw pct={pct} tone="emerald" className="mt-3 !h-2" />
+          </div>
+
+          <div className="mt-6 space-y-4">
+            {Object.entries(TIERS).map(([tier, t]) => {
+              const rows = d.cs.filter((c) => c.tier === tier);
+              if (!rows.length) return null;
+              const k = rows.filter((c) => c.lab.passed).length;
+              return (
+                <div key={tier}>
+                  <div className="mb-1.5 flex items-baseline justify-between gap-4">
+                    <span className="text-[13px] text-slate-600">{t.name}, {t.volume} tasks passed</span>
+                    <span className="font-mono text-[13px] font-medium tabular-nums text-slate-900"><CountUp value={k} /> / {rows.length}</span>
+                  </div>
+                  <Bar draw pct={(100 * k) / rows.length} tone="emerald" />
+                </div>
+              );
+            })}
+          </div>
+
+          <dl className="mt-5 divide-y divide-slate-100 border-t border-slate-100">
+            <Fact label="Task steps done" value={String(d.steps)} />
+            <Fact label={`Average task score (pass mark ${rec.passMark})`} value={d.avg === null ? "None yet" : `${d.avg}%`} href="/app/reports" />
+            <Fact label="Badges earned" value={`${earned} / ${d.badges.length}`} href="/app/badges" />
+            <Fact label="ATT&CK techniques covered" value={String(d.techniques)} />
+          </dl>
+          {!d.started && (
+            <div data-block className="mt-4 flex items-start gap-3 rounded-lg bg-slate-50 px-3.5 py-3">
+              <span aria-hidden className="mt-1 grid shrink-0 grid-cols-3 gap-[3px]">
+                {Array.from({ length: 6 }).map((_, i) => <span key={i} className="h-1.5 w-1.5 rounded-[1px] bg-slate-300" />)}
+              </span>
+              <p className="text-[13px] leading-[1.55] text-slate-600">
+                <span className="block font-medium text-slate-900">Nothing answered yet</span>
+                These fill in as you work the tasks.{n && <> <Link href={n.href} className="focus-ring rounded-sm font-medium text-sky-700 underline decoration-sky-700/30 underline-offset-2 hover:decoration-sky-700">Start with {n.chapter.taskId ?? "the first step"}</Link></>}
+              </p>
+            </div>
+          )}
+        </Card>
+
+        {/* Every badge as its medal, with how far along it is. Derived from the record (lib/badges.ts), so 0 of n is a fact, not a placeholder. */}
+        <Card>
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-slate-900">Badges</h2>
+            <Link href="/app/badges" className="focus-ring rounded-sm text-[13px] font-medium text-sky-700 no-underline hover:underline">{earned} of {d.badges.length} earned</Link>
+          </div>
+          <ul data-block className="mt-4 grid grid-cols-3 gap-x-3 gap-y-5">
+            {d.badges.map((b) => (
+              <li key={b.id} title={b.rule} className="min-w-0">
+                <Medal group={b.group} earned={b.earned} pct={b.need ? (100 * b.have) / b.need : 0} size={40} />
+                <span className="mt-1.5 block text-[12px] font-medium leading-[1.3] text-slate-900">{b.name}</span>
+                <span className="mt-0.5 block font-mono text-[12px] tabular-nums text-slate-500">{b.have} of {b.need}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

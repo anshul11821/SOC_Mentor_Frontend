@@ -1,0 +1,475 @@
+/* The landing page's own surface (docs/site-redesign/LANDING.md). Everything here is scoped to the landing page:
+   the dark hero and scroll story, and the few moments of motion. Easing is one strong ease-out; UI changes stay
+   under 300ms, the larger scene moves (the alert crossing the stage) take longer because they travel further. */
+
+.root {
+  --ld-bg: #070c18;
+  --ld-console: #0f1729;
+  --ld-hair: #1e2a44;
+  --ld-muted: #8b98b0;
+  --ld-text: #d6deeb;
+  --ld-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --ld-vh: calc(100vh / var(--app-zoom)); /* the page is drawn with CSS zoom on desktop: see globals.css */
+  --ld-nav: 64px;
+}
+.root ::selection {
+  background: #2f55cc;
+  color: #fff;
+}
+
+.display {
+  font-family: var(--font-display), var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  font-stretch: 112%;
+}
+
+/* ---------------------------------------------------------------- buttons */
+.cta,
+.ghost {
+  display: inline-flex;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  padding: 0 22px;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color 160ms var(--ld-ease), border-color 160ms var(--ld-ease), transform 160ms var(--ld-ease);
+}
+.cta {
+  background: #446cdf;
+  color: #fff;
+}
+.ghost {
+  border: 1px solid #33425f;
+  color: #fff;
+}
+.cta:active,
+.ghost:active {
+  transform: scale(0.97);
+}
+.cta:focus-visible,
+.ghost:focus-visible,
+.navlink:focus-visible {
+  outline: 2px solid #9db6f3;
+  outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .cta:hover {
+    background: #5a7fe8;
+  }
+  .ghost:hover {
+    border-color: #6c8fea;
+    background: rgba(108, 143, 234, 0.08);
+  }
+}
+
+/* ---------------------------------------------------------------- nav */
+.navlink {
+  position: relative;
+  border-radius: 6px;
+  padding: 6px 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #a9b4c8;
+  text-decoration: none;
+  transition: color 160ms var(--ld-ease);
+}
+.navlink::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: #6c8fea;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 220ms var(--ld-ease);
+}
+.navlink[aria-current="true"] {
+  color: #fff;
+}
+.navlink[aria-current="true"]::after {
+  transform: scaleX(1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .navlink:hover {
+    color: #fff;
+  }
+}
+
+/* ---------------------------------------------------------------- hero */
+.hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--ld-bg);
+  color: var(--ld-text);
+}
+@media (min-width: 64rem) {
+  .hero {
+    min-height: calc(var(--ld-vh) - var(--ld-nav));
+  }
+}
+/* The WebGL depth field. It fades in over the static composition, so nothing moves when it loads. */
+.field {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 900ms ease-out;
+  pointer-events: none;
+}
+.field[data-ready="true"] {
+  opacity: 1;
+}
+.field canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Keeps the headline side readable whatever drifts behind it. */
+.heroShade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--ld-bg) 0%, rgba(7, 12, 24, 0.94) 40%, rgba(7, 12, 24, 0) 60%),
+    linear-gradient(0deg, var(--ld-bg) 0%, rgba(7, 12, 24, 0) 22%);
+}
+
+.stage {
+  position: relative;
+  perspective: 1400px;
+  perspective-origin: 30% 40%;
+}
+.tilt {
+  position: relative;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+@media (max-width: 63.99rem) {
+  /* a phone reads the alert flat; the queue still shows behind it */
+  .tilt {
+    transform: none !important;
+  }
+}
+/* The queue behind the open alert: the static composition every visitor gets, with or without WebGL. */
+.ghostCard {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  border: 1px solid var(--ld-hair);
+  background: var(--ld-console);
+  padding: 16px 20px;
+}
+.ghostCard i {
+  display: block;
+  height: 8px;
+  border-radius: 2px;
+  background: #24324f;
+  margin-bottom: 14px;
+}
+.front {
+  position: relative;
+  border: 1px solid #2a3a5c;
+  box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.7), 0 12px 28px -14px rgba(47, 85, 204, 0.35);
+}
+
+/* ---------------------------------------------------------------- scroll story */
+.story {
+  position: relative;
+  background: var(--ld-bg);
+  color: var(--ld-text);
+}
+.sentinels {
+  display: none;
+}
+.row {
+  display: grid;
+  gap: 24px;
+  container-type: inline-size;
+}
+@media (min-width: 64rem) {
+  .row {
+    grid-template-columns: 340px minmax(0, 1fr) 340px;
+    align-items: start;
+  }
+}
+.stamp {
+  display: inline-block;
+  border: 2px solid #6ee7b7;
+  border-radius: 6px;
+  padding: 8px 14px;
+  color: #6ee7b7;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transform: rotate(-4deg);
+}
+.step {
+  position: relative;
+  padding-top: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ld-text);
+  border-top: 2px solid #33425f;
+}
+
+/* The stage's height, for triage-story.tsx to measure the step against. */
+.probe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: calc(var(--ld-vh) - var(--ld-nav));
+  visibility: hidden;
+  pointer-events: none;
+}
+.stageInner {
+  padding-block: 56px;
+}
+/* a short desktop screen drops the lines that repeat what the stage shows */
+@media (min-width: 64rem) and (max-height: 800px) {
+  .short {
+    display: none;
+  }
+}
+
+/* The pinned, staged version. triage-story.tsx adds .staged only on a desktop with motion allowed AND when the whole
+   step fits the screen; everywhere else the step is laid out whole, in order, and nothing can be clipped. */
+.staged {
+  .stageInner {
+    padding-block: 16px;
+  }
+  .track {
+    position: relative;
+    height: calc((var(--ld-vh) - var(--ld-nav)) * 4.5);
+  }
+  .sentinels {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    pointer-events: none;
+  }
+  .sentinels > * {
+    flex: none;
+    height: calc(var(--ld-vh) - var(--ld-nav));
+  }
+  .sentinels > :last-child {
+    flex: 1;
+  }
+  .pin {
+    position: sticky;
+    top: var(--ld-nav);
+    height: calc(var(--ld-vh) - var(--ld-nav));
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .alert,
+  .evidence,
+  .answer,
+  .evRow,
+  .choice,
+  .stamp,
+  .score,
+  .step {
+    transition: opacity 260ms var(--ld-ease), transform 520ms var(--ld-ease), filter 260ms var(--ld-ease), color 200ms var(--ld-ease),
+      border-color 200ms var(--ld-ease);
+  }
+  .step {
+    color: #6d7a94;
+  }
+  .step[data-on="true"] {
+    color: #fff;
+    border-color: #6c8fea;
+  }
+
+  /* 0: the alert alone, centre stage */
+  .pin[data-stage="0"] .alert {
+    transform: translateX(calc(50cqw - 170px)) scale(1.06);
+  }
+  .alert {
+    transform-origin: 50% 0;
+  }
+  .pin[data-stage="0"] .evidence,
+  .pin[data-stage="0"] .answer,
+  .pin[data-stage="1"] .answer {
+    opacity: 0;
+    transform: translateX(-28px);
+    pointer-events: none;
+  }
+  .pin[data-stage="0"] .evRow {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  .pin[data-stage="0"] .choice,
+  .pin[data-stage="1"] .choice {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  /* rows and choices arrive in order; they leave together */
+  .pin:not([data-stage="0"]) .evRow {
+    transition-delay: calc(140ms + var(--i) * 70ms);
+  }
+  .pin[data-stage="2"] .choice,
+  .pin[data-stage="3"] .choice {
+    transition-delay: calc(120ms + var(--i) * 45ms);
+  }
+  /* 3: checked. The stamp lands, the score line comes into focus. */
+  .pin:not([data-stage="3"]) .stamp {
+    opacity: 0;
+    transform: rotate(-4deg) scale(1.3);
+  }
+  .pin[data-stage="3"] .stamp {
+    transition: opacity 160ms var(--ld-ease) 120ms, transform 240ms var(--ld-ease) 120ms;
+  }
+  .pin:not([data-stage="3"]) .score {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(6px);
+  }
+  .pin[data-stage="3"] .score {
+    transition-delay: 320ms;
+  }
+  .pin[data-stage="3"] .choice {
+    opacity: 0.55;
+  }
+}
+
+/* ---------------------------------------------------------------- light sections */
+/* The light page arrives as a sheet over the dark stage, so the change of ground is an edge, not a jump. */
+.sheet {
+  position: relative;
+  z-index: 1;
+  margin-top: -28px;
+  border-radius: 28px 28px 0 0;
+  background: #f5f6f9;
+}
+
+/* Drawn once, when first seen (in-view.tsx sets data-seen). */
+.grow {
+  transform-origin: left;
+}
+.spine {
+  transform-origin: top;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-seen="false"] .grow {
+    transform: scaleX(0);
+  }
+  [data-seen="false"] .spine {
+    transform: scaleY(0);
+  }
+  .grow {
+    transition: transform 700ms var(--ld-ease) calc(var(--i, 0) * 90ms);
+  }
+  .spine {
+    transition: transform 1100ms var(--ld-ease);
+  }
+}
+
+.week {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border-radius: 4px;
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  transition: background-color 160ms var(--ld-ease), transform 160ms var(--ld-ease);
+}
+.week:active {
+  transform: scale(0.97);
+}
+.week:focus-visible {
+  outline: 2px solid #2f55cc;
+  outline-offset: 2px;
+}
+.weekA {
+  background: #2644a8;
+  color: #fff;
+}
+.weekB {
+  background: #e1e9fc;
+  color: #1f346c;
+}
+@media (hover: hover) and (pointer: fine) {
+  .weekA:hover {
+    background: #223b87;
+  }
+  .weekB:hover {
+    background: #c6d5f9;
+  }
+}
+
+/* ---------------------------------------------------------------- round 2: dark bands, the desk bento, drifting strips */
+/* A dark band is never flat: it carries the hero's dot grid, fading out toward its lower edge. */
+.band {
+  position: relative;
+  background: #0a1122;
+  color: var(--ld-text);
+}
+.band::before,
+.story::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(108, 143, 234, 0.2) 1px, transparent 1.6px);
+  background-size: 30px 30px;
+  mask-image: linear-gradient(180deg, #000, transparent 85%);
+}
+/* the story's content sits above its dot grid; the probe must stay out of the flow */
+.track {
+  position: relative;
+}
+
+.cell {
+  border-radius: 12px;
+  border: 1px solid var(--ld-hair);
+  background: var(--ld-console);
+  padding: 22px;
+  min-width: 0;
+  transition: transform 260ms var(--ld-ease), border-color 200ms var(--ld-ease), box-shadow 260ms var(--ld-ease);
+}
+.cellLight {
+  border-color: #dae1eb;
+  background: #fff;
+  color: #0d1526;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  /* a cell lifts and leans a little toward the reader; not while it is being typed in */
+  .cell:hover:not(:focus-within) {
+    transform: perspective(1100px) rotateX(1.6deg) rotateY(-1.2deg) translateY(-5px);
+    border-color: #33425f;
+    box-shadow: 0 24px 40px -24px rgba(0, 0, 0, 0.7);
+  }
+}
+
+/* Rows that drift sideways and stop under the pointer. Each row holds its content twice, so the loop has no seam. */
+.wall {
+  display: grid;
+  gap: 8px;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.drift {
+  display: flex;
+  width: max-content;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drift {
+    animation: ld-drift 80s linear infinite;
+  }
+  .wall:hover .drift {
+    animation-play-state: paused;
+  }
+}
+@keyframes ld-drift {
+  to {
+    transform: translateX(-50%);
+  }
+}

@@ -1,0 +1,218 @@
+[
+ {
+  "id": "T1003.001",
+  "name": "LSASS Memory"
+ },
+ {
+  "id": "T1018",
+  "name": "Remote System Discovery"
+ },
+ {
+  "id": "T1021.001",
+  "name": "Remote Desktop Protocol"
+ },
+ {
+  "id": "T1021.002",
+  "name": "SMB/Windows Admin Shares"
+ },
+ {
+  "id": "T1027",
+  "name": "Obfuscated Files or Information"
+ },
+ {
+  "id": "T1033",
+  "name": "System Owner/User Discovery"
+ },
+ {
+  "id": "T1041",
+  "name": "Exfiltration Over C2 Channel"
+ },
+ {
+  "id": "T1046",
+  "name": "Network Service Discovery"
+ },
+ {
+  "id": "T1048",
+  "name": "Exfiltration Over Alternative Protocol"
+ },
+ {
+  "id": "T1052.001",
+  "name": "Exfiltration over USB"
+ },
+ {
+  "id": "T1053.005",
+  "name": "Scheduled Task"
+ },
+ {
+  "id": "T1059",
+  "name": "Command and Scripting Interpreter"
+ },
+ {
+  "id": "T1059.001",
+  "name": "PowerShell"
+ },
+ {
+  "id": "T1059.003",
+  "name": "Windows Command Shell"
+ },
+ {
+  "id": "T1059.006",
+  "name": "Python"
+ },
+ {
+  "id": "T1071.001",
+  "name": "Web Protocols"
+ },
+ {
+  "id": "T1071.004",
+  "name": "DNS"
+ },
+ {
+  "id": "T1074.001",
+  "name": "Local Data Staging"
+ },
+ {
+  "id": "T1078",
+  "name": "Valid Accounts"
+ },
+ {
+  "id": "T1078.004",
+  "name": "Cloud Accounts"
+ },
+ {
+  "id": "T1098.002",
+  "name": "Additional Email Delegate Permissions"
+ },
+ {
+  "id": "T1098.003",
+  "name": "Additional Cloud Roles"
+ },
+ {
+  "id": "T1105",
+  "name": "Ingress Tool Transfer"
+ },
+ {
+  "id": "T1110",
+  "name": "Brute Force"
+ },
+ {
+  "id": "T1110.001",
+  "name": "Password Guessing"
+ },
+ {
+  "id": "T1110.003",
+  "name": "Password Spraying"
+ },
+ {
+  "id": "T1110.004",
+  "name": "Credential Stuffing"
+ },
+ {
+  "id": "T1114.003",
+  "name": "Email Forwarding Rule"
+ },
+ {
+  "id": "T1136.001",
+  "name": "Local Account"
+ },
+ {
+  "id": "T1190",
+  "name": "Exploit Public-Facing Application"
+ },
+ {
+  "id": "T1204.001",
+  "name": "Malicious Link"
+ },
+ {
+  "id": "T1204.002",
+  "name": "Malicious File"
+ },
+ {
+  "id": "T1218.005",
+  "name": "Mshta"
+ },
+ {
+  "id": "T1218.011",
+  "name": "Rundll32"
+ },
+ {
+  "id": "T1482",
+  "name": "Domain Trust Discovery"
+ },
+ {
+  "id": "T1486",
+  "name": "Data Encrypted for Impact"
+ },
+ {
+  "id": "T1505.003",
+  "name": "Web Shell"
+ },
+ {
+  "id": "T1528",
+  "name": "Steal Application Access Token"
+ },
+ {
+  "id": "T1530",
+  "name": "Data from Cloud Storage"
+ },
+ {
+  "id": "T1534",
+  "name": "Internal Spearphishing"
+ },
+ {
+  "id": "T1539",
+  "name": "Steal Web Session Cookie"
+ },
+ {
+  "id": "T1547.001",
+  "name": "Registry Run Keys / Startup Folder"
+ },
+ {
+  "id": "T1550",
+  "name": "Use Alternate Authentication Material"
+ },
+ {
+  "id": "T1550.004",
+  "name": "Web Session Cookie"
+ },
+ {
+  "id": "T1566",
+  "name": "Phishing"
+ },
+ {
+  "id": "T1566.001",
+  "name": "Spearphishing Attachment"
+ },
+ {
+  "id": "T1566.002",
+  "name": "Spearphishing Link"
+ },
+ {
+  "id": "T1567",
+  "name": "Exfiltration Over Web Service"
+ },
+ {
+  "id": "T1569.002",
+  "name": "Service Execution"
+ },
+ {
+  "id": "T1574.002",
+  "name": "DLL Side-Loading"
+ },
+ {
+  "id": "T1595.001",
+  "name": "Scanning IP Blocks"
+ },
+ {
+  "id": "T1595.002",
+  "name": "Vulnerability Scanning"
+ },
+ {
+  "id": "T1621",
+  "name": "Multi-Factor Authentication Request Generation"
+ },
+ {
+  "id": "T1656",
+  "name": "Impersonation"
+ }
+]

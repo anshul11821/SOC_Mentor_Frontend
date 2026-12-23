@@ -1,0 +1,300 @@
+/* Motion for the Working Desk, ported from GRC Mentor's desk.css: enter states on surfaces that
+   open occasionally (the sheet, the step window, an evidence window). Fast, ease-out, never
+   from nothing; reduced motion keeps only the fade. */
+:root {
+  --desk-ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.desk-fade {
+  transition: opacity 200ms ease;
+  @starting-style {
+    opacity: 0;
+  }
+}
+.desk-pop {
+  transition: opacity 160ms var(--desk-ease), scale 160ms var(--desk-ease);
+  @starting-style {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+.desk-rise {
+  transition: opacity 220ms var(--desk-ease), translate 220ms var(--desk-ease);
+  @starting-style {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-pop,
+  .desk-rise {
+    transition: opacity 150ms ease;
+  }
+  .desk-pop {
+    @starting-style {
+      scale: none;
+    }
+  }
+  .desk-rise {
+    @starting-style {
+      translate: none;
+    }
+  }
+}
+
+/* A single-column grid sizes its track to the widest unbreakable line inside it (a truncated
+   title, a table), which pushes a drawer past its edge. Inside the desk every one-column grid
+   is capped at its container instead; grids that name their own columns are left alone. */
+.desk-panel .grid:not([class*="grid-cols"]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---- The desk's own controls (docs/DESIGN.md rule 10). In the components layer, so a utility on the element still wins. ---- */
+@layer components {
+  .desk-btn {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: background-color 150ms ease, transform 150ms var(--desk-ease);
+  }
+  .desk-btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .desk-btn:disabled {
+    cursor: not-allowed;
+  }
+  .desk-btn-primary {
+    background: #2644a8;
+    color: #fff;
+  }
+  .desk-btn-primary:disabled {
+    background: #dae1eb;
+    color: #64748b;
+  }
+  .desk-btn-secondary {
+    background: #fff;
+    color: #0d1526;
+    box-shadow: inset 0 0 0 1px #cbd5e1;
+  }
+  .desk-btn-secondary:disabled {
+    color: #64748b;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .desk-btn-primary:hover:not(:disabled) {
+      background: #223b87;
+    }
+    .desk-btn-secondary:hover:not(:disabled) {
+      background: #f8fafc;
+    }
+  }
+  /* A finger needs 44px, and iOS zooms the page into any field set under 16px. */
+  @media (pointer: coarse), (max-width: 639px) {
+    .desk-btn {
+      height: 44px;
+    }
+    .desk-input {
+      font-size: 16px;
+    }
+  }
+}
+
+/* A step just checked: the mark lands once. The one celebration on the desk, and it answers an action. */
+.desk-tick {
+  animation: desk-tick 220ms var(--desk-ease);
+}
+@keyframes desk-tick {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk-tick {
+    animation: none;
+  }
+}
+
+/* ---- Evidence on the console surface. Since the desk fullness pass (22 Dec, docs/site-redesign/APP.md) the console
+   is the softened deep cobalt of the app's stage, not near-black: ground --stage #141f42, text --stage-text #e4eafa
+   (13.4:1), muted #8b98b0 or --stage-muted (5.5:1 and 7.5:1), hairline --stage-hair #2c3d70. Set here, on the class
+   every evidence pane carries, so the step window's evidence and the tool windows' cannot drift apart: these rules are
+   unlayered and win over the hex utilities still written on the elements (lab-step.tsx).
+   A note is written in markdown and drawn by the shared reader, whose inks are for a light page: set them for the
+   console here. */
+.desk-console {
+  background-color: var(--stage);
+  color: var(--stage-text);
+  scrollbar-color: var(--stage-edge) transparent;
+}
+.desk-console thead {
+  background-color: var(--stage);
+}
+.desk-console :where(th, tr, header) {
+  border-color: var(--stage-hair);
+}
+.desk-console strong {
+  color: #fff;
+  font-weight: 600;
+}
+.desk-console code {
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 1em;
+}
+.desk-console h4 {
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+}
+.desk-console table {
+  font-family: inherit;
+  font-size: 13px;
+}
+.desk-console th {
+  color: var(--stage-muted);
+  border-color: var(--stage-hair);
+}
+.desk-console div.rounded-md.border {
+  background: transparent;
+  border-color: var(--stage-hair);
+}
+.desk-console tbody tr {
+  border-color: var(--stage-hair);
+}
+.desk-console pre.rounded-md {
+  background: #101a3a;
+}
+.desk-console blockquote {
+  border-color: #6c8fea;
+}
+.desk-console ::selection {
+  background: #2f55cc;
+  color: #fff;
+}
+/* In a window the column headings stay in view (globals.css); on the console they keep the console's rule. */
+.float-win .desk-console thead th {
+  box-shadow: inset 0 -1px 0 var(--stage-hair);
+  background: var(--stage);
+}
+
+/* ---- Tool windows (float-window.tsx): the title bar is the dock's deep cobalt, so a window reads as something the
+   dock opened. Set from here because the bar's own classes are for a light ground. ---- */
+.float-win {
+  border-color: #aebbdc;
+  box-shadow: 0 16px 36px -14px rgba(20, 31, 66, 0.38);
+}
+.float-win > header {
+  background-color: var(--stage);
+  background-image: linear-gradient(180deg, var(--stage-top), var(--stage));
+  border-bottom-color: var(--stage-hair);
+}
+.float-win > header h2 {
+  color: var(--stage-text);
+}
+.float-win > header p {
+  color: var(--stage-muted);
+}
+.float-win > header button {
+  color: var(--stage-dim);
+}
+.float-win > header button:focus-visible {
+  outline-color: #9db6f3;
+}
+@media (hover: hover) and (pointer: fine) {
+  .float-win > header button:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #fff;
+  }
+}
+
+/* "Show me how" (step-guide.tsx): the parts of a step a card can light scroll into view with a little room. */
+[data-guide] {
+  scroll-margin: 12px;
+}
+
+/* The desk scrolls inside itself: a pull past its end must not drag the page behind it. */
+.desk-scroll {
+  overscroll-behavior: contain;
+}
+
+/* The chapter's reading, drawn by the shared markdown reader: its headings and table rules set for a plain page. */
+.desk-reading h4 {
+  margin-top: 6px;
+  font-family: inherit;
+  font-size: 15px;
+  color: #0f172a;
+}
+.desk-reading strong {
+  color: #0f172a;
+}
+.desk-reading table {
+  font-size: 13px;
+}
+.desk-reading div.rounded-md.border,
+.desk-reading th {
+  border-color: #dae1eb;
+}
+.desk-reading tbody tr {
+  border-color: #ecf1f6;
+}
+.desk-reading blockquote {
+  border-color: #9db6f3;
+  font-style: normal;
+  color: #475569;
+}
+
+/* A note in a step wraps instead of running under the step panel or off the screen: it is prose, at every width.
+   Tables and logs keep their sideways scroll inside the block, since their columns carry meaning (SPEC.md S19). */
+[data-desk-modal] .desk-console[data-block="text"] pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The cookie notice (components/cookie-notice.tsx) is fixed to the foot of every other page. The desk has its toolbar,
+   Submit and its rows down there, so on the desk the notice is the desk's own first row instead (desk-app.tsx): it
+   takes its room and lies over nothing. It waits while the first-visit tour is up. */
+body:has([data-tour]) [data-cookie-notice] {
+  display: none;
+}
+
+/* "Report a problem" (components/app/study-assistant.tsx) is fixed to the foot of every page. On a phone the desk's
+   toolbar is the full width of that foot, so on the desk the button stands above it. While a step window is open it is put away: it would sit on the step's Check foot, and it is back on
+   the task page. */
+@media (max-width: 767px) {
+  body:has([data-desk-dock]) [data-report-launcher] {
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+  body:has([role="dialog"]:not([hidden]) [data-desk-modal]) [data-report-launcher] {
+    display: none;
+  }
+}
+
+/* The SOC Mentor's panel (components/app/study-assistant.tsx) is docked at the right and the page makes room for it.
+   The step window is fixed to the viewport, so it is told to make the same room: a step and the mentor side by side.
+   From 1280px only: narrower, the step would be squeezed below what its two columns need, and the panel lies over it. */
+@media (min-width: 1280px) {
+  body:has([data-mentor-panel]) [role="dialog"]:has([data-desk-modal]) {
+    right: 400px;
+  }
+}
+
+/* On a phone the corner button stands above the dock (above), so the sheet's last row, Submit, needs that much more
+   room under it to scroll clear of the button. */
+@media (max-width: 767px) {
+  main.desk-panel > :last-child {
+    padding-bottom: 136px;
+  }
+}

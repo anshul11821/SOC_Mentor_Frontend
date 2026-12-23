@@ -1,0 +1,692 @@
+@import "tailwindcss";
+
+/* grcmentor is a light-only product surface (all mockups use the #f5f6f9 canvas). */
+:root {
+  --background: #f5f6f9;
+  --foreground: #0d1526;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-plex-sans);
+  --font-mono: var(--font-plex-mono);
+}
+
+/* ============================================================================
+   Design tokens (Phase 1). Centralizes the brand values that were previously
+   hardcoded and repeated across surfaces. See design-system/grcmentor/MASTER.md.
+   ========================================================================== */
+
+/* Big-screen breakpoint. Tailwind stops at 2xl (1536px), so a 1920px+ monitor got the same
+   container as a 1536px laptop and the extra width became margin. Page shells step up at
+   `2xl:` and `3xl:`. */
+@theme {
+  --breakpoint-3xl: 112.5rem; /* 1800px — under a 1920 monitor's ~1903px innerWidth, and rem so it sorts after Tailwind's rem-based 2xl (96rem) */
+}
+
+/* SOC Mentor palette (2026-12-14). One accent: cobalt. Every surface asks for `sky-*`, so the scale is
+   redefined here once; emerald, amber and rose stay reserved for passed, caution and wrong. */
+@theme {
+  --color-sky-50: #f1f5fe;
+  --color-sky-100: #e1e9fc;
+  --color-sky-200: #c6d5f9;
+  --color-sky-300: #9db6f3;
+  --color-sky-400: #6c8fea;
+  --color-sky-500: #446cdf;
+  --color-sky-600: #2f55cc;
+  --color-sky-700: #2644a8;
+  --color-sky-800: #223b87;
+  --color-sky-900: #1f346c;
+  --color-sky-950: #141f42;
+}
+
+/* Hairlines. The app draws nearly every edge with slate-200 at 50–80% alpha; on a large or
+   high-DPI display that hairline over the #f5f6f9 canvas washes out to nothing. Darkening the
+   token itself fixes every border/ring/divider at once instead of 300 call sites. */
+@theme {
+  --color-slate-100: #ecf1f6; /* was #f1f5f9 — 30% of the way to slate-200 */
+  --color-slate-200: #dae1eb; /* was #e2e8f0 — 35% of the way to slate-300 */
+}
+
+/* ============================================================================
+   Desktop density (2026-09-17). The app is drawn a notch smaller on a desktop
+   screen — the reading it has at 90% browser zoom, which is where the desk
+   stops feeling cramped and where these surfaces were judged.
+
+   `zoom` is the only lever that moves all three things the density is made of:
+   the ~1,000 `text-[13px]`-style utilities the app is typed in, Tailwind's rem
+   spacing, and the px `size` on every icon. A root font-size would move the
+   spacing and leave the type and the icons where they are — that reads as
+   broken, not as smaller.
+
+   Media queries still see the true viewport, so no breakpoint moves. Below
+   `lg` nothing is scaled: 10% off a phone's body text buys no layout and costs
+   legibility. Print is excluded, so the CV and the certificate still come out
+   at full size.
+   ========================================================================== */
+:root {
+  --app-zoom: 1;
+  --hdr-h: 56px; /* the app bar's height (app-shell.tsx); the desk sizes its columns from it */
+}
+@media screen and (min-width: 64rem) {
+  :root {
+    --app-zoom: 0.81;
+    zoom: 0.81;
+  }
+}
+/* 2026-10-13: a step smaller again on desktop, graded by width so a small laptop never drops
+   body text below legibility: 1024–1279 → 81%, 1280–1535 → 76%, 1536+ → 73% (90% of the 81% the
+   app was judged at on a 1536px screen). Below 1024px nothing is scaled. */
+@media screen and (min-width: 80rem) {
+  :root {
+    --app-zoom: 0.76;
+    zoom: 0.76;
+  }
+}
+@media screen and (min-width: 96rem) {
+  :root {
+    --app-zoom: 0.73;
+    zoom: 0.73;
+  }
+}
+
+/* Viewport units are the one thing `zoom` leaves alone: `100vh` stays the real viewport and is
+   then painted 10% smaller, so anything sized *to* the viewport lands short — a dead strip down
+   the right of the app shell and along the bottom of the desk. Divide the factor back out.
+   Unlayered, so these beat Tailwind's own utilities without `!important`; at `--app-zoom: 1` they
+   are exactly what Tailwind emits. Only full-viewport *sizing* is corrected — a `max-h-[82dvh]`
+   cap on a floating panel is a proportion, and a proportion of a zoomed page is still right. */
+.h-screen {
+  height: calc(100vh / var(--app-zoom));
+}
+.min-h-screen {
+  min-height: calc(100vh / var(--app-zoom));
+}
+/* No `.w-screen` correction, and don't put `w-screen` on a full-height container: `100vw`
+   counts the vertical scrollbar, so `100vw / 0.9` paints ~15px past the available width and the
+   page grows a horizontal scrollbar — which then costs 15px of height and brings a vertical one
+   back. A block element already fills its parent; width:auto is both the fix and less code. */
+.h-dvh {
+  height: calc(100dvh / var(--app-zoom));
+}
+.min-h-dvh {
+  min-height: calc(100dvh / var(--app-zoom));
+}
+
+/* The desk's two columns: the viewport, less the app header. AppShell measures the header and
+   publishes `--hdr-h` (see `useHeaderHeight`); 64px, the bar's height, is the fallback for the
+   frame before that lands. The
+   viewport half has to be un-zoomed and the header half must not be, since a measured offsetHeight
+   is already in the zoomed layout's own pixels — so it cannot be written as one arbitrary value. */
+@utility h-desk {
+  height: calc(100dvh / var(--app-zoom) - var(--hdr-h, 64px));
+}
+
+/* Page shell (2026-10-09). Every app page sits in this one container: full width up to 1760px,
+   tight gutters. The pages used to cap at 1100–1500px per breakpoint, which at the desktop zoom
+   left a dead margin either side of the content. One class, so the gutter is the same everywhere. */
+@utility page-shell {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 1.25rem 1rem 7rem; /* the foot is 7rem: the corner AI button (44px, 20px up) and the desk dock never cover a page's last line */
+  @media (width >= 40rem) {
+    padding: 1.75rem 1.5rem 7rem;
+  }
+  @media (width >= 80rem) {
+    padding-inline: 2.5rem;
+  }
+}
+
+/* Was the brand gradient. DESIGN.md bans gradient banners, so the name now gives the plain console ink surface. */
+@utility bg-brand-gradient {
+  background-color: #0f1729;
+}
+
+/* Things that sit on the page carry a hairline, not a shadow (DESIGN.md rule 3). Kept so old call sites still compile. */
+@utility shadow-card {
+  box-shadow: none;
+}
+
+/* The one shadow, for things that float: menus, modals, docked panels. */
+@utility shadow-float {
+  box-shadow: 0 12px 32px -12px rgba(13, 21, 38, 0.28);
+}
+
+/* Every pressable thing: a quick colour change and a small press. */
+@utility pressable {
+  transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), border-color 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &:active:not(:disabled) {
+      transform: none;
+    }
+  }
+}
+
+/* The console surface: evidence, ids and the next task are set on it in the mono face. */
+@utility console {
+  background-color: #0f1729;
+  color: #d6deeb;
+  border-radius: 0.5rem;
+}
+
+/* Shared keyboard focus ring. `outline` follows border-radius and never shifts
+   layout, so it's safe on buttons, links and cards alike. (Audit finding #1.) */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid #2f55cc; /* sky-600 */
+    outline-offset: 2px;
+  }
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+body {
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The register voice (2026-10-09): every small uppercase, letter-spaced label — eyebrows, section
+   labels, column heads, the key-results strip — is set in IBM Plex Mono, as the key results always
+   were. One rule instead of ~190 class edits; a label opts out with `font-sans`. In the base layer, so a
+   font utility on the element itself (`font-sans`, `font-mono`) still wins. */
+@layer base {
+  .uppercase[class*="tracking-"]:not(.font-sans) {
+    font-family: var(--font-mono), ui-monospace, monospace;
+  }
+}
+
+/* Smooth in-page anchor scrolling (e.g. landing-page header nav), with a scroll offset so
+   target sections clear the sticky 64px header. */
+html,
+body {
+  scroll-behavior: smooth;
+}
+
+#industries,
+#program,
+#tracks,
+#faq {
+  scroll-margin-top: 5rem;
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Coach-mark cursor: drifts onto the spotlit control and taps it, over and over (guided-tour.tsx). */
+@keyframes cursorTap {
+  0%,
+  100% {
+    transform: translate(20px, 20px) scale(1);
+  }
+  45% {
+    transform: translate(3px, 3px) scale(1);
+  }
+  55% {
+    transform: translate(3px, 3px) scale(0.86);
+  }
+  65% {
+    transform: translate(3px, 3px) scale(1);
+  }
+}
+
+/* Indigo halo rippling out of the spotlit toggle. The second shadow is the dim over the rest of
+   the app — it stays constant across keyframes so the backdrop never flickers. */
+/* The guide's "click here" cursor (guided-tour.tsx): arcs in from below-right, settles its tip on
+   the control, presses, and throws click sparks; then rests and fades before the next pass. Each
+   segment eases out, so it arrives quickly and settles rather than drifting. */
+@keyframes guidePointer {
+  0% {
+    opacity: 0;
+    transform: translate(46px, 54px) rotate(16deg) scale(1);
+  }
+  12% {
+    opacity: 1;
+  }
+  28% {
+    transform: translate(30px, 14px) rotate(7deg) scale(1);
+  }
+  44% {
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+  50% {
+    transform: translate(0, 0) rotate(0) scale(0.82);
+  }
+  58% {
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+  84% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(5px, 7px) rotate(0) scale(1);
+  }
+}
+@keyframes guideSpark {
+  0%,
+  49% {
+    opacity: 0;
+    transform: translateX(5px) scaleX(0.3);
+  }
+  54% {
+    opacity: 1;
+    transform: translateX(8px) scaleX(1);
+  }
+  72%,
+  100% {
+    opacity: 0;
+    transform: translateX(17px) scaleX(0.3);
+  }
+}
+.guide-pointer {
+  animation: guidePointer 2.4s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+  transform-origin: 3.5px 2.3px;
+}
+.guide-spark {
+  animation: guideSpark 2.4s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+  transform-origin: 0 50%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-pointer,
+  .guide-spark {
+    animation: none;
+  }
+  .guide-spark {
+    opacity: 0;
+  }
+}
+
+/* The mentee ID in the undertaking's address, flashed by "Show me" (undertaking.tsx). */
+/* The corner mentor button when the learner looks stuck: a ring leaves it three times (study-assistant.tsx). */
+@keyframes mentorNudge {
+  from {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.25, 1.6);
+  }
+}
+
+@keyframes idFlash {
+  0%,
+  40% {
+    background-color: #fcd34d;
+  }
+  100% {
+    background-color: #fef3c7;
+  }
+}
+
+/* The signature written in, left to right, as the undertaking is signed (undertaking.tsx). */
+@keyframes signWrite {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* The undertaking's "Signed electronically" stamp landing on the sheet (undertaking.tsx). */
+@keyframes stampIn {
+  from {
+    opacity: 0;
+    transform: rotate(-6deg) scale(1.35);
+  }
+  to {
+    opacity: 0.9;
+    transform: rotate(-6deg) scale(1);
+  }
+}
+
+@keyframes spotlight {
+  0% {
+    box-shadow: 0 0 0 0 rgba(129, 140, 248, 0.65), 0 0 0 9999px rgba(2, 6, 23, 0.62);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 12px rgba(129, 140, 248, 0), 0 0 0 9999px rgba(2, 6, 23, 0.62);
+  }
+}
+
+/* Guide button attention pulse — a soft indigo ripple, thrice, when an activity opens, then rests. */
+@keyframes guideBlink {
+  0% {
+    box-shadow: 0 0 0 0 rgba(217, 70, 239, 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(217, 70, 239, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(217, 70, 239, 0);
+  }
+}
+.guide-blink {
+  animation: guideBlink 1s ease-out 3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-blink {
+    animation: none;
+  }
+}
+
+/* The row being worked in a deliverable table. "Live now" is the form language's solid weighted
+   edge (docs/FORM_LANGUAGE.md, the border axis), set as a rule in the row's margin rather than a
+   fill: these rows already carry their own verdict colours (rose wrong, amber tied, emerald right)
+   and a focus ground would paint over them. Scoped to the workspace fieldset (`ws-rows`,
+   step-screen.tsx) and to the tables the Guide anchors, so no other table is touched. */
+.ws-rows :is([data-guide="table"], [data-guide="register"]) tr:focus-within > td:first-child {
+  box-shadow: inset 2px 0 0 #0f172a;
+}
+
+/* Print / "Download as PDF" — strip app chrome and toolbars, let the document flow across pages. */
+@media print {
+  .cv-noprint,
+  .cert-noprint {
+    display: none !important;
+  }
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+}
+
+/* Glossary term definitions — a native popover, so it escapes the scrolling reference panel via the
+   top layer and gets light-dismiss/Esc for free. Anchored under its term where CSS anchor
+   positioning exists; older engines fall back to the UA default (centred), which still reads fine. */
+@supports (position-area: block-end) {
+  [popover].gloss-pop {
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline;
+    margin: 6px 0 0;
+  }
+}
+
+
+/* Inside the guided-tour card the footer (Back / Next) sits directly under the demo, so a
+   definition opening downward would cover it and eat the click. Open upward there instead.
+   The popover is in the top layer for painting but still a DOM descendant, so this selector matches. */
+@supports (position-area: block-start) {
+  .gloss-above [popover].gloss-pop {
+    position-area: block-start span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline;
+    margin: 0 0 6px;
+  }
+}
+
+/* Tables in a floating window keep their column headings in view until the table ends. A table's
+   own sideways-scroll wrapper is a scroll box, and a heading sticks to the nearest one, which never
+   scrolls down; so inside a window the wrapper stops scrolling and the window's body scrolls both
+   ways instead. Unlayered to beat `overflow-x-auto`. */
+.float-win .overflow-x-auto {
+  overflow: visible;
+  min-width: min-content;
+}
+/* The reading is the exception (chapter text, the desk guide, a playbook): it is prose, read down a narrow column,
+   and on a phone nothing says a block scrolls sideways. In a window its code blocks and tables scroll inside
+   themselves, as they already do in the step window, and their headings then stick to nothing, which a table a few
+   rows long can spare. */
+.float-win .desk-reading .overflow-x-auto {
+  overflow-x: auto;
+  min-width: 0;
+}
+/* The cue, wherever the reading is shown: a shadow lies on the edge that more runs under, and the block's own ground
+   covers it once that end is reached. A block that fits shows none. */
+.desk-reading .overflow-x-auto {
+  --edge: #fff;
+  --cue: rgba(15, 23, 42, 0.26);
+  background:
+    linear-gradient(90deg, var(--edge) 40%, transparent) 0 0 / 36px 100% no-repeat local,
+    linear-gradient(270deg, var(--edge) 40%, transparent) 100% 0 / 36px 100% no-repeat local,
+    linear-gradient(90deg, var(--cue), transparent) 0 0 / 14px 100% no-repeat scroll,
+    linear-gradient(270deg, var(--cue), transparent) 100% 0 / 14px 100% no-repeat scroll,
+    var(--edge);
+}
+.desk-reading pre.overflow-x-auto {
+  --edge: #131c28;
+  --cue: rgba(148, 163, 184, 0.8);
+}
+.float-win thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.float-win thead th {
+  box-shadow: inset 0 -1px 0 #e3e5ea; /* collapsed borders do not travel with a stuck heading */
+}
+@layer base {
+  .float-win thead {
+    background: #f7f8fa; /* a heading with no fill of its own would let rows show through */
+  }
+}
+
+
+/* ============================================================================
+   app redesign (21 Dec 2026). Shared tokens and utilities for the signed-in app
+   and the account pages. Pattern and rules: docs/site-redesign/APP_PATTERN.md.
+   Nothing above this line was changed.
+   ========================================================================== */
+:root {
+  /* Colour round (22 Dec 2026): the frame is light and recedes; one deep-cobalt object per screen; never near-black
+     beside near-white. Every surface below is the accent's hue (226), lighter or deeper. */
+  --frame: #e8edf8; /* the shell: sidebar and top bar. One step darker than the sheet */
+  --frame-hover: #dbe3f4; /* a menu item or bar control under the pointer */
+  --frame-active: #cdd9f6; /* the current menu item's pill, an open bar control */
+  --frame-hair: #d2dbee; /* the sheet's edge against the frame, rules on the frame */
+  --frame-ink: #16213f; /* labels of the current item, names, figures on the frame */
+  --frame-dim: #3b4a6e; /* menu labels at rest */
+  --frame-muted: #586688; /* group names, meta. Lightest text allowed on the frame (5.0:1) */
+  --sheet: #f5f7fc; /* the page ground inside the frame. Cards on it are white */
+  --accent: #3d63d9; /* the one cobalt for marks: the current-item rule and the Start button share it */
+
+  --stage: #141f42; /* the one dark object: the dashboard's lead, the account pages' side panel. Deep cobalt, never near-black */
+  --stage-top: #1c2b5c; /* the stage's soft light, at its top edge */
+  --stage-raise: #1d2b57; /* a card on the stage: lighter than the stage, same hue */
+  --stage-active: #283a72; /* the row in hand on the stage: lighter again */
+  --stage-well: #101a3a; /* a field set into the stage: darker than the stage, same hue. The search box and the query box in a lab */
+  --stage-hair: #2c3d70;
+  --stage-edge: #3a4e8a; /* the edge of a card on the stage */
+  --stage-text: #e4eafa;
+  --stage-dim: #bcc8e6;
+  --stage-muted: #a3b1d6; /* field names, meta. Lightest text allowed on the stage (6.4:1 on raise, 5.2:1 on active) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* the one curve. 150ms press and colour, 180ms menus and pages, 700ms draw-once */
+}
+
+/* Archivo, set a little wide: page titles, the wordmark and the lead card's title. Never labels, buttons or data.
+   The face is loaded by components/landing/display-font.ts and put on the frame's root (app-shell, auth layout);
+   anywhere else this falls back to the body face. */
+@utility font-display {
+  font-family: var(--font-display), var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  font-stretch: 112%;
+}
+
+/* The one dark surface. Deep cobalt with a soft light from the top. Text selection, scrollbars and the focus ring are
+   drawn from the palette, not left to the browser. */
+/* A white box that scrolls: a soft shade on the edge that has more beyond it, so a cut-off line reads as "scroll", not as lost.
+   The first two layers are white covers that scroll with the content and hide the shade at the true ends. */
+@utility scroll-hint {
+  background:
+    linear-gradient(#fff 30%, transparent) center top / 100% 28px no-repeat local,
+    linear-gradient(transparent, #fff 70%) center bottom / 100% 28px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgb(20 31 66 / 0.32), transparent) center top / 100% 14px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgb(20 31 66 / 0.32), transparent) center bottom / 100% 14px no-repeat scroll;
+}
+
+@utility stage {
+  background-color: var(--stage);
+  background-image: linear-gradient(180deg, var(--stage-top) 0%, var(--stage) 62%);
+  color: var(--stage-text);
+  scrollbar-color: var(--stage-edge) transparent;
+  scrollbar-width: thin;
+}
+/* The shell's surface: light, cool, one step under the sheet. */
+@utility frame {
+  background-color: var(--frame);
+  color: var(--frame-dim);
+  scrollbar-color: #b9c5e0 transparent;
+  scrollbar-width: thin;
+}
+.app-frame ::selection {
+  background: #2f55cc;
+  color: #fff;
+}
+/* Keyboard focus on the stage: the light cobalt, since sky-600 disappears on navy. */
+@utility focus-ring-stage {
+  &:focus-visible {
+    outline: 2px solid #9db6f3;
+    outline-offset: 2px;
+  }
+}
+
+/* A control on the stage: menu items, icon buttons, the bar's triggers. Colour answers hover, the press is 0.97. */
+@utility stage-press {
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 150ms var(--ease-out);
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &:active:not(:disabled) {
+      transform: none;
+    }
+  }
+}
+
+/* The one loud button: the dashboard's Start. The accent, on the stage only. */
+@utility btn-stage {
+  display: inline-flex;
+  height: 48px;
+  min-width: 168px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 6px;
+  padding: 0 28px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 14px 28px -12px rgba(8, 14, 40, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: background-color 150ms var(--ease-out), transform 150ms var(--ease-out);
+  &:active {
+    transform: scale(0.97);
+  }
+  &:focus-visible {
+    outline: 2px solid #9db6f3;
+    outline-offset: 3px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: #4a70e0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &:active {
+      transform: none;
+    }
+  }
+}
+
+/* The signal grid behind the dashboard's lead card: dots, fading out towards the text side. No image, no canvas. */
+@utility stage-grid {
+  background-image: radial-gradient(circle, rgba(157, 182, 243, 0.22) 1px, transparent 1.5px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(115deg, transparent 15%, #000 100%);
+}
+
+/* A row that opens something (a task, a result). Hover tints the ground and brings in the chevron; the press darkens. */
+@utility row-link {
+  transition: background-color 150ms var(--ease-out);
+  &:active {
+    background-color: #ecf1f6; /* slate-100 */
+  }
+  & .row-go {
+    opacity: 0;
+    transform: translateX(-4px);
+    transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+  }
+  &:focus-visible .row-go {
+    opacity: 1;
+    transform: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background-color: #f8fafc; /* slate-50 */
+    }
+    &:hover .row-go {
+      opacity: 1;
+      transform: none;
+    }
+    &:hover .row-title {
+      color: #223b87; /* sky-800 */
+    }
+  }
+  @media (hover: none) {
+    & .row-go {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    & .row-go {
+      transition: none;
+    }
+  }
+}
+
+/* A bar that draws in once, when it first appears (Bar's `draw`, the top bar's meter). Transform only. */
+@keyframes drawOnce {
+  from {
+    transform: scaleX(0);
+  }
+}
+@utility draw-once {
+  transform-origin: left;
+  animation: drawOnce 700ms var(--ease-out) 120ms backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* The busy mark inside a button: it takes the place the label had, so the button never changes size. */
+@keyframes busySpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@utility busy-mark {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  animation: busySpin 700ms linear infinite;
+}
+/* end app redesign */

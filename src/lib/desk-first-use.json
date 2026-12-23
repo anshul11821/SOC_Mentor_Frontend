@@ -1,0 +1,78 @@
+{
+ "soc100": {
+  "queue": {
+   "chapter": "V0-C01",
+   "step": 1
+  },
+  "siem": {
+   "chapter": "V0-C02",
+   "step": 1
+  },
+  "client": {
+   "chapter": "V0-C02",
+   "step": 6
+  },
+  "endpoint": {
+   "chapter": "V0-C03",
+   "step": 1
+  },
+  "identity": {
+   "chapter": "V0-C04",
+   "step": 2
+  },
+  "network": {
+   "chapter": "V0-C05",
+   "step": 1
+  },
+  "alerts": {
+   "chapter": "V0-C05",
+   "step": 5
+  }
+ },
+ "soc101": {
+  "queue": {
+   "chapter": "V1-C01",
+   "step": 1
+  },
+  "alerts": {
+   "chapter": "V1-C01",
+   "step": 2
+  },
+  "endpoint": {
+   "chapter": "V1-C01",
+   "step": 7
+  },
+  "identity": {
+   "chapter": "V1-C01",
+   "step": 8
+  },
+  "client": {
+   "chapter": "V1-C02",
+   "step": 1
+  },
+  "intel": {
+   "chapter": "V1-C02",
+   "step": 4
+  },
+  "network": {
+   "chapter": "V1-C02",
+   "step": 9
+  },
+  "case": {
+   "chapter": "V1-C02",
+   "step": 11
+  },
+  "siem": {
+   "chapter": "V1-C03",
+   "step": 1
+  },
+  "rules": {
+   "chapter": "V1-C04",
+   "step": 1
+  },
+  "email": {
+   "chapter": "V1-C04",
+   "step": 8
+  }
+ }
+}
