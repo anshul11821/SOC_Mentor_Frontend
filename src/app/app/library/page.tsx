@@ -93,7 +93,7 @@ export default function LibraryPage() {
           )}
           {rules && (
             <>
-              <div className="flex gap-1 overflow-x-auto border-b border-slate-200">{tab("rules", "Rules", rules.length)}{tab("coverage", "ATT&CK coverage", allTech.length)}</div>
+              <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 [scrollbar-width:none]">{tab("rules", "Rules", rules.length)}{tab("coverage", "ATT&CK coverage", allTech.length)}</div>
               {view === "rules" && (
                 <>
                   <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">

@@ -120,7 +120,7 @@
    viewport half has to be un-zoomed and the header half must not be, since a measured offsetHeight
    is already in the zoomed layout's own pixels — so it cannot be written as one arbitrary value. */
 @utility h-desk {
-  height: calc(100dvh / var(--app-zoom) - var(--hdr-h, 64px));
+  height: calc(100dvh / var(--app-zoom) - var(--hdr-h, 64px) - 1px);
 }
 
 /* Page shell (2026-10-09). Every app page sits in this one container: full width up to 1760px,

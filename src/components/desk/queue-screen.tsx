@@ -581,7 +581,8 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
       await draftQueue(id, body());
       setSaved({ at: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), ok: true });
     } catch (e) {
-      if (e instanceof ApiError && e.status === 409) { setError(e.message); await resync(); return; }
+      if (live.current !== l) return; // that part has been submitted since: this copy no longer matters
+      if (e instanceof ApiError && e.status === 409 && !l.sent) { setError(e.message); await resync(); return; }
       l.dirty = true;
       setSaved((s) => ({ ...s, ok: false }));
       l.timer = window.setTimeout(() => void run(), 5000);

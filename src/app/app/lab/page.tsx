@@ -208,7 +208,7 @@ export default function LabPage() {
   return (
     <div className="page-shell !pb-36">
       <Hero title="Home lab: search the practice alerts in a real SIEM">
-        Optional and not marked. You install Wazuh on your own computer, load the {all} practice alerts into it and answer
+        Optional and not marked. You install Wazuh on your own computer, load {all} practice alerts from two clients into it and answer
         ten questions by writing the searches yourself. The first two searches are shown so you can see the syntax; for
         the rest the search is behind the answer, so you write it first.
       </Hero>
@@ -249,7 +249,7 @@ export default function LabPage() {
                   <li>
                     <strong className="font-semibold text-slate-900">Two practice alert sets.</strong> {A.client.count} alerts
                     from {NAMES.cloudtech} dated {(F("client").days as string[]).join(", ")} 2027 and {F("client").other} from {NAMES.metro} dated {(F("client").otherDays as string[]).join(", ")} 2027.
-                    No exam or capstone alert is in the file.
+                    They may not be the alerts in your own queues. No exam or capstone alert is in the file.
                   </li>
                 </ul>
               </div>

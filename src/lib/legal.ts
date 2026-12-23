@@ -25,8 +25,8 @@ export const LEGAL = {
   jurisdiction: null as string | null,
   /** The youngest age at which someone may create an account, as a number in words or digits: "18". Not known yet. */
   minimumAge: null as string | null,
-  /** The country or region the data is stored in. Hosting providers are not chosen yet. */
-  hostingLocation: null as string | null,
+  /** Where the database is, as a phrase after "stored in": the region of the Supabase project. */
+  hostingLocation: "Ireland, in the European Union" as string | null,
 } as const;
 
 export const PRODUCT = "SOC Mentor";
@@ -40,16 +40,17 @@ export const SITE = SITE_URL.replace(/^https?:\/\//, "");
 export const CONTACT = { support: null as string | null, privacy: null as string | null } as const;
 
 /** Shown on every legal page. Change it whenever a page's substance changes. */
-export const LAST_UPDATED = "8 December 2026";
+export const LAST_UPDATED = "23 December 2026";
 
 /** The version a learner agrees to at sign-up; the sign-up form sends it. Change it with LAST_UPDATED whenever the
  *  Terms or the Privacy Policy change in substance. */
-export const TERMS_VERSION = "2026-12-08";
+export const TERMS_VERSION = "2026-12-23";
 
-/** Services that process personal data for the operator. Hosting and the database are not chosen yet, so the first
- *  row says so and the page shows it. `when` says whether the service is always in use or only once switched on. */
+/** Services that process personal data for the operator. `when` says whether the service is always in use or only once switched on. */
 export const PROCESSORS: { name: string | null; does: string; data: string; when: string }[] = [
-  { name: null, does: "Hosting and database", data: "Your account, your answers and everything else listed in section 2 is stored there.", when: "Always. The provider is not chosen yet." },
+  { name: "Supabase", does: "Database", data: "Your account, your answers and everything else listed in section 2 is stored there.", when: "Always." },
+  { name: "Render", does: "Runs our server", data: "Everything you send to the service and everything it sends back passes through it.", when: "Always." },
+  { name: "Vercel", does: "Delivers the website", data: "Your browser's requests for pages, with your IP address. Not your answers or your password.", when: "Always." },
   { name: "SendGrid (Twilio)", does: "Email delivery", data: "Your email address and the message: sign-up codes, password reset codes and the confirmation that an account was deleted. A problem report you send is emailed to our support mailbox, without its picture.", when: "Only when email sending is switched on." },
   { name: "Groq", does: "AI model for the study assistant and for marking written answers", data: "For the study assistant: the question you type, earlier turns of the same conversation and the text of the chapter you have open. For marking: the written answer you submit, with the step's marking rubric. Never your name or email address.", when: "Only when the AI model is switched on, and then only when you ask the study assistant something or submit a written answer." },
 ];

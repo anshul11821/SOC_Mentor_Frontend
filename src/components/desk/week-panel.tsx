@@ -422,7 +422,7 @@ export function WeekOverview({ rec, week, onChapter, onWeek }: { rec: LearnerRec
       </div>}
 
       <WeekExtras week={week} tier={tierOfWeek(week)} placement="overview" />
-      {queues.some((x) => x.week === week && x.kind === "practice") && <p className="m-0 mt-3 max-w-[84ch] text-[14px] leading-[1.6] text-slate-600">Want to meet these alerts in a real SIEM? The optional <a href="/app/lab" className="focus-ring rounded text-slate-700 underline underline-offset-2">Home Lab</a> loads them into Wazuh on your own computer. It is not marked.</p>}
+      {queues.some((x) => x.week === week && x.kind === "practice") && <p className="m-0 mt-3 max-w-[84ch] text-[14px] leading-[1.6] text-slate-600">Want to work alerts like these in a real SIEM? The optional <a href="/app/lab" className="focus-ring rounded text-slate-700 underline underline-offset-2">Home Lab</a> loads 40 practice alerts into Wazuh on your own computer. They may not be the ones in your queue. It is not marked.</p>}
 
       {/* A week with no task: its attempts, every one drawn, used or not. */}
       {q && q.attemptsAllowed !== null && (

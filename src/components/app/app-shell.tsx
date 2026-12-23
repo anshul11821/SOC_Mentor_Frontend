@@ -260,7 +260,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
           </div>
         </header>
         {/* The desk fills the frame and scrolls its own columns. Every other page scrolls here, in its own page-shell. */}
-        <main ref={sheet} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[var(--sheet)] max-md:border-t md:rounded-tl-xl md:border-l md:border-t border-[var(--frame-hair)] print:h-auto print:border-0 print:overflow-visible">{children}</main>
+        <main ref={sheet} className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[var(--sheet)] max-md:border-t md:rounded-tl-xl md:border-l md:border-t border-[var(--frame-hair)] print:h-auto print:border-0 print:overflow-visible">{children}</main>
       </div>
       {/* `tutor` rides on the /me reply the layout already fetched; the dock shows Report a problem either way. */}
       <AssistantDock tutor={(me as Me & { tutor?: boolean }).tutor === true} />

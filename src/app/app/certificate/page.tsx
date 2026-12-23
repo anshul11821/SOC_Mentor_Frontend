@@ -90,7 +90,7 @@ function share(c: Certificate): ShareItem[] {
 /** The sheet before it is earned: the same lines, empty, so the learner sees what will be issued. */
 function GhostSheet({ c }: { c: Certificate }) {
   return (
-    <div data-block aria-hidden className="cert-noprint flex aspect-[1000/707] min-h-[300px] flex-col rounded-xl border border-dashed border-slate-300 bg-white p-3 sm:p-5">
+    <div data-block aria-hidden className="cert-noprint flex min-h-[300px] sm:aspect-[1000/707] flex-col rounded-xl border border-dashed border-slate-300 bg-white p-3 sm:p-5">
       <div className="flex flex-1 flex-col items-center rounded-lg border border-slate-200 px-6 py-6 text-center sm:px-12 sm:py-8">
         <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-slate-500">socmentor · certificate of completion</p>
         <div className="flex flex-1 flex-col items-center justify-center">
@@ -187,7 +187,7 @@ export default function CertificatePage() {
           One certificate per tier, issued when every task in it is passed. SOC 101 also needs a passed capstone shift and a passed L1 triage exam. It lasts 3 years. Anyone with the link can check it. {CERT_DISCLAIMER}
         </PageHead>
         {certs && certs.length > 1 && (
-          <div role="tablist" aria-label="Tier" className="flex gap-1 overflow-x-auto border-b border-slate-200">
+          <div role="tablist" aria-label="Tier" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 [scrollbar-width:none]">
             {certs.map((c) => (
               <button key={c.tier} role="tab" aria-selected={c.tier === tier} onClick={() => setPick(c.tier)}
                 className={`focus-ring pressable -mb-px flex min-h-11 shrink-0 flex-col items-start justify-center border-b-2 px-3 py-2 text-left text-[14px] font-medium transition-colors duration-150 ${c.tier === tier ? "border-sky-700 text-slate-900" : "border-transparent text-slate-600 hover:text-slate-900"}`}>
