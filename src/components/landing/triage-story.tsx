@@ -47,9 +47,15 @@ export function TriageStory({ wrap }: { wrap: string }) {
   useEffect(() => {
     if (!staged || !sentinels.current) return;
     const marks = [...sentinels.current.children];
+    // a mark counts from the moment it passes the middle of the screen, however far above it now is: the reader can jump
+    // clean over the story from the bar and find it finished when scrolling back up
+    const passed = new Set<Element>();
     const io = new IntersectionObserver(
-      (entries) => { for (const e of entries) if (e.isIntersecting) setStage(marks.indexOf(e.target)); },
-      { rootMargin: "-50% 0px -50% 0px" }, // the part crossing the middle of the screen is the one showing
+      (entries) => {
+        for (const e of entries) passed[e.isIntersecting ? "add" : "delete"](e.target);
+        setStage(Math.max(0, passed.size - 1));
+      },
+      { rootMargin: "1000000px 0px -50% 0px" },
     );
     marks.forEach((m) => io.observe(m));
     return () => io.disconnect();
@@ -79,6 +85,12 @@ export function TriageStory({ wrap }: { wrap: string }) {
 
             <figure className="mt-7">
               <div className={css.row}>
+                {/* The rest of the queue behind the alert while it stands alone. It leaves when the evidence arrives. */}
+                {staged && [-2, -1, 1, 2].map((n) => (
+                  <div key={n} aria-hidden style={i(n)} className={css.deck}>
+                    <i style={{ width: "34%" }} /><i style={{ width: "70%", height: 12 }} /><i style={{ width: "86%" }} /><i style={{ width: "58%" }} /><i style={{ width: "74%" }} /><i style={{ width: "48%" }} />
+                  </div>
+                ))}
                 <AlertConsole className={`${css.alert} border border-[#1e2a44]`} />
 
                 <div className={`${CONSOLE} ${css.evidence} border border-[#1e2a44]`}>
@@ -110,7 +122,7 @@ export function TriageStory({ wrap }: { wrap: string }) {
                   <p className="text-[13px] text-[#8b98b0]">Step 7 of 10, worth 8 of the task&apos;s 100 step points</p>
                   <p className="mt-2 text-[16px] font-medium leading-[1.5] text-white" style={{ textWrap: "pretty" }}>
                     Now investigate ALR-2101 with the evidence below. Choose the verdict, say whether you would escalate, and tick every ATT&amp;CK
-                    technique the alert describes or the events show.
+                    technique the events show being used against the company, or none if they show none.
                   </p>
                   <p className="mt-5 text-[13px] font-semibold text-white">Your verdict</p>
                   <ul aria-label="Verdict choices" className="mt-2 grid gap-2 sm:grid-cols-2">

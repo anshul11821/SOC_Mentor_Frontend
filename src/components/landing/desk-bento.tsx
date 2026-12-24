@@ -7,25 +7,13 @@ import { defang, toUtc } from "@/lib/desk-helpers";
 import { CELLS } from "@/lib/desk-tools";
 import { InView } from "./landing-nav";
 import css from "./landing.module.css";
+import { ROWS } from "./task-rows";
 
 // "Inside the Working Desk": real fragments of the desk, drawn small. Nothing here is a screenshot and nothing is
 // invented: the toolbar is lib/desk-tools' own cells, the two helpers are the desk's own functions running in the
 // page, the techniques are lib/attack-ref.json, and the task rows and alerts are T5.1 (Lab 1.1), copied by hand from
 // backend/_seed/soc_content.json on 21 Dec 2026. No answer, verdict or key appears in any cell.
 
-/** The ten steps of T5.1: number, type (task-sheet.tsx KIND), points, key result, and the step's opening words. */
-const ROWS: [number, string, number, number, string][] = [
-  [1, "Fill in", 4, 1, "Read the handover note and pull out four standing facts before you open any alert."],
-  [2, "Fill in", 10, 1, "Move 1 and 2 on ALR-2101. Work out the queue lag to the nearest minute and read the fields."],
-  [3, "Tick all", 10, 1, "Move 3 on ALR-2101. Tick everything that belongs in the entity list."],
-  [4, "Write", 20, 1, "Move 4 on ALR-2101. Write the hypothesis pair: one sentence that begins \"True if\" and one that begins \"False if\"."],
-  [5, "Choose one", 8, 1, "Move 5 on ALR-2101. Which line of the handover is the prior that bears on this alert?"],
-  [6, "Choose one", 6, 1, "Move 6 on ALR-2101. How long do you give it before you escalate or close?"],
-  [7, "Verdict", 8, 2, "Now investigate ALR-2101 with the evidence below. Choose the verdict, say whether you would escalate, and tick every ATT&CK technique the alert describes or the events show."],
-  [8, "Verdict", 9, 2, "Now ALR-2102. Run the ritual on your own, then give your first-impression verdict."],
-  [9, "Verdict", 9, 2, "Now ALR-2103. Run the ritual on your own, then give your first-impression verdict."],
-  [10, "Write", 16, 3, "Pick the one alert where the title and the fields disagreed most. In three sentences, say what the title suggested."],
-];
 const OPEN = 7;
 /** The three alerts of the task's queue, as the alert blocks give them. */
 const QUEUE: [string, string, string, string, string][] = [
@@ -64,7 +52,7 @@ function Count({ to }: { to: number }) {
 
 function Cell({ title, note, className = "", light = false, children }: { title: string; note: string; className?: string; light?: boolean; children: ReactNode }) {
   return (
-    <article className={`${css.cell} ${light ? css.cellLight : ""} ${className}`}>
+    <article data-tilt={light ? 2 : 4} className={`${css.cell} ${css.lit} ${light ? css.cellLight : ""} ${className}`}>
       <h3 className={`text-[16px] font-semibold tracking-[-0.01em] ${light ? "text-slate-900" : "text-white"}`}>{title}</h3>
       <p className={`mt-1 text-[13px] leading-[1.5] ${light ? "text-slate-600" : "text-[#8b98b0]"}`}>{note}</p>
       <div className="mt-4">{children}</div>
@@ -89,12 +77,12 @@ export function DeskBento({ wrap, h2 }: { wrap: string; h2: string }) {
     <section id="desk" className={`${css.band} scroll-mt-16`}>
       <div className={`${wrap} relative py-14 md:py-20`}>
         <h2 className={`${h2} !text-white`}>Inside the Working Desk</h2>
-        <p className="mt-4 max-w-[62ch] text-[17px] leading-[1.6] text-[#a9b4c8]">
+        <p className={`${css.stand} mt-4 max-w-[62ch] text-[17px] leading-[1.6] text-[#a9b4c8]`}>
           Every task is worked on one desk. These are pieces of it, drawn small from the product itself. The two helpers are the desk&apos;s own
           and run here: type in them.
         </p>
 
-        <InView className="mt-10 grid gap-4 lg:grid-cols-12">
+        <InView className={`${css.table} mt-10 grid gap-4 lg:grid-cols-12`}>
           <Cell light className="lg:col-span-7 lg:row-span-2" title="The task sheet" note="T5.1, Open three alerts with the ninety-second ritual. Steps are answered in order, one row open at a time.">
             <ol className="border-t border-slate-200">
               {ROWS.map(([n, kind, pts, kr, text]) => (
@@ -166,7 +154,7 @@ export function DeskBento({ wrap, h2 }: { wrap: string; h2: string }) {
           </Cell>
 
           <Cell className="lg:col-span-5" title="ATT&CK reference" note="What a technique ID means, before you choose one.">
-            <div className={css.wall}>
+            <div className={`${css.wall} ${css.wallTilt}`}>
               {wallRows.map((row, r) => (
                 <div key={r} className={css.drift} style={{ animationDuration: `${70 + r * 14}s`, animationDirection: r === 1 ? "reverse" : undefined }}>
                   {[0, 1].map((copy) => (

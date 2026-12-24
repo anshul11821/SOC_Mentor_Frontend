@@ -1,5 +1,5 @@
 /* The landing page's own surface (docs/site-redesign/LANDING.md). Everything here is scoped to the landing page:
-   the dark hero and scroll story, and the few moments of motion. Easing is one strong ease-out; UI changes stay
+   the dark hero and scroll story, and the motion (see "depth on scroll" at the end). Easing is one strong ease-out; UI changes stay
    under 300ms, the larger scene moves (the alert crossing the stage) take longer because they travel further. */
 
 .root {
@@ -11,6 +11,7 @@
   --ld-ease: cubic-bezier(0.23, 1, 0.32, 1);
   --ld-vh: calc(100vh / var(--app-zoom)); /* the page is drawn with CSS zoom on desktop: see globals.css */
   --ld-nav: 64px;
+  overflow-x: clip; /* things turning in depth swing past the page's edge; clip, so nothing becomes a scroll container */
 }
 .root ::selection {
   background: #2f55cc;
@@ -38,8 +39,18 @@
   transition: background-color 160ms var(--ld-ease), border-color 160ms var(--ld-ease), transform 160ms var(--ld-ease);
 }
 .cta {
+  position: relative;
+  overflow: hidden;
   background: #446cdf;
   color: #fff;
+}
+/* a light that crosses the button when it is pointed at */
+.cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.28) 50%, transparent 65%);
+  transform: translateX(-101%);
 }
 .ghost {
   border: 1px solid #33425f;
@@ -62,6 +73,12 @@
   .ghost:hover {
     border-color: #6c8fea;
     background: rgba(108, 143, 234, 0.08);
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .cta:hover::after {
+    transform: translateX(101%);
+    transition: transform 700ms var(--ld-ease);
   }
 }
 
@@ -103,7 +120,7 @@
 /* ---------------------------------------------------------------- hero */
 .hero {
   position: relative;
-  overflow: hidden;
+  overflow: clip; /* clip, not hidden: hidden would make this a scroll container and stop the scroll-driven motion */
   background: var(--ld-bg);
   color: var(--ld-text);
 }
@@ -133,8 +150,8 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, var(--ld-bg) 0%, rgba(7, 12, 24, 0.94) 40%, rgba(7, 12, 24, 0) 60%),
-    linear-gradient(0deg, var(--ld-bg) 0%, rgba(7, 12, 24, 0) 22%);
+  background: linear-gradient(90deg, var(--ld-bg) 0%, color-mix(in srgb, var(--ld-bg) 94%, transparent) 40%, transparent 60%),
+    linear-gradient(0deg, var(--ld-bg) 12%, transparent 34%);
 }
 
 .stage {
@@ -175,6 +192,55 @@
   box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.7), 0 12px 28px -14px rgba(47, 85, 204, 0.35);
 }
 
+/* The light on the open alert: an oversized soft spot moved by the pointer (hero-card.tsx). */
+.glare {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  pointer-events: none;
+}
+.glare i {
+  position: absolute;
+  inset: -40%;
+  background: radial-gradient(closest-side, rgba(157, 182, 243, 0.16), transparent 70%);
+}
+
+/* On load: the headline's words stand up in turn and the alert swings in from the queue. */
+.word {
+  display: inline-block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .word {
+    transform-origin: 0 100%;
+    animation: ld-word 800ms var(--ld-ease) calc(var(--i) * 60ms) backwards;
+  }
+  .tilt {
+    animation: ld-swing 1300ms var(--ld-ease) 120ms backwards;
+  }
+  /* the cards fade, not .tilt: opacity on a preserve-3d parent flattens it until the fade ends */
+  .tilt > * {
+    animation: ld-fade 1300ms var(--ld-ease) 120ms backwards;
+  }
+}
+@keyframes ld-word {
+  from {
+    opacity: 0;
+    transform: perspective(700px) translateY(0.5em) rotateX(-70deg);
+  }
+}
+@keyframes ld-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ld-swing {
+  from {
+    translate: 90px 40px -700px;
+    rotate: y -48deg;
+  }
+}
+
 /* ---------------------------------------------------------------- scroll story */
 .story {
   position: relative;
@@ -212,6 +278,13 @@
   font-weight: 500;
   color: var(--ld-text);
   border-top: 2px solid #33425f;
+}
+.step::before {
+  content: "";
+  position: absolute;
+  inset: -2px 0 auto;
+  height: 2px;
+  background: #6c8fea;
 }
 
 /* The stage's height, for triage-story.tsx to measure the step against. */
@@ -275,29 +348,81 @@
   .stamp,
   .score,
   .step {
-    transition: opacity 260ms var(--ld-ease), transform 520ms var(--ld-ease), filter 260ms var(--ld-ease), color 200ms var(--ld-ease),
-      border-color 200ms var(--ld-ease);
+    transition: opacity 260ms var(--ld-ease), transform 520ms var(--ld-ease), filter 260ms var(--ld-ease), color 200ms var(--ld-ease);
   }
   .step {
     color: #6d7a94;
   }
   .step[data-on="true"] {
     color: #fff;
-    border-color: #6c8fea;
+  }
+  .step::before {
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 700ms var(--ld-ease);
+  }
+  .step[data-on="true"]::before {
+    transform: none;
   }
 
-  /* 0: the alert alone, centre stage */
+  /* The row is a shallow stage: panels swing in from behind the one before them and end flat, to be read. */
+  .row {
+    position: relative;
+    perspective: 1500px;
+    perspective-origin: 50% 30%;
+  }
+  .alert,
+  .evidence,
+  .answer {
+    transition: opacity 320ms var(--ld-ease), transform 900ms var(--ld-ease);
+  }
+
+  /* 0: the alert alone, centre stage, turned in the light with the rest of the queue behind it */
   .pin[data-stage="0"] .alert {
-    transform: translateX(calc(50cqw - 170px)) scale(1.06);
+    transform: translate3d(calc(50cqw - 170px), 0, 90px) rotateX(5deg) rotateY(-13deg);
   }
   .alert {
+    position: relative;
+    z-index: 1;
     transform-origin: 50% 0;
+    box-shadow: 0 40px 80px -40px rgba(0, 0, 0, 0.8);
+  }
+  .deck {
+    position: absolute;
+    top: 14px;
+    left: calc(50% - 160px);
+    width: 320px;
+    height: 330px;
+    border: 1px solid var(--ld-hair);
+    border-radius: 8px;
+    background: var(--ld-console);
+    padding: 26px 22px;
+    opacity: 0;
+    transform: translate3d(calc(var(--i) * 420px), -60px, -900px) rotateY(-60deg);
+    transition: opacity 420ms var(--ld-ease), transform 900ms var(--ld-ease);
+    pointer-events: none;
+  }
+  .deck i {
+    display: block;
+    height: 8px;
+    margin-bottom: 20px;
+    border-radius: 2px;
+    background: #24324f;
+  }
+  .pin[data-stage="0"] .deck {
+    opacity: 0.8;
+    transform: translate3d(calc(var(--i) * 250px), 0, calc(max(var(--i), -1 * var(--i)) * -260px)) rotateY(-24deg);
+  }
+
+  .evidence,
+  .answer {
+    transform-origin: 0 40%;
   }
   .pin[data-stage="0"] .evidence,
   .pin[data-stage="0"] .answer,
   .pin[data-stage="1"] .answer {
     opacity: 0;
-    transform: translateX(-28px);
+    transform: translate3d(-60px, 0, -260px) rotateY(58deg);
     pointer-events: none;
   }
   .pin[data-stage="0"] .evRow {
@@ -320,10 +445,10 @@
   /* 3: checked. The stamp lands, the score line comes into focus. */
   .pin:not([data-stage="3"]) .stamp {
     opacity: 0;
-    transform: rotate(-4deg) scale(1.3);
+    transform: rotate(-14deg) scale(2.1);
   }
   .pin[data-stage="3"] .stamp {
-    transition: opacity 160ms var(--ld-ease) 120ms, transform 240ms var(--ld-ease) 120ms;
+    transition: opacity 160ms var(--ld-ease) 120ms, transform 380ms var(--ld-ease) 120ms;
   }
   .pin:not([data-stage="3"]) .score {
     opacity: 0;
@@ -339,69 +464,158 @@
 }
 
 /* ---------------------------------------------------------------- light sections */
-/* The light page arrives as a sheet over the dark stage, so the change of ground is an edge, not a jump. */
+/* The light page arrives as a sheet over the dark desk: .under is the dark it rises from, seen at its corners. */
+.under {
+  background: linear-gradient(#0a1122 50%, #f5f6f9 50%);
+}
 .sheet {
-  position: relative;
-  z-index: 1;
-  margin-top: -28px;
   border-radius: 28px 28px 0 0;
-  background: #f5f6f9;
 }
 
-/* Drawn once, when first seen (in-view.tsx sets data-seen). */
+/* Drawn once, when first seen (InView in landing-nav.tsx sets data-seen). */
 .grow {
   transform-origin: left;
-}
-.spine {
-  transform-origin: top;
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-seen="false"] .grow {
     transform: scaleX(0);
   }
-  [data-seen="false"] .spine {
-    transform: scaleY(0);
-  }
   .grow {
     transition: transform 700ms var(--ld-ease) calc(var(--i, 0) * 90ms);
   }
-  .spine {
-    transition: transform 1100ms var(--ld-ease);
-  }
 }
 
-.week {
+/* The 16 weeks as solid blocks. --s is the week's task steps; one step is 8px tall (5px on a phone, where they are flat). */
+.blocks {
+  position: relative;
   display: grid;
-  place-items: center;
-  height: 44px;
-  border-radius: 4px;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  align-items: end;
+  gap: 4px;
+}
+.block {
+  position: relative;
+  display: block;
+  height: calc(var(--s) * 5px);
+  color: #fff;
   font-family: var(--font-plex-mono), ui-monospace, monospace;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   text-decoration: none;
-  transition: background-color 160ms var(--ld-ease), transform 160ms var(--ld-ease);
 }
-.week:active {
-  transform: scale(0.97);
+.block b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: end center;
+  padding-bottom: 7px;
+  border-radius: 2px;
+  background: var(--face);
+  font-weight: 500;
+  transition: background-color 160ms var(--ld-ease);
 }
-.week:focus-visible {
+.block i,
+.ground {
+  display: none;
+}
+.block:focus-visible {
   outline: 2px solid #2f55cc;
-  outline-offset: 2px;
+  outline-offset: 4px;
 }
-.weekA {
-  background: #2644a8;
-  color: #fff;
+.blockA {
+  --face: #2644a8;
+  --top: #446cdf;
+  --side: #1a2f7a;
 }
-.weekB {
-  background: #e1e9fc;
-  color: #1f346c;
+.blockB {
+  --face: #b3c7f7;
+  --top: #dbe5fc;
+  --side: #7f9dea;
+  color: #1a2f7a;
+}
+.blockC {
+  --face: #dbe2ec;
+  --top: #eef2f8;
+  --side: #b4c0d1;
+  color: #334155;
+}
+@media (min-width: 64rem) {
+  .city {
+    perspective: 1700px;
+    perspective-origin: 50% 0;
+    padding: 30px 40px 34px;
+  }
+  .blocks {
+    --d: 46px;
+    gap: 16px;
+    transform: rotateX(-20deg);
+    transform-style: preserve-3d;
+  }
+  .block {
+    height: calc(var(--s) * 8px);
+    transform-origin: 50% 100%;
+    transform-style: preserve-3d;
+    transition: translate 260ms var(--ld-ease);
+  }
+  .block b {
+    border-radius: 0;
+    transform: translateZ(calc(var(--d) / 2));
+  }
+  /* on the front face: the link's own box is inside the solid block */
+  .block:focus-visible {
+    outline: none;
+  }
+  .block:focus-visible b {
+    outline: 2px solid #2f55cc;
+    outline-offset: 3px;
+  }
+  .block i {
+    position: absolute;
+    display: block;
+    background: var(--side);
+  }
+  .block i:nth-child(1) {
+    inset: calc(var(--d) / -2) 0 auto;
+    height: var(--d);
+    background: var(--top);
+    transform: rotateX(90deg);
+  }
+  .block i:nth-child(2),
+  .block i:nth-child(3) {
+    inset: 0 auto 0 calc(var(--d) / -2);
+    width: var(--d);
+    transform: rotateY(90deg);
+  }
+  .block i:nth-child(3) {
+    inset: 0 calc(var(--d) / -2) 0 auto;
+  }
+  .ground {
+    position: absolute;
+    display: block;
+    inset: auto -40px -70px;
+    height: 140px;
+    background: radial-gradient(closest-side, rgba(31, 52, 108, 0.2), transparent);
+    transform: rotateX(90deg);
+  }
 }
 @media (hover: hover) and (pointer: fine) {
-  .weekA:hover {
-    background: #223b87;
+  .blockA:hover {
+    --face: #2f55cc;
   }
-  .weekB:hover {
-    background: #c6d5f9;
+  .blockB:hover {
+    --face: #9db6f3;
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .block:hover {
+    translate: 0 -10px;
+  }
+  /* fills the gap it leaves, so a pointer on its foot does not drop it again */
+  .block:hover::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 -14px;
+    transform: translateZ(calc(var(--d, 0px) / 2));
   }
 }
 
@@ -433,22 +647,62 @@
   background: var(--ld-console);
   padding: 22px;
   min-width: 0;
-  transition: transform 260ms var(--ld-ease), border-color 200ms var(--ld-ease), box-shadow 260ms var(--ld-ease);
 }
 .cellLight {
   border-color: #dae1eb;
   background: #fff;
   color: #0d1526;
 }
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  /* a cell lifts and leans a little toward the reader; not while it is being typed in */
-  .cell:hover:not(:focus-within) {
-    transform: perspective(1100px) rotateX(1.6deg) rotateY(-1.2deg) translateY(-5px);
-    border-color: #33425f;
-    box-shadow: 0 24px 40px -24px rgba(0, 0, 0, 0.7);
-  }
+/* Anything with data-tilt leans toward the mouse (InView in landing-nav.tsx writes the transform); .lit adds the light. */
+.cell,
+.prop {
+  position: relative;
+  transition: transform 260ms var(--ld-ease), box-shadow 260ms var(--ld-ease);
+}
+.cell[data-lit] {
+  box-shadow: 0 30px 50px -28px rgba(0, 0, 0, 0.8);
+}
+.lit::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(420px circle at var(--gx, 50%) var(--gy, 50%), rgba(108, 143, 234, 0.17), transparent 70%);
+  transition: opacity 260ms var(--ld-ease);
+}
+.lit[data-lit]::after {
+  opacity: 1;
 }
 
+/* A paper object standing at an angle on the page: the three pictures of a chapter. */
+.shelf {
+  perspective: 1100px;
+}
+@media (min-width: 64rem) {
+  li > .shelf {
+    padding-right: 20px; /* the near edge swings out this far */
+  }
+}
+.prop {
+  transform-style: preserve-3d;
+}
+.prop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #e9eef6;
+  transform: translate3d(12px, 12px, -34px);
+}
+@media (min-width: 64rem) {
+  .prop {
+    transform: perspective(1100px) rotateX(5deg) rotateY(-13deg) translateZ(0);
+    box-shadow: 26px 34px 44px -34px rgba(15, 23, 41, 0.45);
+  }
+}
 /* Rows that drift sideways and stop under the pointer. Each row holds its content twice, so the loop has no seam. */
 .wall {
   display: grid;
@@ -471,5 +725,197 @@
 @keyframes ld-drift {
   to {
     transform: translateX(-50%);
+  }
+}
+
+/* The technique wall lies back in its cell, so the rows run off into the distance. */
+@media (min-width: 64rem) {
+  .wallTilt {
+    transform-origin: 100% 50%; /* the near edge stays on the cell's own edge */
+    margin-left: -42%; /* it shrinks into the distance, so it starts wider than the cell shows */
+    transform: perspective(520px) rotateY(-20deg);
+  }
+}
+
+/* The closing panel: the queue again, behind the last call. */
+.closing {
+  --ld-bg: #0a1122;
+  overflow: clip;
+}
+
+/* ---------------------------------------------------------------- depth on scroll */
+/* Tied to the scroll by CSS view timelines: no script, nothing hidden without support (a browser that lacks them, and
+   reduced motion, get the finished page), and it runs backwards when you scroll back. Longhands on purpose: the
+   `animation` shorthand resets the timeline. Things with data-tilt move by translate/rotate/scale here, because their
+   `transform` belongs to the mouse. */
+.progress {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: #6c8fea;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .progress,
+    .stand,
+    .rise,
+    .stage,
+    .sheet,
+    .closing,
+    .spine,
+    .dot,
+    .prop,
+    .table,
+    .table > *,
+    .blocks,
+    .block {
+      animation-duration: auto;
+      animation-fill-mode: both;
+      animation-timing-function: linear;
+      animation-timeline: view();
+    }
+    .progress {
+      animation-name: ld-progress;
+      animation-timeline: scroll(root);
+    }
+    /* headings: hinged at their foot, they stand up */
+    .stand {
+      transform-origin: 0 100%;
+      animation-name: ld-stand;
+      animation-timing-function: var(--ld-ease);
+      animation-range: cover 2% cover 30%;
+    }
+    .rise {
+      animation-name: ld-rise;
+      animation-timing-function: var(--ld-ease);
+      animation-range: cover 0% cover 26%;
+    }
+    .sheet {
+      animation-name: ld-open;
+      animation-range: entry 0% cover 26%;
+    }
+    .closing {
+      animation-name: ld-open;
+      animation-range: entry 0% entry 90%;
+    }
+    /* the timeline is drawn by a point two thirds down the screen, and each week lights as it passes */
+    .spine {
+      transform-origin: top;
+      animation-name: ld-spine;
+      animation-timeline: view(block 66% 34%);
+    }
+    .dot {
+      animation-name: ld-dot;
+      animation-range: cover 30% cover 38%;
+    }
+    .prop {
+      animation-name: ld-turn;
+      animation-timing-function: var(--ld-ease);
+      animation-range: cover 4% cover 42%;
+    }
+    @media (min-width: 64rem) {
+      .stage {
+        animation-name: ld-recede;
+        animation-range: exit -20% exit 100%;
+      }
+      /* the desk: the whole board lies back with its pieces above it, then settles flat */
+      .table {
+        transform-origin: 50% 0;
+        transform-style: preserve-3d;
+        animation-name: ld-board;
+        animation-range: cover 0% cover 42%;
+      }
+      .table > * {
+        animation-name: ld-land;
+        animation-timing-function: var(--ld-ease);
+        animation-range: cover 0% cover 42%;
+      }
+      .table > :nth-child(even) {
+        --lift: 190px;
+      }
+      .blocks {
+        animation-name: ld-city;
+        animation-range: cover 5% cover 60%;
+      }
+      .block {
+        animation-name: ld-build;
+        animation-timing-function: var(--ld-ease);
+        animation-range: cover calc(4% + var(--i) * 0.8%) cover calc(26% + var(--i) * 0.8%);
+      }
+    }
+  }
+}
+@keyframes ld-progress {
+  to {
+    transform: none;
+  }
+}
+@keyframes ld-stand {
+  from {
+    opacity: 0;
+    transform: perspective(900px) translateY(30px) rotateX(-65deg);
+  }
+}
+@keyframes ld-rise {
+  from {
+    opacity: 0;
+    transform: perspective(1200px) translate3d(0, 60px, -160px) rotateX(-18deg);
+  }
+}
+/* It opens from the page's own gutter, never from inside the text column (1280px with 32px of padding). */
+@keyframes ld-open {
+  from {
+    clip-path: inset(0 clamp(16px, (100% - 1230px) / 2, 7%) round 56px 56px 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 28px 28px 0 0);
+  }
+}
+@keyframes ld-spine {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes ld-dot {
+  from {
+    background-color: #fff;
+    border-color: #cbd5e1;
+    scale: 0.6;
+  }
+}
+@keyframes ld-turn {
+  from {
+    translate: 70px 50px -260px;
+    rotate: y -72deg;
+  }
+}
+@keyframes ld-recede {
+  to {
+    transform: translateY(60px) scale(0.86);
+  }
+}
+@keyframes ld-board {
+  from {
+    transform: perspective(1700px) translateY(40px) rotateX(38deg) scale(0.94);
+  }
+  to {
+    transform: perspective(1700px) translateY(0) rotateX(0deg) scale(1);
+  }
+}
+@keyframes ld-land {
+  from {
+    translate: 0 0 var(--lift, 90px);
+  }
+}
+@keyframes ld-city {
+  from {
+    transform: rotateX(-46deg) rotateY(-26deg);
+  }
+}
+@keyframes ld-build {
+  from {
+    scale: 1 0.03 1;
   }
 }
