@@ -6,7 +6,7 @@ import { Icon } from "@/components/ui/icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, PageHead, Status } from "@/components/app/page-bits";
 import { useRecord } from "@/components/app/use-record";
-import { WEEKS, chapterHref, progWeek } from "@/lib/desk";
+import { EXTRA_LABEL, WEEKS, chapterHref, progWeek } from "@/lib/desk";
 import { TIERS, labState, taskCode } from "@/lib/soc";
 import type { RecordChapter } from "@/lib/record";
 
@@ -33,7 +33,7 @@ function ChapterLine({ c }: { c: RecordChapter }) {
         <span className="w-10 shrink-0 font-mono text-[12px] font-medium text-slate-500">{taskCode(c)}</span>
         <span className="min-w-0 flex-1">
           <span className="block text-[14px] font-medium leading-snug text-slate-900">{c.taskTitle || c.title}</span>
-          <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-slate-500">{TIERS[c.tier]?.name ?? c.tier}<Status tone={s.tone}>{s.label}</Status></span>
+          <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-slate-500">{TIERS[c.tier]?.name ?? c.tier}{c.extra && <span>{EXTRA_LABEL}</span>}<Status tone={s.tone}>{s.label}</Status></span>
         </span>
       </Link>
     </li>
@@ -59,7 +59,7 @@ export default function CalendarPage() {
     const weekOf = (d: Date) => { const i = dayDiff(d, start); const w = Math.floor(i / 7) + 1; return i >= 0 && w <= weeks ? w : 0; };
     const behind = [...byWeek.entries()].sort(([a], [b]) => a - b)
       .filter(([w]) => dayDiff(today, addDays(start, w * 7)) >= 0)
-      .map(([w, cs]) => [w, cs.filter((c) => !c.lab.passed)] as const).filter(([, cs]) => cs.length);
+      .map(([w, cs]) => [w, cs.filter((c) => !c.extra && !c.lab.passed)] as const).filter(([, cs]) => cs.length);
     return { start, weeks, byWeek, weekOf, behind };
   }, [rec, today]);
 

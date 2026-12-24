@@ -4,11 +4,13 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
 import { TIERS, labState, sealed, stepsDone, taskCode, type ChapterOut, type LabSummary, type Step, type StepKind, type Task } from "@/lib/soc";
 import { fmtDate } from "@/lib/record";
-import { aboutMin, currentWeek, doneWhen, dueDate, hasCritical, krOf, progWeek, sectionOf, stepMinutes, stepState, type StepState } from "@/lib/desk";
+import { aboutMin, currentWeek, doneWhen, dueDate, krOf, progWeek, sectionOf, stepMinutes, stepState, type StepState, EXTRA_LABEL } from "@/lib/desk";
 import { useChapter, useDesk, useDeskUi } from "./desk-context";
 import { GlossText } from "./gloss";
 import { hasHelp, sourcesOf } from "./step-help";
-import { Submit } from "./task-submit";
+import { Submit, autoFail } from "./task-submit";
+import { useAuth } from "@/lib/auth";
+import { lookalike } from "@/lib/desk-helpers";
 import { STATE_INK } from "./week-panel";
 import { taskTone } from "@/lib/desk-look";
 import { OrgBadge } from "@/components/org-badge";
@@ -85,14 +87,14 @@ export function SheetSkeleton() {
 }
 
 /** A task opened before its turn: a dashed edge, mute, its release condition stated on it, and the way to the task that opens it. */
-function TaskLocked({ code, title, first, firstId, between, onOpen }: { code: string; title: string; first: string; firstId?: string; /** Other tasks sit between `first` and this one. */ between: boolean; onOpen: (id: string) => void }) {
+function TaskLocked({ code, title, tier, first, firstId, onOpen }: { code: string; title: string; tier: string; /** The first required task not submitted yet. */ first: string; firstId?: string; onOpen: (id: string) => void }) {
   return (
     <div data-task-locked={code} className="mx-auto mt-10 w-full max-w-[520px] px-4 pb-28">
       <div className="rounded-xl border border-dashed border-slate-300 px-6 py-7 text-center">
         <Icon name="lock" size={20} className="mx-auto text-slate-400" />
         <h1 className="m-0 mt-3 text-[16px] font-semibold tracking-[-0.01em] text-slate-900"><span className="font-mono text-[14px]">{code}</span> is not open yet</h1>
         <p className="m-0 mt-1 text-[13px] text-slate-600 [text-wrap:pretty]">{title}</p>
-        <p className="m-0 mt-3 text-[14px] leading-[1.55] text-slate-700 [text-wrap:pretty]">Tasks open in order. This one opens as soon as you submit <strong className="font-semibold text-slate-900">{first}</strong>{between ? " and the tasks between" : ""}. You do not have to pass it first.</p>
+        <p className="m-0 mt-3 text-[14px] leading-[1.55] text-slate-700 [text-wrap:pretty]">Tasks open in order. This one opens when every earlier required {tier} task is submitted. Next to submit: <strong className="font-semibold text-slate-900">{first}</strong>. You do not have to pass them.</p>
         {firstId && <button type="button" onClick={() => onOpen(firstId)} className="desk-btn desk-btn-primary focus-ring mt-4">Go to {first}</button>}
       </div>
     </div>
@@ -189,6 +191,7 @@ function Sheet({ data, onStep, onChapter }: { data: ChapterOut; onStep: (n: numb
   const sheet = useRef<HTMLDivElement>(null);
   const { rec, rows } = useDesk();
   const { openWin, setRow } = useDeskUi();
+  const clients = useAuth().user?.clients;
   const { chapter: ch, results, lab } = data;
   // The one step to do next: the reading until the task has an answer, then the first unanswered step.
   const next = stepsDone(lab) ? null : lab.done ? lab.done + 1 : 0;
@@ -207,6 +210,7 @@ function Sheet({ data, onStep, onChapter }: { data: ChapterOut; onStep: (n: numb
   const title = task?.title ?? ch.title;
   const tier = TIERS[ch.tier];
   const locked = data.open === false;
+  const twin = ch.tenant && !data.yours ? lookalike(ch.tenant, (clients ?? []).map((c) => c.name)) : undefined;
 
   // The desk's step in hand follows the open row, so the toolbar's dot and the Where chip name the same place.
   useEffect(() => { setRow(locked ? null : openRow); return () => setRow(null); }, [openRow, locked, setRow]);
@@ -243,10 +247,8 @@ function Sheet({ data, onStep, onChapter }: { data: ChapterOut; onStep: (n: numb
   }, [stripUp]);
 
   if (locked) {
-    const all = rec?.chapters ?? [];
     const firstId = Object.values(rows).find((r) => r.taskId === data.lockedBy)?.id;
-    const gap = all.findIndex((c) => c.id === ch.id) - all.findIndex((c) => c.id === firstId);
-    return <TaskLocked code={code} title={title} first={data.lockedBy ?? "the task before it"} firstId={firstId} between={!!firstId && gap > 1} onOpen={onChapter} />;
+    return <TaskLocked code={code} title={title} tier={tier?.name ?? ""} first={data.lockedBy ?? "the task before this one"} firstId={firstId} onOpen={onChapter} />;
   }
 
   const isSealed = sealed(lab);
@@ -319,6 +321,7 @@ function Sheet({ data, onStep, onChapter }: { data: ChapterOut; onStep: (n: numb
           </h1>
           <span data-task-state className={`flex shrink-0 items-center gap-1.5 text-[13px] font-medium ${STATE_INK[taskTone(lab)]}`}><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />{state.label}</span>
         </header>
+        {mine?.extra && <p data-extra className={`m-0 pb-3 text-[13px] text-slate-600 ${pad}`}><span className="mr-2 rounded border border-slate-300 px-1.5 py-0.5 text-[12px] font-medium text-slate-700">{EXTRA_LABEL}</span>Not required. It does not count towards the certificate and locks no later task.</p>}
 
         {/* The facts: one strip across the sheet, a cell each. */}
         <dl data-facts className="m-0 flex flex-wrap gap-x-4 gap-y-1 overflow-hidden border-y border-slate-200 bg-white px-4 py-2 @[620px]:grid @[620px]:grid-cols-[repeat(auto-fit,minmax(120px,1fr))] @[620px]:gap-px @[620px]:p-0">
@@ -333,7 +336,7 @@ function Sheet({ data, onStep, onChapter }: { data: ChapterOut; onStep: (n: numb
           {ch.tenant && (
             <Fact label={data.yours ? YOURS[data.yours] : "Client organisation"} icon="briefcase">
               <span className="inline-flex max-w-full items-center gap-1.5 align-bottom"><OrgBadge name={ch.tenant} size={18} /><span className="min-w-0">{ch.tenant}</span></span>
-              {!data.yours && <span data-fixed-case className="block text-[12px] font-normal text-slate-500">A teaching case, not one of your two</span>}
+              {!data.yours && <span data-fixed-case className="block text-[12px] font-normal text-slate-500">A teaching case, not one of your two clients.{twin ? ` It is not ${twin}: they are different organisations.` : ""}</span>}
             </Fact>
           )}
           {task ? <Fact label="Assigned by" icon="user">{task.owner}</Fact> : <Fact label="Tier" icon="shield">{tier?.name} {tier?.volume}<span className="font-normal text-slate-500">, week {ch.week}</span></Fact>}
@@ -355,7 +358,7 @@ function Sheet({ data, onStep, onChapter }: { data: ChapterOut; onStep: (n: numb
         <section aria-label="Steps">
           <div className={`flex flex-wrap items-baseline gap-x-2.5 pb-2 pt-3.5 ${pad}`}>
             <h2 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-slate-900">Step by step</h2>
-            <span data-steps-head className="text-[13px] tabular-nums text-slate-600">the reading, then {lab.steps} steps, {lab.done}/{lab.steps} answered. Pass at {pass} of {lab.max} points{hasCritical(ch) && ", with no automatic fail"}.</span>
+            <span data-steps-head className="text-[13px] tabular-nums text-slate-600">the reading, then {lab.steps} steps, {lab.done}/{lab.steps} answered. Pass at {pass} of {lab.max} points.{autoFail(ch)}</span>
           </div>
           <div data-step-table className={`@container ${stripUp ? "@[1000px]:pr-[360px]" : ""}`}>
           <div aria-hidden className={`${cols} hidden border-y border-slate-200 bg-slate-50 py-1.5 text-[12px] font-medium text-slate-500 @[640px]:grid ${pad}`}>

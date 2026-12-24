@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { GEntry } from "@/lib/glossary";
+import type { GEntry, GPart } from "@/lib/glossary";
 import { useDesk } from "./desk-context";
 
 /** The app is drawn with CSS `zoom` (globals.css): a measured pixel is divided by it before it becomes a style. */
@@ -88,6 +88,11 @@ function GlossTip({ entry, children }: { entry: GEntry; children: ReactNode }) {
 export function GlossText({ text }: { text: string }) {
   const { gloss } = useDesk();
   const parts = useMemo(() => gloss(text), [gloss, text]);
+  return <Glossed parts={parts} />;
+}
+
+/** Text already cut into runs and terms, each term with its definition. */
+export function Glossed({ parts }: { parts: GPart[] }) {
   return <>{parts.map((p, i) => (p.entry ? <GlossTip key={i} entry={p.entry}>{p.text}</GlossTip> : <Fragment key={i}>{p.text}</Fragment>))}</>;
 }
 

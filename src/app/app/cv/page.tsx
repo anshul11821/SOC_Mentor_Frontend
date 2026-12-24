@@ -39,7 +39,7 @@ export default function CvPage() {
   return (
     <div className="page-shell !pb-36">
       <div className="cv-noprint">
-        <PageHead title="CV">A CV built from the tasks you have passed. It lists only work you did here, and says so.</PageHead>
+        <PageHead title="CV">A CV built from the tasks, the capstone shift and the L1 triage exam you have passed. It lists only work you did here, and says so.</PageHead>
       </div>
       <div className="mt-6">
         {!!q.error && !cv && !retrying && <ErrorState message={q.error instanceof Error ? q.error.message : "Could not load your CV."} onRetry={retry} />}

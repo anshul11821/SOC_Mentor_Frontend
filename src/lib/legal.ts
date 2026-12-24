@@ -13,18 +13,18 @@ export const TBC = "[to be confirmed]";
 export const filled = (v: string | null): string => v ?? TBC;
 
 export const LEGAL = {
-  /** The legal person that operates SOC Mentor. Not known yet. */
-  entityName: null as string | null,
-  /** Where that entity is incorporated or registered, as a phrase: "a company incorporated in ...". Not known yet. */
-  entityDescription: null as string | null,
-  /** Its registered office address. Not known yet. */
-  registeredOffice: null as string | null,
-  /** As a phrase: "the laws of ...". Not known yet. */
-  governingLaw: null as string | null,
-  /** As a phrase: "the courts of ...". Not known yet. */
-  jurisdiction: null as string | null,
-  /** The youngest age at which someone may create an account, as a number in words or digits: "18". Not known yet. */
-  minimumAge: null as string | null,
+  /** The legal person that operates SOC Mentor. Owner, 24 Dec 2026: the same company and details as grcmentor.ai. */
+  entityName: "Secureitabservices Inc" as string | null,
+  /** Where that entity is incorporated or registered, as a phrase: "a company incorporated in ...". */
+  entityDescription: "a company incorporated in the State of Delaware, United States" as string | null,
+  /** Its registered office address. */
+  registeredOffice: "131 Continental Dr, Suite 305, City of Newark, County of New Castle, Delaware 19713, United States" as string | null,
+  /** As a phrase: "the laws of ...". */
+  governingLaw: "the laws of the State of Delaware, United States" as string | null,
+  /** As a phrase: "the courts of ...". */
+  jurisdiction: "the state and federal courts located in the State of Delaware" as string | null,
+  /** The youngest age at which someone may create an account, as a number in words or digits: "18". */
+  minimumAge: "18" as string | null,
   /** Where the database is, as a phrase after "stored in": the region of the Supabase project. */
   hostingLocation: "Ireland, in the European Union" as string | null,
 } as const;
@@ -36,15 +36,15 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3
 /** The site's name as the pages print it: the host of SITE_URL. */
 export const SITE = SITE_URL.replace(/^https?:\/\//, "");
 
-/** Contact addresses. Not known yet: no mailbox has been named for SOC Mentor. */
-export const CONTACT = { support: null as string | null, privacy: null as string | null } as const;
+/** Contact addresses: grcmentor.ai's mailbox (owner, 24 Dec 2026) until SOC Mentor has one of its own. */
+export const CONTACT = { support: "info@grcmentor.ai" as string | null, privacy: "info@grcmentor.ai" as string | null } as const;
 
 /** Shown on every legal page. Change it whenever a page's substance changes. */
-export const LAST_UPDATED = "23 December 2026";
+export const LAST_UPDATED = "24 December 2026";
 
 /** The version a learner agrees to at sign-up; the sign-up form sends it. Change it with LAST_UPDATED whenever the
  *  Terms or the Privacy Policy change in substance. */
-export const TERMS_VERSION = "2026-12-23";
+export const TERMS_VERSION = "2026-12-24";
 
 /** Services that process personal data for the operator. `when` says whether the service is always in use or only once switched on. */
 export const PROCESSORS: { name: string | null; does: string; data: string; when: string }[] = [

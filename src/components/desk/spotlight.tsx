@@ -5,10 +5,9 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 /**
  * The desk's one way of lighting a part of itself (GRC Mentor's guided tour, cut to what two callers need): a dim over
  * its parent with a hole around the target, and whatever card the caller puts in it. The dim is four panes round the
- * hole, so a click on the dimmed part goes nowhere and a click in the hole reaches the target. With no target the dim
- * is whole. A caller may name a card of its own the hole must stay clear of (`avoid`) and one element for a pointer mark
- * (`point`). Used by "Show me how" (over the step window) and the first-visit tour (over the desk). The tour is read,
- * not worked, so it asks for a `sealed` hole: lit, and no click gets through it.
+ * hole. The dim is only looked at: it takes no click, so the evidence and everything else stay usable while a card
+ * is up. With no target the dim is whole. A caller may name a card of its own the hole must stay clear of (`avoid`) and one element for a pointer mark
+ * (`point`). Used by "Show me how" (over the step window) and the first-visit tour (over the desk).
  *
  * ponytail: the hole is re-measured on scroll, on resize and four times a second, not by observing the target. That
  * keeps it glued through layout shifts nobody announces (a tab changing, a row opening); move to a ResizeObserver per
@@ -27,8 +26,7 @@ export function cutOut(b: Rect, a: Rect | null): Rect | null {
   return best.right - best.left >= 24 && best.bottom - best.top >= 24 ? best : null;
 }
 
-export function Spotlight({ getEls, dep, name, sealed, avoid, point, className = "", children }: {
-  /** The hole takes no click: what it lights is shown, not used. */ sealed?: boolean;
+export function Spotlight({ getEls, dep, name, avoid, point, className = "", children }: {
   /** What to light, read each time it is measured. Several are lit as one box. None: a plain dim. */ getEls: () => (HTMLElement | null | undefined)[];
   /** A card of the caller's that the hole must not run under: the hole is cut back to the part beside it. */ avoid?: () => HTMLElement | null | undefined;
   /** What the pointer mark points at: a field or a question, never an answer. None: no mark. */ point?: () => HTMLElement | null | undefined;
@@ -80,7 +78,7 @@ export function Spotlight({ getEls, dep, name, sealed, avoid, point, className =
     return () => { clearInterval(id); window.removeEventListener("resize", measure); document.removeEventListener("scroll", measure, true); };
   }, [dep]);
 
-  const pane = "pointer-events-auto absolute bg-[rgba(20,31,66,0.45)]";
+  const pane = "absolute bg-[rgba(20,31,66,0.45)]"; // no pointer events of its own: the root has none
   return (
     <div ref={root} {...{ [name]: "" }} className={`desk-fade pointer-events-none absolute inset-0 ${className}`}>
       {box ? (
@@ -89,7 +87,7 @@ export function Spotlight({ getEls, dep, name, sealed, avoid, point, className =
           <div className={pane} style={{ top: box.top + box.height, left: 0, right: 0, bottom: 0 }} />
           <div className={pane} style={{ top: box.top, left: 0, width: box.left, height: box.height }} />
           <div className={pane} style={{ top: box.top, left: box.left + box.width, right: 0, height: box.height }} />
-          <div data-spot-hole aria-hidden className={`absolute rounded-lg outline outline-2 outline-amber-500 ${sealed ? "pointer-events-auto" : ""}`} style={box} />
+          <div data-spot-hole aria-hidden className="absolute rounded-lg outline outline-2 outline-amber-500" style={box} />
         </>
       ) : <div className={`${pane} inset-0`} />}
       {tip && (

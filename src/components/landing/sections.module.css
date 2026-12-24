@@ -382,8 +382,8 @@
   border: 1px solid #14204a;
   border-radius: 5px;
   background: #6c8fea;
-  transform: translateZ(calc(var(--i) * 4.4px));
-  transition: transform 700ms var(--ld-ease) calc(var(--i) * 8ms);
+  transform: translateZ(calc(var(--i) * 3.4px));
+  transition: transform 700ms var(--ld-ease) calc(var(--i) * 6ms);
 }
 .plates i:nth-child(3n) {
   background: #446cdf;
@@ -393,7 +393,7 @@
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .plates:hover i {
-    transform: translateZ(calc(var(--i) * 6.2px)) rotateZ(calc((var(--i) - 15) * 1.1deg));
+    transform: translateZ(calc(var(--i) * 4.8px)) rotateZ(calc((var(--i) - 20) * 0.9deg));
   }
 }
 

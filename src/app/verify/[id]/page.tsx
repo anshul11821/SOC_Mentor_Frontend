@@ -21,7 +21,7 @@ export default function VerifyPage() {
   const again = () => { setError(""); load(); };
 
   const stats = v && v.status !== "unavailable"
-    ? certStats({ chapters: v.chapters ?? 0, issuedAt: v.issuedAt ?? null, expiresAt: v.expiresAt ?? null, distinction: !!v.distinction, expired: v.expired })
+    ? certStats({ chapters: v.chapters ?? 0, startedAt: v.startedAt, issuedAt: v.issuedAt ?? null, expiresAt: v.expiresAt ?? null, distinction: !!v.distinction, expired: v.expired })
     : [];
   const figures = stats.filter(([k]) => k !== "Distinction");
 
@@ -52,11 +52,11 @@ export default function VerifyPage() {
           </header>
           {v.id && v.verifyUrl && (
             <CertStage>
-              <CertificateSheet name={v.name ?? ""} tier={v.tier ?? ""} id={v.id} verifyUrl={v.verifyUrl} chapters={v.chapters ?? 0} issuedAt={v.issuedAt ?? null} expiresAt={v.expiresAt ?? null} distinction={!!v.distinction} expired={v.expired} />
+              <CertificateSheet name={v.name ?? ""} tier={v.tier ?? ""} id={v.id} verifyUrl={v.verifyUrl} chapters={v.chapters ?? 0} startedAt={v.startedAt} issuedAt={v.issuedAt ?? null} expiresAt={v.expiresAt ?? null} distinction={!!v.distinction} expired={v.expired} />
             </CertStage>
           )}
           <article data-block className="rounded-xl border border-slate-200 bg-white">
-            <dl className="grid grid-cols-2 divide-slate-200 sm:grid-cols-4 sm:divide-x">
+            <dl className={`grid grid-cols-2 divide-slate-200 sm:divide-x ${figures.length > 4 ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}>
               {figures.map(([k, val]) => <div key={k} className="px-4 py-3 max-sm:odd:border-r max-sm:odd:border-slate-200 max-sm:[&:nth-child(n+3)]:border-t max-sm:[&:nth-child(n+3)]:border-slate-200"><dt className="text-[12px] text-slate-500">{k}</dt><dd className="mt-0.5 font-mono text-[14px] font-medium tabular-nums text-slate-900">{val}</dd></div>)}
             </dl>
             {v.distinction && <p className="border-t border-slate-200 px-4 py-3 text-[13px] text-slate-600"><span className="text-slate-500">Distinction: </span>{stats.find(([k]) => k === "Distinction")?.[1]}</p>}

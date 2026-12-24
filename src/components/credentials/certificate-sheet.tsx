@@ -13,13 +13,14 @@ export const tierLabel = (tier: string) => { const t = TIERS[tier]; return t ? `
 export const CERT_DISCLAIMER =
   "Tasks are checked automatically against an answer key; a written answer may also carry a labelled AI mark. No person reviewed the work, there was no live SOC range, and this is not an accredited qualification.";
 
-export interface CertFacts { chapters: number; issuedAt: number | null; expiresAt: number | null; distinction: boolean; expired: boolean }
+export interface CertFacts { chapters: number; startedAt?: number | null; issuedAt: number | null; expiresAt: number | null; distinction: boolean; expired: boolean }
 
 /** One list of figures, printed by the sheet and by the public verify page, so the two cannot disagree. */
 export function certStats(c: CertFacts): [string, string][] {
   return [
     ["Tasks passed", String(c.chapters)],
     ["Pass mark", "80% per task"],
+    ...(c.startedAt ? [["Started", fmtDate(c.startedAt)] as [string, string]] : []),
     ["Issued", fmtDate(c.issuedAt) || "unknown"],
     [c.expired ? "Expired" : "Expires", fmtDate(c.expiresAt) || "unknown"],
     ...(c.distinction ? [["Distinction", "Every task 90% or more, none started again"] as [string, string]] : []),
@@ -38,7 +39,7 @@ export interface CertSheetProps extends CertFacts { name: string; tier: string; 
 
 /** Fixed 1000 x 707 (A4 landscape). Derived output: no signature band, no reviewer block. */
 export function CertificateSheet(p: CertSheetProps) {
-  const stats = certStats(p);
+  const dates = certStats(p).filter(([k]) => ["Started", "Issued", "Expires", "Expired"].includes(k));
   return (
     <div className="cert-sheet relative flex flex-col bg-[#FCFBF6]" style={{ width: 1000, height: 707, padding: 26, color: "#1f346c" }}>
       <div className="flex flex-1 flex-col items-center border-2 border-sky-800/70 px-14 py-9 text-center" style={{ outline: "1px solid rgba(38,68,168,0.35)", outlineOffset: -9 }}>
@@ -53,8 +54,8 @@ export function CertificateSheet(p: CertSheetProps) {
         </p>
         {p.distinction && <p style={{ fontFamily: SERIF, fontSize: 22, fontWeight: 600 }} className="mt-3 text-sky-800">With distinction</p>}
         </div>
-        <dl className="grid w-full grid-cols-4 gap-4 text-left" style={{ fontFamily: MONO, fontSize: 11 }}>
-          {stats.slice(2, 4).concat([["Certificate id", p.id]]).map(([k, v]) => (
+        <dl className={`grid w-full gap-4 text-left ${p.startedAt ? "grid-cols-5" : "grid-cols-4"}`} style={{ fontFamily: MONO, fontSize: 11 }}>
+          {dates.concat([["Certificate id", p.id]]).map(([k, v]) => (
             <div key={k} className={k === "Certificate id" ? "col-span-2 break-all" : ""}><dt className="uppercase tracking-wider text-slate-500">{k}</dt><dd className="mt-0.5 text-slate-800">{v}</dd></div>
           ))}
         </dl>

@@ -3,16 +3,18 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/icon";
 import { Md } from "@/components/md";
-import { postStep, runQuery, sealed, stepsDone, taskCode, type Answer, type ChapterOut } from "@/lib/soc";
+import { postStep, runQuery, sealed, stepsDone, taskCode, type Answer, type ChapterOut, type DiagramData } from "@/lib/soc";
 import { REPLY_FIRST } from "@/lib/inbox";
 import { useDesk, useDeskUi } from "./desk-context";
 import { AnswerSheet, CheckRule, CheckedHow, DataBlock, EvidencePane, Outcome, blockTitle, winWidth } from "./lab-step";
 import { FloatWindow } from "./float-window";
 import { PreparedFor } from "./prepared-for";
-import { GlossText } from "./gloss";
+import { GlossText, Glossed } from "./gloss";
 import { MessageNotice } from "./inbox";
 import { ReadFirst, hasHelp } from "./step-help";
-import { StepGuide, firstRunDue, hasGuide, markFirstRun } from "./step-guide";
+import { useAuth } from "@/lib/auth";
+import { Diagram } from "@/components/charts";
+import { StepGuide, hasGuide } from "./step-guide";
 
 /** Room for a window beside the step. Below it the evidence stays in the step, as stacked panels. */
 const WIDE = "(min-width: 768px)";
@@ -49,7 +51,8 @@ const go = "desk-btn desk-btn-primary focus-ring";
  */
 export function StepModal({ data, n, open, onClose, onStep }: { data: ChapterOut; n: number; open: boolean; onClose: () => void; onStep: (n: number) => void }) {
   const { chapter: ch, results, lab } = data;
-  const { setChapter, refresh, loadChapter, rows, rec } = useDesk();
+  const { setChapter, refresh, loadChapter, rows } = useDesk();
+  const tutor = !!useAuth().user?.tutor;
   const { openWin } = useDeskUi();
   const wide = useWide();
   const panel = useRef<HTMLDivElement>(null);
@@ -69,7 +72,7 @@ export function StepModal({ data, n, open, onClose, onStep }: { data: ChapterOut
   const tops = useRef<{ ev?: number; ans?: number }>({});
   // What the answer form says of itself: whether it can be checked, and if not, why (the foot's line).
   const [form, setForm] = useState({ ready: false, why: "" });
-  // "Show me how": up only while the learner has it up. Hiding the step ends it; another step is another window.
+  // "Show me how": runs from its button only, so a first step is never covered. Up only while the learner has it up. Hiding the step ends it; another step is another window.
   const [guide, setGuide] = useState(false);
   if (!open && guide) setGuide(false);
 
@@ -123,20 +126,6 @@ export function StepModal({ data, n, open, onClose, onStep }: { data: ChapterOut
     } finally { setBusy(false); }
   };
 
-  // The guide runs from its button. It starts by itself once only: on the first step the learner ever opens, with
-  // nothing answered anywhere in the programme. Never over the desk tour, an open window or an open menu.
-  const fresh = !!rec && !rec.chapters.some((c) => c.lab.done > 0) && lab.done === 0;
-  const auto = open && !!s && hasGuide(s) && !r && fresh;
-  useEffect(() => {
-    if (!auto || !firstRunDue()) return;
-    const id = setTimeout(() => {
-      if (document.querySelector('[data-tour], .float-win, [data-desk-dock] [aria-expanded="true"]') || !firstRunDue()) return;
-      markFirstRun(); // when it starts, not when it ends: a reload half way through does not start it again
-      setGuide(true);
-    }, 700);
-    return () => clearTimeout(id);
-  }, [auto]);
-
   const pop = (i: number) => { setPopped((p) => [...p.filter((x) => x !== i), i]); setFront(i); };
   const unpop = (i: number) => {
     setPopped((p) => p.filter((x) => x !== i));
@@ -179,7 +168,7 @@ export function StepModal({ data, n, open, onClose, onStep }: { data: ChapterOut
             </div>
             <div className="flex shrink-0 items-center gap-0.5">
               {/* ponytail: on a phone the corner button is put away behind the step (desk.css), so the step carries its own. It clicks the corner button instead of sharing state with it. */}
-              <button type="button" data-ask-mentor onClick={() => document.querySelector<HTMLElement>("[data-report-launcher]")?.click()} className={`${live} md:hidden`} aria-label="Ask the SOC Mentor, an AI tutor" title="Ask the SOC Mentor, an AI tutor"><Icon name="bot" size={16} /><span aria-hidden className="rounded bg-slate-100 px-1 py-0.5 text-[11px] font-semibold leading-none tracking-[0.04em] text-slate-700">AI</span></button>
+              <button type="button" data-ask-mentor onClick={() => document.querySelector<HTMLElement>("[data-report-launcher]")?.click()} className={`${live} md:hidden`} aria-label={tutor ? "Ask the SOC Mentor, an AI tutor" : "Report a problem"} title={tutor ? "Ask the SOC Mentor, an AI tutor" : "Report a problem"}><Icon name={tutor ? "bot" : "flag"} size={16} />{tutor && <span aria-hidden className="rounded bg-slate-100 px-1 py-0.5 text-[11px] font-semibold leading-none tracking-[0.04em] text-slate-700">AI</span>}</button>
               {s && hasHelp(s) && <button type="button" data-help={n} onClick={() => openWin(`help:${n}`)} className={live} aria-label={`Step help for step ${n}`} title="Step help: what to do, why, and hints"><Icon name="help" size={16} /><span>Step help</span></button>}
               {n > 0 ? <button type="button" onClick={() => onStep(n - 1)} className={live} aria-label="Previous step" title="Previous step"><Icon name="arrowLeft" size={15} /></button>
                 : <span className={`${dead} max-sm:hidden`} aria-hidden><Icon name="arrowLeft" size={15} /></span>}
@@ -351,7 +340,7 @@ function ReadingSteps({ ch, goLabel, onGo }: { ch: ChapterOut["chapter"]; goLabe
 
       <div ref={body} className="desk-scroll min-w-0 flex-1 px-5 pb-8 pt-5 sm:px-8 min-[981px]:overflow-y-auto">
         <p className="m-0 text-[12px] font-medium text-teal-800">Section {at + 1} of {total}</p>
-        <div className="mt-1 grid max-w-[76ch] grid-cols-1"><ReadingText read={[sec]} /></div>
+        <div className="mt-1 grid max-w-[76ch] grid-cols-1"><ReadingText read={[sec]} diagram={at === 0 ? ch.diagram : undefined} /></div>
         <div className="mt-6 flex max-w-[76ch] flex-wrap items-center gap-2 border-t border-slate-200 pt-4">
           <button type="button" disabled={at === 0} onClick={() => go(at - 1)} className="desk-btn desk-btn-secondary focus-ring">Back</button>
           {at < total - 1
@@ -385,13 +374,15 @@ function ReadingSteps({ ch, goLabel, onGo }: { ch: ChapterOut["chapter"]; goLabe
 }
 
 /** The chapter's reading as plain reading text: a heading and its prose, sections apart by space, capped at 72ch by its column. */
-export function ReadingText({ read }: { read: ChapterOut["chapter"]["read"] }) {
+export function ReadingText({ read, diagram }: { read: ChapterOut["chapter"]["read"]; /** The chapter's diagram, given only where `read` starts at its first section: it is drawn after that section. */ diagram?: DiagramData | null }) {
+  const { gloss } = useDesk();
   return (
     <>
       {read.map((sec, i) => (
         <section key={i} data-sec={i} className="desk-reading scroll-mt-4 text-[15px] leading-[1.7] text-slate-700">
           <h3 className="m-0 mb-2 text-[16px] font-semibold tracking-[-0.01em] text-slate-900 [text-wrap:pretty]">{sec.h}</h3>
-          <Md md={sec.md} />
+          <Md md={sec.md} words={(t, seen) => <Glossed parts={gloss(t, seen)} />} />
+          {i === 0 && <Diagram diagram={diagram} className="mt-4" />}
         </section>
       ))}
     </>

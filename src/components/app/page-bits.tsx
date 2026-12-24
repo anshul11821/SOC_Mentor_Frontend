@@ -102,7 +102,7 @@ export function RowLink({ href, code, title, sub, meta, children }: { href: stri
       <Link href={href} data-block className="row-link focus-ring flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 no-underline focus-visible:outline-offset-[-2px]">
         {code && <span className="w-11 shrink-0 rounded-md border border-slate-200 bg-slate-50 py-0.5 text-center font-mono text-[12px] font-medium text-slate-700">{code}</span>}
         <span className="min-w-0 flex-1 basis-56">
-          <span className="row-title block truncate text-[14px] font-medium text-slate-900 transition-colors duration-150">{title}</span>
+          <span className="row-title block [overflow-wrap:anywhere] sm:truncate text-[14px] font-medium text-slate-900 transition-colors duration-150">{title}</span>
           {sub && <span className="block truncate text-[13px] text-slate-600">{sub}</span>}
           {meta && <span className="mt-1.5 block">{meta}</span>}
         </span>

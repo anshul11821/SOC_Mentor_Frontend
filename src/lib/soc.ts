@@ -39,9 +39,26 @@ export interface Programme { passMark: number; chapters: ChapterRow[]; /** The 1
 export interface Alert { id: string; title: string; severity?: string; time?: string; source?: string; host?: string; user?: string; tenant?: string; fields?: [string, string][] }
 export type Block =
   | { type: "alert"; alert: Alert }
-  | { type: "table"; title?: string; h: string[]; r: string[][] }
-  | { type: "log"; title?: string; lines: string[] }
+  | { type: "table"; title?: string; h: string[]; r: string[][]; chart?: EvidenceChartData }
+  | { type: "log"; title?: string; lines: string[]; chart?: EvidenceChartData }
   | { type: "text"; title?: string; md: string };
+
+/**
+ * A second view of facts already in a step's evidence (docs/upgrade/SPEC.md, contract 3): `chart` on a table or log
+ * block. The build refuses a time or a value the step's evidence does not hold. One that would work out the answer is
+ * the step's `reveal_chart` instead and arrives with its result (`Result.reveal.revealChart`). Times are HH:MM or
+ * HH:MM:SS on one day. `solidMeans` and `hollowMeans` say what the two dot styles stand for.
+ */
+export interface TimelineChart {
+  kind: "timeline"; unit?: string; from: string; to: string;
+  rows?: { label: string; note?: string; from: string; to: string }[];
+  marks?: { label: string; items: { at: string; label: string; note?: string; hollow?: boolean }[]; solidMeans?: string; hollowMeans?: string };
+  solidMeans?: string; hollowMeans?: string;
+}
+export interface BarsChart { kind: "bars"; unit?: string; bars: { label: string; value: number }[] }
+export type EvidenceChartData = TimelineChart | BarsChart;
+/** A chapter's one picture: 3 to 7 boxes that follow one another (contract 2). Drawn by components/charts `Diagram`. */
+export interface DiagramData { title: string; boxes: { name: string; text: string }[]; note?: string }
 
 export type StepKind = "read" | "pick" | "multi" | "fill" | "verdict" | "write" | "query";
 /** Where a step's facts are: a section of the chapter's reading, or one of the step's own evidence blocks. Never the answer. */
@@ -94,8 +111,8 @@ export interface VerdictAnswer { verdict: Verdict; escalate: boolean; techniques
 export type Answer = null | number | number[] | string[] | string | VerdictAnswer;
 export interface Result {
   passed: boolean; score: number;
-  detail: { answer?: Answer; right?: boolean[]; verdictRight?: boolean; escalateRight?: boolean; missedCritical?: boolean; words?: number; short?: boolean; covered?: boolean[] };
-  reveal: { ans?: Answer; why?: string; model?: string; must?: string[][] };
+  detail: { answer?: Answer; right?: boolean[]; verdictRight?: boolean; escalateRight?: boolean; missedCritical?: boolean; words?: number; short?: boolean; covered?: boolean[]; /** A written answer that says the opposite of the method: one sentence for each time. It earns at most half the step's points and is not passed. */ contradicts?: string[] };
+  reveal: { ans?: Answer; why?: string; model?: string; must?: string[][]; /** A chart that works out the answer, so it comes only with the result. */ revealChart?: EvidenceChartData };
 }
 /** What the answer key said of an Inbox reply. Generated: no person chose it. */
 export interface MsgResult { pick: number; correct: boolean; best: number; why: string; reasons: string[]; score?: number }
@@ -192,12 +209,14 @@ export interface QueuePaper extends QueueLive {
   partsDone: number[]; /** IND is in it only for a fresh practice set, with its cause "unsettled". */ verdicts: Verdict[]; priorities: string[]; causes: [string, string][]; note: { minWords: number } | null;
   sets: QueueSet[]; draft: { answers: Record<string, QAnswer>; note: string };
 }
-export interface QueueReviewAlert extends QueueAlert { answer: QAnswer; key: { verdict: string; priority: string; cause: string }; right: [boolean, boolean, boolean]; points: number; reason: string; evidence: string; step: string | null }
-/** A capstone day's handover note. `covered` and `must` stay null until day 3 is in. */
+export interface QueueReviewAlert extends QueueAlert { answer: QAnswer; key: { verdict: string; priority: string; cause: string; /** A second cause the evidence supports as well: worth the same. */ alsoCause?: string }; right: [boolean, boolean, boolean]; points: number; reason: string; evidence: string; step: string | null }
+/** One day of the attack, told once a capstone review is open. `pos` = the alert's place in that day's order, from 1. */
+export interface StoryDay { day: number; title: string; total: number; events: { ref: string; pos: number; time: string; text: string }[] }
+/** A capstone day's handover note. `covered` and `must` stay null while the review is held. */
 export interface QueueNote { note: string; notePoints: number; words: number; short: boolean; covered: boolean[] | null; must: string[][] | null }
 export interface QueueReviewPart { n: number; title: string | null; at: number; score: number; accuracy: number; right: number; total: number; missed: string[] | null; missedCount: number; note: QueueNote | null; sets: QueueSet<QueueReviewAlert>[] | null }
 /** While `held` is a sentence, `missed` and every `sets` are null. `score`, `passed`, `at` are null on an attempt still in progress. */
-export interface QueueReview { attempt: number; score: number | null; accuracy: number; passed: boolean | null; right: number; total: number; /** Counts, as `right` is. */ hostile: number | null; cause: number | null; /** 2 = the rules of 22 Dec 2026; 1 = an attempt started before them, marked by the rules it started under. */ rules: number; /** The rule this attempt was marked by. */ passRule: string; /** Null until the attempt is marked. */ conditions: QueueCondition[] | null; missed: string[] | null; missedCount: number; at: number | null; timedOut: boolean; held: string | null; /** True when the answers, marked at the time, would score differently against the key as it is now. Never re-marked. */ rekeyed?: boolean; parts: QueueReviewPart[] }
+export interface QueueReview { attempt: number; score: number | null; accuracy: number; passed: boolean | null; right: number; total: number; /** Counts, as `right` is. */ hostile: number | null; cause: number | null; /** 2 = the rules of 22 Dec 2026; 1 = an attempt started before them, marked by the rules it started under. */ rules: number; /** The rule this attempt was marked by. */ passRule: string; /** Null until the attempt is marked. */ conditions: QueueCondition[] | null; missed: string[] | null; missedCount: number; at: number | null; timedOut: boolean; held: string | null; /** True when the answers, marked at the time, would score differently against the key as it is now. Never re-marked. */ rekeyed?: boolean; /** The capstone's attack, day by day. Only when the review is open. */ story?: StoryDay[] | null; parts: QueueReviewPart[] }
 export interface QueueSend { attempt: number; part: number; answers: { ref: string; verdict: string | null; priority: string | null; cause: string | null }[]; note?: string }
 
 const RAW = { keep: "alert" };
@@ -274,3 +293,11 @@ export const runQuery = (id: string, n: number, q: string) => api.post<QueryRun>
  */
 export interface ChapterRow { yours?: "A" | "B" | null }
 export interface ChapterOut { yours?: "A" | "B" | null }
+
+/**
+ * The upgrade of 24 Dec 2026 (docs/upgrade/SPEC.md), merged into the interfaces above. `extra`: an AI practice task. It
+ * is in the task list, locks nothing after it and counts towards no certificate, total or knowledge check. `diagram` is
+ * drawn in the reading after its first section. All absent on an older API.
+ */
+export interface ChapterRow { extra?: boolean }
+export interface Chapter { extra?: boolean; diagram?: DiagramData | null }

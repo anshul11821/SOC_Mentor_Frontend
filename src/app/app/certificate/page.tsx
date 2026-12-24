@@ -98,9 +98,9 @@ function GhostSheet({ c }: { c: Certificate }) {
           <p className="mt-1 text-[26px] font-bold leading-tight text-slate-900 sm:text-[34px]" style={{ fontFamily: "var(--font-cormorant), Georgia, serif" }}>{c.name}</p>
           <p className="mt-3 text-[14px] text-slate-500">passed every task in <span className="font-semibold text-slate-700">{tierLabel(c.tier)}</span></p>
         </div>
-        <div className="grid w-full grid-cols-4 gap-4 text-left font-mono text-[11px] text-slate-500">
-          {["Issued", "Expires", "Certificate id"].map((k, i) => (
-            <div key={k} className={i === 2 ? "col-span-2" : ""}><p className="uppercase tracking-wider">{k}</p><span className="mt-1.5 block h-2 w-3/4 rounded-[2px] bg-slate-200" /></div>
+        <div className="grid w-full grid-cols-5 gap-4 text-left font-mono text-[11px] text-slate-500">
+          {["Started", "Issued", "Expires", "Certificate id"].map((k, i) => (
+            <div key={k} className={i === 3 ? "col-span-2" : ""}><p className="uppercase tracking-wider">{k}</p><span className="mt-1.5 block h-2 w-3/4 rounded-[2px] bg-slate-200" /></div>
           ))}
         </div>
         <div className="mt-4 flex w-full items-end justify-between gap-6">
@@ -134,7 +134,7 @@ function Panel({ c }: { c: Certificate }) {
       </div>
     );
   }
-  const facts = { chapters: c.chapters, issuedAt: c.issuedAt, expiresAt: c.expiresAt, distinction: c.distinction, expired: c.status === "expired" };
+  const facts = { chapters: c.chapters, startedAt: c.startedAt, issuedAt: c.issuedAt, expiresAt: c.expiresAt, distinction: c.distinction, expired: c.status === "expired" };
   return (
     // Phone: status and Share, the sheet, then the list. Wide: the sheet with the facts beside it, the list under both.
     <div className="grid items-start gap-x-8 gap-y-8 min-[1400px]:grid-cols-[minmax(0,1fr)_320px]">
@@ -190,7 +190,7 @@ export default function CertificatePage() {
           <div role="tablist" aria-label="Tier" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 [scrollbar-width:none]">
             {certs.map((c) => (
               <button key={c.tier} role="tab" aria-selected={c.tier === tier} onClick={() => setPick(c.tier)}
-                className={`focus-ring pressable -mb-px flex min-h-11 shrink-0 flex-col items-start justify-center border-b-2 px-3 py-2 text-left text-[14px] font-medium transition-colors duration-150 ${c.tier === tier ? "border-sky-700 text-slate-900" : "border-transparent text-slate-600 hover:text-slate-900"}`}>
+                className={`focus-ring pressable -mb-px flex min-h-11 min-w-0 flex-1 flex-col sm:flex-none items-start justify-center border-b-2 px-3 py-2 text-left text-[14px] font-medium transition-colors duration-150 ${c.tier === tier ? "border-sky-700 text-slate-900" : "border-transparent text-slate-600 hover:text-slate-900"}`}>
                 {tierLabel(c.tier)}
                 <span className={`text-[12px] font-normal ${TEXT[c.status]}`}>{chipText(c)}</span>
               </button>

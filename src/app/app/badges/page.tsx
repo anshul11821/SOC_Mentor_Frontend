@@ -11,6 +11,7 @@ import { Medal } from "@/components/app/medal";
 import { useRecord } from "@/components/app/use-record";
 import { deriveBadges, type Badge } from "@/lib/badges";
 import { fmtDate } from "@/lib/record";
+import { coreOf } from "@/lib/desk";
 
 /** The medal tilts a few degrees on a hover-capable pointer only. CSS 3D, transform only, off for reduced motion. */
 const TILT =
@@ -56,7 +57,7 @@ export default function BadgesPage() {
   const earned = badges?.filter((b) => b.earned) ?? [];
   const inProgress = badges?.filter((b) => !b.earned && b.have > 0) ?? [];
   const open = badges?.filter((b) => !b.earned && b.have === 0) ?? [];
-  const passedTasks = rec?.chapters.filter((c) => c.lab.passed).length ?? 0;
+  const passedTasks = coreOf(rec?.chapters ?? []).filter((c) => c.lab.passed).length;
   const ordered = [...earned, ...inProgress, ...open];
 
   return (

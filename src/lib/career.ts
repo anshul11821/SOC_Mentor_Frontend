@@ -127,6 +127,7 @@ export const L1_DUTIES: Duty[] = [
   { duty: "Give a verdict in exact language", why: "\"False positive\" and \"benign true positive\" lead to different fixes. Mixing them hides the noise.", chapters: ["V1-C03", "V1-C04"] },
   { duty: "Capture evidence before anything is contained", why: "Containment can destroy what the investigation needs.", chapters: ["V1-C05"] },
   { duty: "Triage the common alert types", why: "The Big Six playbooks cover most of what reaches an L1 queue.", chapters: ["V1-C06", "V1-C07", "V1-C08", "V1-C09", "V1-C10", "V1-C11"] },
+  { duty: "Recognise attacks that use AI", why: "A cloned voice or a planted instruction still leaves an ordinary trail in the logs. These two tasks are extra practice and count towards no certificate.", chapters: ["V1-C06A", "V1-C11A"] },
   { duty: "Write tickets and handovers", why: "Your ticket is the only part of your work the next analyst sees.", chapters: ["V1-C13", "V1-C15"] },
   { duty: "Work for several clients at once", why: "At an MSSP the same alert can be normal for one client and an incident for another.", chapters: ["V1-C14"] },
   { duty: "Get hired", why: "Not a duty, but the step before all of them: the CV, the portfolio and the interview.", chapters: ["V0-C08"] },

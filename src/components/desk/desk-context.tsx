@@ -28,7 +28,7 @@ interface Desk {
   inbox: Inbox | null;
   glossary: GEntry[];
   /** A text cut into plain runs and glossary terms. */
-  gloss: (text: string) => GPart[];
+  gloss: (text: string, seen?: Set<string>) => GPart[];
   chapters: Record<string, ChapterOut>;
   chapterErrors: Record<string, string>;
   loadChapter: (id: string, force?: boolean) => Promise<void>;

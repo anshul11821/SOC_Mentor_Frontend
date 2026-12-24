@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
 import { MachineTag } from "@/components/app/page-bits";
+import { AttackStory } from "@/components/charts/attack-story";
+import { QueueStrip } from "@/components/charts/queue-strip";
 import { OrgBadge } from "@/components/org-badge";
 import { ApiError } from "@/lib/api";
 import { VERDICTS, VERDICT_MEANS, draftQueue, getQueue, getQueueAttempt, startQueue, submitQueue, type LabSummary, type QAnswer, type Verdict, type QueueAlert, type QueueClient, type QueueCondition, type QueueNote, type QueuePaper, type QueueReview, type QueueReviewAlert, type QueueSend, type QueueSet, type QueueSummary, type WazuhAlert } from "@/lib/soc";
@@ -99,6 +101,7 @@ const IPV4 = /^(?:\d{1,3}\.){3}\d{1,3}$/;
  * ponytail: a leaf-name heuristic over at most 40 alerts (a field whose name ends in "user" or "username" is a user,
  * a value shaped like IPv4 is an address). A per-decoder field map is the upgrade if a vendor's user field is missed.
  */
+const USER_FIELD = /(user|username|userprincipalname|user_?name|user_?login|user_?email|userid|alternateid|identities)$/;
 export function pivotsOf(a: WazuhAlert): string[] {
   const out = new Set<string>();
   const add = (kind: PivotKind, raw: string) => { const v = raw.trim().toLowerCase(); if (v.length > 1) out.add(`${kind}:${v}`); };
@@ -107,7 +110,7 @@ export function pivotsOf(a: WazuhAlert): string[] {
   for (const [k, v] of leaves(a.data)) {
     const name = (k.split(".").pop() ?? "").replace(/\[\d+\]$/, "").toLowerCase();
     if (IPV4.test(v.trim())) add("address", v);
-    else if (/(user|username|userprincipalname)$/.test(name)) add("user", v.replace(/^.*\\/, "").replace(/@.*$/, "")); // CORP\j.doe and j.doe@corp are j.doe
+    else if (USER_FIELD.test(name) && !/^(\d+|[0-9a-f-]{20,})$/i.test(v.trim())) add("user", v.replace(/^.*\\/, "").replace(/@.*$/, "")); // CORP\j.doe and j.doe@corp are j.doe
   }
   return [...out];
 }
@@ -210,10 +213,11 @@ export function ClientCard({ c, open = false, bare = false }: { c: QueueClient; 
  * and its related alerts, and a side column the caller fills (the decisions, or the key beside your answer).
  * Under 1040px of sheet it is one column and three states: the list, an alert, the handover note.
  */
-function Triage({ id, sets, markOf, top, stickyTop, side, noteSide, listHead, noteLabel, foot }: {
+function Triage({ id, sets, markOf, top, stickyTop, below, side, noteSide, listHead, noteLabel, foot }: {
   id: string; sets: QueueSet<QueueAlert | QueueReviewAlert>[]; markOf: (ref: string) => RowMark;
   /** Above the columns. `stickyTop`: it stays in view on a narrow desk (a sitting's progress and clock). */
   top: React.ReactNode; stickyTop?: boolean;
+  /** A review: its result can be longer than the screen, so the page scrolls to the columns, which then fill it. */ below?: boolean;
   side: (e: Entry, go: { prev?: () => void; next?: () => void; open: (ref: string) => void; note?: () => void }) => React.ReactNode;
   /** The handover note, in the side column's place. */
   noteSide?: (go: { open: (ref: string) => void; back: () => void }) => React.ReactNode; noteLabel?: string;
@@ -237,6 +241,13 @@ function Triage({ id, sets, markOf, top, stickyTop, side, noteSide, listHead, no
   const at = shown.findIndex((x) => x.ref === cur);
   const multiDay = new Set(all.map((x) => dayOf(x.alert.timestamp))).size > 1;
 
+  // The timeline's joined dots: the user the alert in view shares with the most others, else such an address. Never a host: "This host" is that.
+  const link = (() => {
+    const shared = mine.filter((k) => !k.startsWith("host:")).map((k) => ({ what: k, refs: index.get(k) ?? [] })).filter((s) => s.refs.length > 1);
+    return shared.sort((p, q) => Number(q.what.startsWith("user:")) - Number(p.what.startsWith("user:")) || q.refs.length - p.refs.length)[0] ?? null;
+  })();
+  const dots = useMemo(() => all.map((x) => ({ ref: x.ref, at: (Date.parse(utc(x.alert.timestamp) ?? "") || 0) / 1000, level: x.alert.rule.level, title: x.alert.rule.description })), [all]);
+
   const toTop = () => root()?.closest("main")?.scrollTo(0, 0);
   const open = (ref: string, show = true) => {
     setCur(ref);
@@ -244,6 +255,8 @@ function Triage({ id, sets, markOf, top, stickyTop, side, noteSide, listHead, no
     if (show) { setPane("alert"); if ((root()?.clientWidth ?? 0) < 1040) toTop(); }
     requestAnimationFrame(() => document.getElementById(`${id}-row-${ref}`)?.scrollIntoView({ block: "nearest" }));
   };
+  /** A dot on the timeline: beside the list the alert opens; on a narrow desk it is marked in the list and the page stays where it is. */
+  const pick = (ref: string) => { if ((root()?.clientWidth ?? 0) >= 1040) open(ref); else { setCur(ref); if (!shown.some((x) => x.ref === ref)) setFilter("all"); } };
   const step = (d: number) => { const n = shown[at + d]; if (n) open(n.ref, pane !== "list"); };
   const go = { prev: at > 0 ? () => step(-1) : undefined, next: at >= 0 && at < shown.length - 1 ? () => step(1) : undefined, open: (ref: string) => open(ref), note: noteSide ? () => { setPane("note"); toTop(); } : undefined };
   const onKey = (ev: React.KeyboardEvent) => {
@@ -275,6 +288,10 @@ function Triage({ id, sets, markOf, top, stickyTop, side, noteSide, listHead, no
         )}
       </div>
 
+      <div data-q-work className={`flex min-w-0 flex-col ${below ? "@[1040px]:h-full @[1040px]:shrink-0" : "@[1040px]:min-h-0 @[1040px]:flex-1"}`}>
+      <div className={pane === "list" ? "" : "hidden @[1040px]:block"}>
+        <QueueStrip dots={dots.map((d) => ({ ...d, done: !!e.review || markOf(d.ref) === "full" }))} cur={cur} link={link} sitting={!e.review} onPick={pick} onOpen={(ref) => open(ref)} />
+      </div>
       <div className={`min-w-0 @[1040px]:grid @[1040px]:min-h-0 @[1040px]:flex-1 @[1040px]:grid-cols-[420px_minmax(0,1fr)_264px]`}>
         {/* ── The alert list ── */}
         <section aria-label="Alerts" className={`${pane === "list" ? "flex" : "hidden @[1040px]:flex"} min-h-0 min-w-0 flex-col border-[var(--frame-hair)] bg-[var(--sheet)] pb-[calc(128px+env(safe-area-inset-bottom,0px))] @[1040px]:border-r @[1040px]:pb-0`}>
@@ -399,6 +416,7 @@ function Triage({ id, sets, markOf, top, stickyTop, side, noteSide, listHead, no
           <div className={`mt-4 hidden @[1040px]:block`}><ClientCard key={e.set.id} c={e.set.client} /></div>
         </aside>
       </div>
+      </div>
 
       {/* A narrow desk: the alert's foot stays in reach. It sits above the desk's toolbar, and on a phone it stops short of the AI mentor's button at the right. */}
       {pane === "alert" && (
@@ -429,7 +447,7 @@ function rules(q: QueueSummary): [string, React.ReactNode][] {
     ...(q.kind === "practice" ? [["clipboard", "Some sets come with the client's records: planned changes, travel, service accounts and approved scanners. They are under each alert. A record explains an alert only if the time, the host and the person all match."] as [string, React.ReactNode]] : []),
     ["refresh", q.attemptsAllowed === null ? "No time limit, and you can take it as often as you like. A retake may bring a different set of alerts: each client has two, served in turn. Your best is kept." : `At most ${sittings(q.attemptsAllowed, q)}, the same alerts each time. Your best is kept.`],
     ["save", `Your decisions are saved as you make them, so you can close the page and come back${exam ? ". The clock keeps running." : "."}`],
-    ["checkCircle", `Marked against an answer key the moment you submit. ${exam ? "The answers stay hidden until you pass or use your last sitting." : cap ? "You see each day's score at once; the answers for all three days open when day 3 is submitted, because one attack runs through them." : "You then see the key's answer and its reason for every alert."}`],
+    ["checkCircle", `Marked against an answer key the moment you submit. ${exam ? "The answers stay hidden until you pass or use your last sitting." : cap ? "You see each day's score at once. The answers for all three days stay hidden until you pass or use your last attempt, because every attempt brings the same alerts." : "You then see the key's answer and its reason for every alert."}`],
     ["chart", exam || cap
       ? `The result shows in My scores and does not change your task marks. The SOC 101 certificate needs ${cap ? "the capstone" : "this exam"} passed, as well as every SOC 101 task and ${cap ? "the L1 triage exam" : "the capstone"}. If it is not passed and no ${exam ? "sitting" : "attempt"} is left, that certificate is not issued.`
       : "The result shows in My scores. It does not change your task marks or your certificate."],
@@ -456,6 +474,7 @@ function Compare({ r, causes }: { r: QueueReviewAlert; causes?: [string, string]
         <p className={`m-0 text-[12px] font-semibold ${r.right[i] ? "text-emerald-700" : "text-amber-800"}`}>{label}: {r.right[i] ? "right" : r.answer[i] === null ? "not decided" : "not right"}, {r.right[i] ? (i === 0 ? 60 : 20) : 0} of {i === 0 ? 60 : 20}</p>
         <p className="m-0 mt-0.5 text-slate-700"><span className="text-slate-500">Your answer: </span>{name(r.answer[i])}</p>
         {r.answer[i] !== keyed && <p className="m-0 text-[#0d1526]"><span className="text-slate-500">The key: </span><span className="font-medium">{name(keyed)}</span>{r.right[i] && <span className="block text-slate-700">Your answer is accepted as well.</span>}</p>}
+        {i === 2 && r.key.alsoCause && r.answer[2] !== r.key.alsoCause && <p className="m-0 text-slate-700">Also accepted: {name(r.key.alsoCause)}</p>}
       </div>
     </div>
     );
@@ -496,10 +515,31 @@ function NoteReview({ n, day }: { n: QueueNote; day: string }) {
             </li>
           ))}
         </ul>
-      ) : <p className="m-0 mt-2 text-[13px] leading-[1.5] text-slate-600">Which facts it had to name is shown when day 3 is submitted.</p>}
+      ) : <p className="m-0 mt-2 text-[13px] leading-[1.5] text-slate-600">Which facts it had to name is shown when the answers open.</p>}
       <p className="m-0 mt-3 whitespace-pre-wrap rounded-lg border border-[var(--frame-hair)] bg-white px-3 py-2.5 text-[13px] leading-[1.55] text-slate-800 [overflow-wrap:anywhere]">{n.note}</p>
       <p className="m-0 mt-2 text-[12px] leading-[1.5] text-slate-500">The check looks for the facts being named. It does not judge the writing.</p>
     </div>
+  );
+}
+
+/**
+ * A capstone that did not pass, with attempts left: the answers stay closed, as on the exam, so this says what to do
+ * with the time instead. It names no alert and no key: the day that scored least is in the figures above it already.
+ */
+function CapstoneNext({ review }: { review: QueueReview }) {
+  const low = review.parts.reduce((a, b) => (b.score < a.score ? b : a));
+  const even = review.parts.every((p) => p.score === low.score);
+  const lines = [
+    even ? null : `Day ${low.n} cost you the most: ${low.score}%, with ${low.right} of its ${low.total} verdicts right. Give it the most time.`,
+    review.missedCount ? "Before you close an alert, open its related alerts and read what the same user and address did before and after it. A real attack looks ordinary one alert at a time." : null,
+    review.parts.some((p) => p.note && p.note.notePoints < 500) ? "In each handover note, name every alert you escalated by its reference, the host or user affected, and what the next shift must watch." : null,
+    "Triage queues 1 and 2 have no time limit and no limit on attempts, and they show the key's reason for every alert. Practise there first.",
+  ].filter((x): x is string => !!x);
+  return (
+    <section data-q-next aria-labelledby="q-next" className="max-w-[78ch] px-4 pt-5 sm:px-6 lg:px-8">
+      <h2 id="q-next" className="m-0 text-[16px] font-semibold tracking-[-0.01em] text-slate-900">Before your next attempt</h2>
+      <ul className="m-0 mt-2 grid list-disc gap-1.5 pl-5 text-[14px] leading-[1.55] text-slate-700">{lines.map((x) => <li key={x}>{x}</li>)}</ul>
+    </section>
   );
 }
 
@@ -795,7 +835,13 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
     const tone = going ? "text-[#0d1526]" : good ? "text-emerald-700" : "text-amber-800";
     const cell = "min-w-0 bg-white px-4 py-3";
     const fig = "m-0 mt-0.5 font-mono text-[22px] font-semibold leading-none tabular-nums";
-    const jump = (r: string) => document.querySelector<HTMLElement>(`[data-q-row="${r}"]`)?.click();
+    const jump = (r: string) => {
+      document.querySelector<HTMLElement>(`[data-q-row="${r}"]`)?.click();
+      if ((document.querySelector("[data-q-root]")?.clientWidth ?? 0) >= 1040) document.querySelector("[data-q-work]")?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    };
+    /** Opens an alert of any day: the day's columns are drawn first when another day is in view. */
+    const goTo = (r: string) => { const p = review.parts.find((x) => x.sets?.some((s) => s.alerts.some((al) => al.ref === r))); if (p && p.n !== day) { setDay(p.n); setTimeout(() => jump(r), 0); } else jump(r); };
+    const verdictOf = (r: string) => review.parts.flatMap((p) => p.sets ?? []).flatMap((s) => s.alerts).find((x) => x.ref === r)?.right[0] ?? null;
     // The L1 rule of 22 Dec 2026: the sitting is judged on hostile or not and on what settles it, so those lead and the score steps back.
     const byShare = exam && review.rules >= 2 && review.hostile !== null && review.cause !== null;
     const pc = (n: number | null) => Math.floor((100 * (n ?? 0)) / Math.max(1, review.total)); // rounded down, as conditionText and the server's own figures are
@@ -836,7 +882,7 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
             <p data-q-missed className="m-0">
               {review.missedCount === 0 ? "No high-severity true positive was missed." : <>
                 <strong className="font-semibold text-amber-800">You missed {review.missedCount} high-severity true {review.missedCount === 1 ? "positive" : "positives"}{review.missed ? ":" : "."}</strong>{" "}
-                {review.missed?.map((r) => <button key={r} type="button" onClick={() => { const p = review.parts.find((x) => x.sets?.some((s) => s.alerts.some((al) => al.ref === r))); if (p && p.n !== day) { setDay(p.n); setTimeout(() => jump(r), 0); } else jump(r); }} className="focus-ring mr-1 rounded bg-amber-50 px-1.5 py-0.5 font-mono text-[12px] font-medium text-amber-900 shadow-[inset_0_0_0_1px_#fcd34d]">{r}</button>)}
+                {review.missed?.map((r) => <button key={r} type="button" onClick={() => goTo(r)} className="focus-ring mr-1 rounded bg-amber-50 px-1.5 py-0.5 font-mono text-[12px] font-medium text-amber-900 shadow-[inset_0_0_0_1px_#fcd34d]">{r}</button>)}
                 {exam ? " On this exam one miss fails the sitting, whatever else is right." : cap && review.rules >= 2 ? " On the capstone one miss on any day fails the attempt, whatever the points." : " It does not fail this queue by itself, but it is the mistake that matters most on a shift."}
               </>}
             </p>
@@ -853,6 +899,7 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
         </div>
         <p className="m-0 mt-3"><MachineTag>Marked against the answer key · no person and no AI marks it</MachineTag></p>
         <p className="m-0 mt-2 text-[12px] leading-[1.5] text-slate-600">For a duplicate alert or a known noisy rule, benign true positive and false positive are both marked right.</p>
+        {cap && !review.held && !!review.story?.length && <AttackStory story={review.story} right={verdictOf} onOpen={goTo} />}
         {cap && (
           <ul data-q-days className="m-0 mt-4 grid list-none gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 p-0 sm:grid-cols-3">
             {Array.from({ length: queue.parts }, (_, i) => i + 1).map((n) => { const p = review.parts.find((x) => x.n === n); const on = p && part?.n === n; return (
@@ -874,13 +921,14 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
       return (
         <article data-q-review={id} className="@container w-full pb-[calc(128px+env(safe-area-inset-bottom,0px))]">
           {top2}
+          {cap && review.held && !going && <CapstoneNext review={review} />}
           {part?.note && <div className="max-w-[720px] px-4 pt-4 sm:px-6 lg:px-8"><NoteReview n={part.note} day={`Day ${part.n}`} /></div>}
         </article>
       );
     const byRef = new Map(part.sets.flatMap((s) => s.alerts).map((x) => [x.ref, x]));
     return (
       <article ref={art} data-q-review={id} className="@container h-full w-full">
-        <Triage key={`r${review.attempt}-${part.n}`} id={id} sets={part.sets} top={top2} noteLabel={`Day ${part.n} handover note`}
+        <Triage key={`r${review.attempt}-${part.n}`} id={id} sets={part.sets} top={top2} below noteLabel={`Day ${part.n} handover note`}
           markOf={(r) => (byRef.get(r)?.right[0] ? "right" : "wrong")}
           side={(e, go) => (
             <>

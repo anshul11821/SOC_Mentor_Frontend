@@ -12,6 +12,7 @@ import css from "@/components/landing/landing.module.css";
 import own from "@/components/landing/sections.module.css";
 import { LINK } from "@/components/landing/styles";
 import { TriageStory } from "@/components/landing/triage-story";
+import { TryStep } from "@/components/landing/try-step";
 import { DeskBento } from "@/components/landing/desk-bento";
 import { ROLE_PROFILES } from "@/lib/jobs";
 import { TOTAL_CHAPTERS, TOTAL_STEPS, TRACKS, weeksOf } from "@/lib/tracks";
@@ -46,7 +47,7 @@ const CERTIFICATE = "Pass every task of a tier and you get its certificate. SOC 
 const LEAVE: [string, string][] = [
   ["A CV built from your work", "The tasks you pass compile into a CV section that says what you did in each one. It grows as you go."],
   ["Badges", "Badges are worked out from your record as you pass tasks. Nobody awards them by hand, so they cannot differ from the record."],
-  ["A detection rule library", "32 Sigma detection rules named in the chapters, 19 of them with test events so far. They are marked experimental: study them, do not deploy them as they are."],
+  ["A detection rule library", "41 Sigma detection rules named in the chapters, 27 of them with test events so far. They are marked experimental: study them, do not deploy them as they are."],
   ["Role-profile matching", "See how much of five entry-level role profiles your passed tasks cover, with the arithmetic shown. These are profiles, not job postings."],
 ];
 
@@ -210,7 +211,8 @@ function Programme() {
       <InView className={`${WRAP} ${PAD}`}>
         <h2 className={H2}>{WEEKS} weeks, two tiers</h2>
         <p className={LEAD}>
-          {TOTAL_CHAPTERS} chapters: the bridge, then triage. These are the real chapter titles, in the weeks the plan puts them.
+          {TOTAL_CHAPTERS} chapters: the bridge, then triage. These are the real chapter titles, in the weeks the plan puts them. SOC 101
+          also has two extra practice tasks on AI threats. They are optional and do not count towards the certificate.
         </p>
 
         {/* The plan to scale: a block per week, as tall as that week's task steps, and each goes to its week below. */}
@@ -404,8 +406,8 @@ function LeaveWith() {
           <div>
             <h3 className={H3}>{LEAVE[2][0]}</h3>
             <p className={NOTE}>{LEAVE[2][1]}</p>
-            {/* one plate for each of the 32 rules */}
-            <div aria-hidden className={own.plates}><div>{Array.from({ length: 32 }, (_, i) => <i key={i} style={at(i)} />)}</div></div>
+            {/* one plate for each of the 41 rules */}
+            <div aria-hidden className={own.plates}><div>{Array.from({ length: 41 }, (_, i) => <i key={i} style={at(i)} />)}</div></div>
           </div>
         </div>
       </InView>
@@ -458,6 +460,7 @@ export default function LandingPage() {
       <main>
         <Hero />
         <TriageStory wrap={WRAP} />
+        <TryStep wrap={WRAP} />
         <DeskBento wrap={WRAP} h2={H2} />
         <How />
         <Programme />

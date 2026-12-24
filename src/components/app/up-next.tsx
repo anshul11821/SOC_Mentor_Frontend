@@ -4,7 +4,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { DropdownPanel, useDismiss } from "@/components/ui/motion";
-import { chapterHref, currentWeek, progWeek } from "@/lib/desk";
+import { chapterHref, currentWeek, progWeek, coreOf } from "@/lib/desk";
 import { getRecord } from "@/lib/record";
 import { useCachedQuery, userKey } from "@/lib/use-query";
 
@@ -34,7 +34,7 @@ export function UpNext() {
   const items: Item[] = useMemo(() => {
     if (!data) return [];
     const now = currentWeek(data.startedAt);
-    return data.chapters
+    return coreOf(data.chapters)
       .map((c) => ({ c, w: progWeek(c.tier, c.week) }))
       .filter(({ c, w }) => w <= now && !c.lab.passed)
       .map(({ c, w }) => ({

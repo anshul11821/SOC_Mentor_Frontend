@@ -10,14 +10,14 @@ export interface GuideSection { id: string; title: string; md: string }
 
 /** What each menu item is for, keyed by nav id (components/app/nav.ts). An item with no line here is skipped, not invented. */
 export const MENU_HELP: Record<string, string> = {
-  dashboard: "Your progress through the programme.",
+  dashboard: "Your next step, your progress and your score by alert type.",
   desk: "Where you do the work: every chapter's reading and task. You will spend most of your time here.",
   calendar: "Sixteen weeks from the day you signed up, as a suggested pace. It never locks anything. A task opens when the earlier tasks of its tier are submitted.",
   submissions: "Every task you have started, with its steps and, once submitted, its score.",
   library: "Sigma detection rules named in the chapters. They are experimental and not tuned for any real environment.",
   badges: "Badges worked out from your task record each time you open the page. No person awards them.",
   certificate: "One certificate per tier, once every task in the tier is passed, with a link anyone can check. SOC 101 also needs its capstone and its L1 triage exam passed.",
-  cv: "A CV section compiled from the tasks you have passed.",
+  cv: "A CV section compiled from the tasks, the capstone shift and the L1 triage exam you have passed.",
   career: "The SOC career ladder, and which chapters prepare which part of the L1 job.",
   certification: "External certifications a new analyst commonly takes, with links to the issuers. SOC Mentor issues none of them.",
   reports: "Totals worked out from your answered steps.",
@@ -38,6 +38,8 @@ export const SECTIONS: GuideSection[] = [
 
 Every chapter has a reading and a task. Each step of the task is checked automatically, the moment you answer, against an answer key. Each task has an id such as T5.1 and a title.
 
+There are also two **extra practice** tasks on AI threats, in weeks 5 and 8. They are optional. They never count towards a certificate or your task totals, and never lock a later task.
+
 Three things to know before you start:
 
 - **No person reviews your work.** Written answers may be marked by an AI model, and the mark says so. Everything else is marked against an answer key. An answer key gives the same score every time; a written answer may not.
@@ -57,9 +59,9 @@ Three things to know before you start:
 6. Reply to the task's message in the Inbox. One message arrives part way through, and it has its own row in the step list. It holds the next step until you answer it, and your reply is worth 10 points.
 7. When every step and your reply are done, press Submit. Submitting seals the task and releases your score.
 
-On every step, **Show me how** walks you through it: what to do, where the facts are (it waits while you open each place yourself), one practice question that is not marked and can be tried again, then where to finish. It never opens anything for you and never touches your answer. It runs by itself once, on your first step; after that it runs from its button. Beside it, **Step help** gives what to do, a **Why** note and up to two **Hints**, one at a time. A hint never gives the answer and costs no points. The toolbar at the foot holds the evidence you have reached so far, sorted by where it comes from, and the **Glossary** for SOC terms. Use them before you answer. **Desk guide**, the last cell of the toolbar, opens this guide beside your work and can show the first-visit tour again.
+On every step, **Show me how** walks you through it: what to do, where the facts are (it waits while you open each place yourself), one practice question that is not marked and can be tried again, then where to finish. It never opens anything for you and never touches your answer. It runs when you press its button, and as often as you like. Beside it, **Step help** gives what to do, a **Why** note and up to two **Hints**, one at a time. A hint never gives the answer and costs no points. The toolbar at the foot holds the evidence you have reached so far, sorted by where it comes from, and the **Glossary** for SOC terms. Use them before you answer. **Desk guide**, the last cell of the toolbar, opens this guide beside your work and can show the first-visit tour again.
 
-Inside a task the order is fixed: you cannot answer step 4 before steps 1 to 3. Between tasks, a task opens when every earlier task of its tier is submitted, whether or not it was passed. SOC 100 and SOC 101 are separate: SOC 101 does not need SOC 100. The Calendar gives a suggested pace and never locks anything.`,
+Inside a task the order is fixed: you cannot answer step 4 before steps 1 to 3. Between tasks, a task opens when every earlier task of its tier is submitted, whether or not it was passed. SOC 100 and SOC 101 are separate: SOC 101 does not need SOC 100. An extra practice task opens when the ordinary tasks before it in its tier are submitted. The Calendar gives a suggested pace and never locks anything.`,
   },
   {
     id: "steps",
@@ -76,9 +78,11 @@ Inside a task the order is fixed: you cannot answer step 4 before steps 1 to 3. 
 
 **Verdicts.** There are four: TP true positive, BTP benign true positive, FP false positive, IND indeterminate (not enough evidence to say).
 
-**Techniques on a verdict step.** Your share is the number of techniques you ticked correctly, divided by the number of techniques that either you or the answer key ticked. A missed technique and an extra one both cost you.
+**When L1 may close a true positive.** L1 escalates every true positive, except one that a control already stopped, with no user action and nothing left to contain. L1 closes that one with a ticket that says what stopped it.
 
-**Written answers.** Each write step has a minimum word count and a list of facts the answer must contain, for example the host name, the verdict and the next action. Under the minimum, the step scores zero. At or over it, each fact found earns an equal share of the points. A fact is found when your text contains one of the accepted words or phrases for it. That is the keyword check. When an AI model is switched on it marks the answer against the same facts instead, and the result is labelled as the model's; it can be wrong. No person marks it either way. After you answer, the step shows a model answer and the facts it looked for, so you can compare. Only the first 6,000 characters of a written answer are kept.`,
+**Techniques on a verdict step.** Tick the ATT&CK techniques the evidence shows, whatever the verdict. Choose none only when the activity matches no technique. Your share is the number of techniques you ticked correctly, divided by the number of techniques that either you or the answer key ticked. A missed technique and an extra one both cost you.
+
+**Written answers.** Each write step has a minimum word count and a list of facts the answer must contain, for example the host name, the verdict and the next action. Under the minimum, the step scores zero. At or over it, each fact found earns an equal share of the points. A fact is found when your text contains one of the accepted words or phrases for it. That is the keyword check. When an AI model is switched on it marks the answer against the same facts instead, and the result is labelled as the model's; it can be wrong. No person marks it either way. Some written steps also check for advice that is the opposite of the method. An answer that gives it earns at most half the points, does not pass the step, and is told why. After you answer, the step shows a model answer and the facts it looked for, so you can compare. Only the first 6,000 characters of a written answer are kept.`,
   },
   {
     id: "marking",
@@ -109,9 +113,10 @@ Scores are platform figures worked out from your answers. They are not a reviewe
     md: `There is one certificate per tier: one for SOC 100 and one for SOC 101.
 
 - You earn it when **every task in the tier is passed**: 8 tasks for SOC 100, 15 for SOC 101.
+- The two extra practice tasks are not counted.
 - SOC 101 also needs a **passed capstone shift** (week 15) and a **passed L1 triage exam** (week 16). The capstone allows three attempts and the exam three sittings. The Certificate page lists what is still missing. A certificate issued before 22 December 2026, when these two started to count, stays valid.
 - Once it is issued it stays. Until then, starting a task in the tier again holds it back until that task is passed again.
-- Each certificate has a **public verify link**. Anyone with the link can check it without signing in. The link shows your name, the tier, the number of chapters and the date. It never shows your email or your answers.
+- Each certificate has a **public verify link**. Anyone with the link can check it without signing in. The link shows your name, the tier, the number of chapters, the date you started and the date it was issued. It never shows your email or your answers.
 - The certificate shows the name in your Settings. Change the name and the certificate changes with it.
 - If you delete your account, the link says the certificate is not valid.
 
@@ -121,7 +126,7 @@ The certificate records that you passed this programme's automatically checked t
     id: "settings",
     title: "Settings and your data",
     md: `- **Name.** Change the name shown in the app and on your certificates.
-- **Password.** Enter your current password and a new one of at least 8 characters.
+- **Password.** Enter your current password and a new one. A new password needs at least 10 characters, with an upper-case letter, a lower-case letter, a digit and a symbol.
 - **Download my data.** A file with everything held about you: your record and the answers you gave. It contains no password and no answer key.
 - **Delete account.** Type your account's email address and your password to confirm. The account and every answer are deleted at once, and this cannot be undone. Any certificate link stops working.
 
@@ -155,7 +160,7 @@ export const FAQ: Faq[] = [
   { q: "Are the alerts and logs real?", a: "No. They were written for this platform, with made-up hosts, users and domains. That is why you should describe this as training-platform work when you show it to an employer." },
   { q: "Can I put this on my CV?", a: "Yes, as practice on data written for a training platform, and say so. The My CV page compiles it from your passed tasks, and chapter V0-C08 covers how to present it. Do not claim experience with a SIEM or EDR product from these tasks: you did not operate one here." },
   { q: "Will I lose my certificate?", a: "Not once it is issued, unless you delete your account: then it is gone for good. Before it is issued, starting a task in that tier again holds it back until you pass that task again." },
-  { q: "I forgot my password.", a: "There is no password reset yet. If you are still signed in on any device, change your password in Settings using your current one. Otherwise you cannot recover the account yourself." },
+  { q: "I forgot my password.", a: "On the sign-in page choose Forgot?, enter your email address and we send you a reset code. Your new password needs at least 10 characters, with an upper-case letter, a lower-case letter, a digit and a symbol." },
   { q: "Why was I signed out?", a: "A sign-in lasts 7 days. Sign in again and your record is as you left it." },
   { q: "Does SOC Mentor prepare me for Security+, BTL1 or another exam?", a: "Not specifically. Some chapters cover the same subjects, and the Certification page shows which. SOC Mentor is not affiliated with any exam body." },
   { q: "Are the jobs on Matching Jobs real openings?", a: "There are no openings on that page. It shows role profiles, and links that run a live search on a job site. The listings you then see belong to that site." },

@@ -37,6 +37,9 @@ const S = {
   tickets: { label: "Write tickets and escalation notes", chapters: ["V1-C13"] },
   tenants: { label: "Work alerts for several clients at once", chapters: ["V1-C14"] },
   handover: { label: "Write a shift handover and work a shift pattern", chapters: ["V1-C15"] },
+  // The AI skills. V0-C07 checks an AI summary against its raw event; V1-C06A and V1-C11A are the extra practice tasks.
+  aiOutput: { label: "Check AI triage output against the raw evidence", chapters: ["V0-C07", "V1-C11A"] },
+  aiAttacks: { label: "Triage AI-enabled attacks", chapters: ["V1-C06A", "V1-C11A"] },
   // Listed by employers, not taught here. They count in the total, so the match figure is not flattered.
   product: { label: "Hands-on use of a named SIEM or EDR product", chapters: [] },
   vuln: { label: "Vulnerability scanning and patch follow-up", chapters: [] },
@@ -60,14 +63,14 @@ export const ROLE_PROFILES: RoleProfile[] = [
     title: "SOC Analyst L1",
     query: "SOC Analyst",
     about: "The role this programme is built around: working the alert queue of one organisation's own SOC.",
-    skills: [S.queue, S.logs, S.windows, S.network, S.identity, S.method, S.verdict, S.phishing, S.malware, S.credentials, S.siem, S.tickets, S.handover, S.product],
+    skills: [S.queue, S.logs, S.windows, S.network, S.identity, S.method, S.verdict, S.phishing, S.malware, S.credentials, S.siem, S.tickets, S.handover, S.aiAttacks, S.aiOutput, S.product],
   },
   {
     id: "mssp",
     title: "MSSP SOC Analyst",
     query: "MSSP SOC Analyst",
     about: "The same triage work at a managed security provider, for several client organisations from one queue.",
-    skills: [S.queue, S.method, S.verdict, S.noise, S.phishing, S.malware, S.credentials, S.cloud, S.siem, S.tickets, S.tenants, S.handover, S.product],
+    skills: [S.queue, S.method, S.verdict, S.noise, S.phishing, S.malware, S.credentials, S.cloud, S.siem, S.tickets, S.tenants, S.handover, S.aiAttacks, S.aiOutput, S.product],
   },
   {
     id: "junior-analyst",

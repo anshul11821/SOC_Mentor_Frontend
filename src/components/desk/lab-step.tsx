@@ -2,9 +2,10 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { MachineTag } from "@/components/app/page-bits";
+import { EvidenceChart } from "@/components/charts/evidence-chart";
 import { Icon } from "@/components/icon";
 import { Md } from "@/components/md";
-import { VERDICTS, VERDICT_MEANS, techId, type Answer, type Block, type QueryMark, type QueryRun, type Result, type Step, type Verdict, type VerdictAnswer, type WriteMark } from "@/lib/soc";
+import { VERDICTS, VERDICT_MEANS, techId, type Answer, type Block, type EvidenceChartData, type QueryMark, type QueryRun, type Result, type Step, type Verdict, type VerdictAnswer, type WriteMark } from "@/lib/soc";
 
 /**
  * The three parts of a lab step: the evidence, the answer form and what the answer key said. Evidence is the
@@ -88,6 +89,28 @@ function LogBody({ b }: { b: Extract<Block, { type: "log" }> }) {
   );
 }
 
+/** The view last chosen on each charted block, so it holds from step to step and in the block's own window. */
+const views = new Map<string, "chart" | "raw">();
+
+/**
+ * A table or a log with a chart of itself (lib/soc EvidenceChartData): the chart first, the raw rows one click away and
+ * untouched, filter included. Reading the rows is the job; the chart is a second view of them.
+ */
+function Charted({ chart, title, raw, id, children }: { chart: EvidenceChartData; title: string; /** What the other view is called. */ raw: string; id: string; children: ReactNode }) {
+  const [view, setView] = useState(() => views.get(id) ?? "chart");
+  return (
+    <>
+      <div role="group" aria-label="How to show this evidence" className="mb-3 inline-flex rounded-md border border-[var(--stage-edge)] p-0.5 font-sans">
+        {([["chart", "Chart"], ["raw", raw]] as const).map(([v, name]) => (
+          <button key={v} type="button" data-ev-view={v} aria-pressed={view === v} onClick={() => { views.set(id, v); setView(v); }}
+            className={`focus-ring-stage h-7 rounded px-3 text-[13px] font-medium transition-colors duration-150 motion-reduce:transition-none max-md:h-11 max-md:px-4 ${view === v ? "bg-[var(--stage-text)] text-[color:var(--stage)]" : "text-[color:var(--stage-dim)] [@media(hover:hover)_and_(pointer:fine)]:hover:text-white"}`}>{name}</button>
+        ))}
+      </div>
+      {view === "chart" ? <EvidenceChart chart={chart} label={title} /> : children}
+    </>
+  );
+}
+
 /** Severity is a status, so it may carry a status colour; nothing else in a block does. */
 const sevInk = (v: string) => (/crit|high/i.test(v) ? "text-rose-300" : /med/i.test(v) ? "text-amber-300" : "");
 
@@ -107,8 +130,11 @@ export function BlockBody({ b }: { b: Block }) {
       </dl>
     );
   }
-  if (b.type === "table") return <TableBody b={b} />;
-  if (b.type === "log") return <LogBody b={b} />;
+  if (b.type === "table" || b.type === "log") {
+    const body = b.type === "table" ? <TableBody b={b} /> : <LogBody b={b} />;
+    const id = b.chart ? JSON.stringify([b.title, b.chart]) : "";
+    return b.chart ? <Charted key={id} id={id} chart={b.chart} title={blockTitle(b)} raw={b.type === "table" ? "Table" : "Log"}>{body}</Charted> : body;
+  }
   return <div className="max-w-[86ch] text-[13px] leading-[1.65]"><Md md={b.md} /></div>;
 }
 
@@ -234,10 +260,10 @@ export function AnswerSheet({ step: s, id, onSubmit, onState, run }: { step: Ste
             <fieldset className="m-0 grid min-w-0 gap-2 border-0 p-0"><legend className={legend}>Verdict</legend>
               {VERDICTS.map(([v, name]) => <label key={v} className={box}><input type="radio" name={`v${s.n}`} checked={verdict === v} onChange={() => setVerdict(v)} className={mark} /><span>{name}<span className="mt-0.5 block text-[13px] leading-[1.4] text-slate-600">{VERDICT_MEANS[v]}</span></span></label>)}
             </fieldset>
-            <fieldset className="m-0 grid min-w-0 grid-cols-2 gap-2 border-0 p-0"><legend className={legend}>Escalate to L2?</legend>
+            <fieldset className="m-0 grid min-w-0 grid-cols-2 gap-2 border-0 p-0"><legend className={`${legend} leading-[1.5]`}>Escalate to L2? <span className="font-normal text-slate-600">L1 escalates every true positive, except one a control already stopped with no user action and nothing left to contain. L1 closes that one with a ticket that says what stopped it.</span></legend>
               {([[true, "Yes, escalate"], [false, "No, close it at L1"]] as const).map(([v, name]) => <label key={name} className={box}><input type="radio" name={`e${s.n}`} checked={escalate === v} onChange={() => setEscalate(v)} className={mark} />{name}</label>)}
             </fieldset>
-            <fieldset data-tech className="m-0 grid min-w-0 gap-2 border-0 p-0"><legend className={`${legend} leading-[1.5]`}>ATT&amp;CK techniques the evidence shows. Tick each one, or None of these. A wrong extra tick lowers this part. Look an ID up in Intel › ATT&amp;CK reference.</legend>
+            <fieldset data-tech className="m-0 grid min-w-0 gap-2 border-0 p-0"><legend className={`${legend} leading-[1.5]`}>ATT&amp;CK techniques. Tick each one the evidence shows, whatever your verdict. Choose None of these only when the activity matches no technique. A wrong extra tick lowers this part. Look an ID up in Intel › ATT&amp;CK reference.</legend>
               {s.techOpt?.map((o) => <label key={o} className={box}><input type="checkbox" checked={techs.includes(techId(o))} onChange={() => { setTechs(toggle(techs, techId(o))); setNoTech(false); }} className={mark} />{o}</label>)}
               {!!s.techOpt?.length && <label className={box}><input type="checkbox" data-tech-none checked={noTech} onChange={() => { setNoTech(!noTech); setTechs([]); }} className={mark} />None of these</label>}
             </fieldset>
@@ -407,6 +433,13 @@ function WriteOutcome({ step: s, r }: { step: Step; r: Result }) {
       <p data-marked-by={d.copied ? "copy" : d.short ? "short" : d.markedBy ?? "keywords"} className="m-0 mt-2.5"><MachineTag>{by}</MachineTag></p>
       {d.short && <p className="m-0 mt-2 text-slate-700">Too short to check: {d.words} words{s.minWords ? `, and this step needs ${s.minWords}` : ""}.</p>}
       {d.copied && <p data-copied className="m-0 mt-2 text-slate-700">Most of this answer is copied word for word from the {d.copied === "model" ? "model answer" : "evidence"}, so it scores nothing. Saying it in your own words is the skill this step practises.</p>}
+      {!!d.contradicts?.length && (
+        <section data-contradicts aria-label="Against the method" className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5 text-slate-800">
+          <h3 className="m-0 flex items-center gap-2 text-[13px] font-semibold text-amber-900"><Icon name="alertTriangle" size={14} className="shrink-0" />Part of your answer goes against the method</h3>
+          <ul className="m-0 mt-1.5 grid list-none gap-1.5 p-0">{d.contradicts.map((say, i) => <li key={i} className="[overflow-wrap:anywhere]">{say}</li>)}</ul>
+          <p className="m-0 mt-1.5 text-[13px] leading-[1.5] text-slate-700">For that, the step earns at most half its points and does not pass, whatever else the answer names. The keyword check found it by its wording. If you meant the opposite, the model answer shows how to say it plainly.</p>
+        </section>
+      )}
       <div className="@container mt-3">
         <div className="grid gap-3 @[520px]:grid-cols-2">
           <div><h3 className={sub}>Your answer</h3><p className="m-0 mt-1 whitespace-pre-wrap text-slate-700 [overflow-wrap:anywhere]">{text}</p></div>
@@ -494,14 +527,15 @@ export function Outcome({ step: s, r }: { step: Step; r: Result }) {
   const full = r.score >= s.pts;
   const yours = s.kind === "pick" ? opt(a as number) : s.kind === "multi" ? (a as number[]).map(opt).join("; ") : null;
   const keyText = s.kind === "pick" ? opt(key as number) : s.kind === "multi" ? (key as number[]).map(opt).join("; ") : null;
+  // Judged as it was marked: a key can change after the answer, and full marks never read as wrong beside it.
   // An answer in parts is shown part by part: which was right, and the key for each that was not.
   const va = a as VerdictAnswer, vk = key as VerdictAnswer;
   const parts: { label: string; yours: string; ok: boolean; key?: string }[] =
     s.kind === "fill" ? (a as string[]).map((v, i) => ({ label: s.fields?.[i]?.label ?? `Box ${i + 1}`, yours: v, ok: r.detail.right?.[i] ?? r.passed, key: (key as string[] | undefined)?.[i] }))
       : s.kind === "verdict" && vk ? [
-        { label: "Verdict", yours: verdictName(va.verdict), ok: va.verdict === vk.verdict, key: verdictName(vk.verdict) },
-        { label: "Escalate to L2", yours: esc(va.escalate), ok: va.escalate === vk.escalate, key: esc(vk.escalate) },
-        { label: "Techniques", yours: techs(va.techniques), ok: [...va.techniques].sort().join() === [...(vk.techniques ?? [])].sort().join(), key: techs(vk.techniques ?? []) },
+        { label: "Verdict", yours: verdictName(va.verdict), ok: full || (r.detail.verdictRight ?? va.verdict === vk.verdict), key: verdictName(vk.verdict) },
+        { label: "Escalate to L2", yours: esc(va.escalate), ok: full || (r.detail.escalateRight ?? va.escalate === vk.escalate), key: esc(vk.escalate) },
+        { label: "Techniques", yours: techs(va.techniques), ok: full || [...va.techniques].sort().join() === [...(vk.techniques ?? [])].sort().join(), key: techs(vk.techniques ?? []) },
       ] : [];
   const tone = full ? "text-emerald-700" : "text-amber-800";
   return (
@@ -534,6 +568,12 @@ export function Outcome({ step: s, r }: { step: Step; r: Result }) {
           )}
           {r.reveal.why && <p className="mt-2 text-slate-700" style={{ textWrap: "pretty" }}><span className="font-semibold text-slate-900">Why: </span>{r.reveal.why}</p>}
         </>
+      )}
+      {r.reveal.revealChart && (
+        <figure data-reveal-chart className="desk-console m-0 mt-3.5 rounded-lg bg-[var(--stage)] px-4 py-3.5 text-[color:var(--stage-text)]">
+          <figcaption className="mb-3 font-sans text-[13px] font-medium text-white">What you worked out, drawn</figcaption>
+          <EvidenceChart chart={r.reveal.revealChart} label="What you worked out" />
+        </figure>
       )}
     </div>
   );

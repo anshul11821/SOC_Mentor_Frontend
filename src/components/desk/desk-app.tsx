@@ -93,7 +93,7 @@ function Reading({ data, at }: { data: ChapterOut; at?: number }) {
   useEffect(() => { if (at !== undefined) ref.current?.querySelector(`[data-sec="${at}"]`)?.scrollIntoView({ block: "start" }); }, [at]);
   return (
     <div ref={ref} className="grid grid-cols-1 gap-6 px-5 py-4">
-      <ReadingText read={data.chapter.read} />
+      <ReadingText read={data.chapter.read} diagram={data.chapter.diagram} />
     </div>
   );
 }
@@ -173,8 +173,8 @@ function DeskLoaded({ rec, initial }: { rec: LearnerRecord; initial?: string[] }
   const [row, setRow] = useState<number | null>(null);
   const bound = (k: string) => !FREE.includes(k.split(":")[0]); // a window that belongs to the task in hand
   const openWin = (key: string) => {
-    // One help window and one guide: asking for another step's help, or another section, replaces it.
-    const one = ["help", "guide"].find((p) => key.split(":")[0] === p);
+    // One help window, one guide and one reading: asking for another step's help, or another section, replaces it.
+    const one = ["help", "guide", "read"].find((p) => key.split(":")[0] === p);
     setWins((w) => [...w.filter((x) => x !== key && !(one && x.split(":")[0] === one)), key]);
     setFront(key);
   };

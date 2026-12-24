@@ -2,7 +2,6 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/icon";
-import { userKey } from "@/lib/use-query";
 import { VERDICTS, type Chapter, type HowTry, type Step, type Verdict } from "@/lib/soc";
 import { placeOf, type SourceKey } from "@/lib/desk-tools";
 import { useDeskUi } from "./desk-context";
@@ -19,7 +18,7 @@ import { Spotlight, cutOut } from "./spotlight";
  *
  * The guide opens nothing. A card about a place that is not showing first lights the one thing to click (an evidence
  * tab, a toolbar cell and then its row, Read first, the phone's Evidence switch), locks Next and says why; when the
- * learner has clicked, it goes on by itself. Everything else is dimmed and takes no click. A pointer marks the field
+ * learner has clicked, it goes on by itself. Everything else is dimmed; the dim takes no click of its own (spotlight.tsx), so the evidence stays usable. A pointer marks the field
  * or the question in hand, never an option.
  *
  * A step's first answer is final, so the practice item is never the step's question: it has its own small data and
@@ -42,13 +41,6 @@ import { Spotlight, cutOut } from "./spotlight";
 
 /** A step has a walkthrough when it has a card to walk: the `check` card is never one (it is on the step for good). */
 export const hasGuide = (s: Step) => (s.how?.cards ?? []).some((c) => c.k !== "check");
-
-// ponytail: "has had the one unprompted run" is kept in this browser, per account, like the tour (desk-intro.tsx).
-// A new browser runs it once more on a learner who has answered nothing; move it to the API if that ever matters.
-const firstKey = () => `soc:guide:first:${userKey()}`;
-/** The one unprompted run is still owed. Storage blocked reads as had. */
-export const firstRunDue = () => { try { return !localStorage.getItem(firstKey()); } catch { return false; } };
-export const markFirstRun = () => { try { localStorage.setItem(firstKey(), "1"); } catch { /* as above */ } };
 
 type Kind = "do" | "where" | "example" | "try" | "you" | "finish" | "replay";
 interface Card { k: Kind; x: string; on?: string }
@@ -215,6 +207,9 @@ export function StepGuide({ ch, step: s, answered, onClose }: {
   };
   /** The one thing the learner must click before this card can show its subject, and how the card says it. Null: nothing. */
   const need = (): { el: HTMLElement; say: string } | null => {
+    // A charted block opens on its chart; a card that points at a row, a line or a column needs the rows themselves.
+    const rows = block !== null && /\b(rows?|columns?|lines?)\b/i.test(c.x) ? inStep(`[data-guide="data:${block}"]`)?.querySelector<HTMLElement>('[data-ev-view="raw"][aria-pressed="false"]') ?? null : null;
+    if (shown(rows)) return { el: rows, say: `Click \`${rows.textContent}\` above the chart, to see the rows.` };
     if (shown(target()) || opened.includes(at)) return null;
     if (c.k === "you" || c.k === "finish" || on === "readfirst") {
       const sw = viewSwitch("ans");
@@ -362,7 +357,7 @@ export function StepGuide({ ch, step: s, answered, onClose }: {
   const TAIL: Record<Side, string> = { left: "-left-[9px] border-b border-l", right: "-right-[9px] border-r border-t", top: "-top-[9px] border-l border-t", bottom: "-bottom-[9px] border-b border-r" };
   return (
     <div className="pointer-events-none fixed inset-0 z-[75]">
-      <Spotlight name="data-guide-scrim" sealed={c.k === "replay"} getEls={lit} avoid={() => root.current} point={c.k === "example" || c.k === "try" ? undefined : point} dep={`${at}-${wait?.say ?? ""}-${answered}-${pos?.left}-${pos?.top}`}>
+      <Spotlight name="data-guide-scrim" getEls={lit} avoid={() => root.current} point={c.k === "example" || c.k === "try" ? undefined : point} dep={`${at}-${wait?.say ?? ""}-${answered}-${pos?.left}-${pos?.top}`}>
         <section ref={root} tabIndex={-1} data-step-guide data-card={kind} data-at={at + 1} data-total={cards.length} aria-label={`Show me how, step ${s.n}: ${heading}`} style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: "hidden" }}
           className={`${cardBase} ${c.k === "try" ? "max-h-[78%] min-[981px]:w-[520px]" : "max-h-[64%] max-[980px]:max-h-[58%] min-[981px]:w-[400px]"}`}>
           {pos?.tail && <span data-guide-tail={pos.tail.side} aria-hidden className={`absolute h-[18px] w-[18px] rotate-45 rounded-[3px] border-slate-300 bg-white ${TAIL[pos.tail.side]}`} style={pos.tail.side === "left" || pos.tail.side === "right" ? { top: pos.tail.at - 9 } : { left: pos.tail.at - 9 }} />}

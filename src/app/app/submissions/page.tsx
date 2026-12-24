@@ -8,7 +8,7 @@ import { EmptyState, ErrorState, LIST, PageHead, RowLink, SectionHead, Stat, Sta
 import { StepSquares } from "@/components/app/step-squares";
 import { ScorePill, ScoreToggle } from "@/components/app/score-table";
 import { useRecord } from "@/components/app/use-record";
-import { chapterHref, progWeek } from "@/lib/desk";
+import { EXTRA_LABEL, chapterHref, coreOf, progWeek } from "@/lib/desk";
 import { fmtDate, type RecordChapter } from "@/lib/record";
 import { TIERS, labState, taskCode, taskName } from "@/lib/soc";
 
@@ -37,10 +37,10 @@ export default function SubmissionsPage() {
         {loading && <SkeletonRows rows={6} />}
         {rec && (
           <div data-block className="grid grid-cols-2 divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white max-lg:[&>*:nth-child(-n+2)]:border-b max-lg:[&>*:nth-child(odd)]:border-r max-lg:[&>*]:border-slate-200 lg:grid-cols-4 lg:divide-x">
-            <div className="px-4 py-3.5 sm:px-5"><Stat label="Tasks started" value={groups.reduce((a, [, cs]) => a + cs.length, 0)} of={chapters.length} /></div>
-            <div className="px-4 py-3.5 sm:px-5"><Stat label="Tasks submitted" value={chapters.filter((c) => c.lab.submitted).length} of={chapters.length} /></div>
-            <div className="px-4 py-3.5 sm:px-5"><Stat label="Tasks passed" value={chapters.filter((c) => c.lab.passed).length} of={chapters.length} /></div>
-            <div className="px-4 py-3.5 sm:px-5"><Stat label="Steps answered" value={chapters.reduce((a, c) => a + c.lab.done, 0)} of={chapters.reduce((a, c) => a + c.lab.steps, 0)} /></div>
+            <div className="px-4 py-3.5 sm:px-5"><Stat label="Tasks started" value={groups.reduce((a, [, cs]) => a + coreOf(cs).length, 0)} of={coreOf(chapters).length} /></div>
+            <div className="px-4 py-3.5 sm:px-5"><Stat label="Tasks submitted" value={coreOf(chapters).filter((c) => c.lab.submitted).length} of={coreOf(chapters).length} /></div>
+            <div className="px-4 py-3.5 sm:px-5"><Stat label="Tasks passed" value={coreOf(chapters).filter((c) => c.lab.passed).length} of={coreOf(chapters).length} /></div>
+            <div className="px-4 py-3.5 sm:px-5"><Stat label="Steps answered" value={coreOf(chapters).reduce((a, c) => a + c.lab.done, 0)} of={coreOf(chapters).reduce((a, c) => a + c.lab.steps, 0)} /></div>
           </div>
         )}
         {rec && !groups.length && <EmptyState quiet title="You have not started a task yet">Each step you answer on the Working Desk appears here under its chapter. Every task is listed below, still to start.</EmptyState>}
@@ -57,7 +57,7 @@ export default function SubmissionsPage() {
                       <span className="self-start pt-0.5 font-mono text-[12px] font-medium text-slate-500 lg:self-center lg:pt-0">{taskCode(c)}</span>
                       <div className="min-w-0">
                         <Link href={chapterHref(c.id)} className="focus-ring block truncate rounded-sm text-[14px] font-medium text-slate-900 no-underline hover:text-sky-700">{c.title}</Link>
-                        <span className="block truncate text-[13px] text-slate-600">{taskName(c)}</span>
+                        <span className="block truncate text-[13px] text-slate-600">{c.extra ? `${EXTRA_LABEL}. ` : ""}{taskName(c)}</span>
                       </div>
                       <span className="col-start-2 text-[12px] text-slate-500 lg:col-start-auto">
                         {TIERS[c.tier]?.name ?? c.tier}, attempt {c.tries + 1}{c.submittedAt ? <>, submitted <span className="whitespace-nowrap font-mono tabular-nums">{fmtDate(c.submittedAt)}</span></> : ""}
@@ -78,10 +78,10 @@ export default function SubmissionsPage() {
 
         {waiting.length > 0 && (
           <section aria-labelledby="wk-next">
-            <SectionHead id="wk-next" title="Not started">{waiting.length} {waiting.length === 1 ? "task" : "tasks"}</SectionHead>
+            <SectionHead id="wk-next" title="Not started">{coreOf(waiting).length} {coreOf(waiting).length === 1 ? "task" : "tasks"}{waiting.some((c) => c.extra) ? ` and ${waiting.filter((c) => c.extra).length} extra practice` : ""}</SectionHead>
             <ul className={LIST}>
               {waiting.slice(0, 12).map((c) => (
-                <RowLink key={c.id} href={chapterHref(c.id)} code={taskCode(c)} title={c.title} sub={`${TIERS[c.tier]?.name ?? c.tier}, week ${progWeek(c.tier, c.week)}. ${taskName(c)}`}>
+                <RowLink key={c.id} href={chapterHref(c.id)} code={taskCode(c)} title={c.title} sub={`${TIERS[c.tier]?.name ?? c.tier}, week ${progWeek(c.tier, c.week)}. ${c.extra ? `${EXTRA_LABEL}. ` : ""}${taskName(c)}`}>
                   <StepSquares c={c} />
                 </RowLink>
               ))}

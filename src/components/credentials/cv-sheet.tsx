@@ -44,6 +44,19 @@ export function CvSheet({ cv, ghost = false }: { cv: Cv; ghost?: boolean }) {
           </ul>
         </section>
       )}
+      {!!cv.assessments?.length && (
+        <section>
+          <h3 className={H}>Capstone shift and L1 triage exam</h3>
+          <ul className="divide-y divide-slate-100">
+            {cv.assessments.map((a) => (
+              <li key={a.id} className="break-inside-avoid py-2.5">
+                <p className="flex items-baseline justify-between gap-4 text-[14px] font-medium text-slate-900"><span>{a.title}</span><span className="shrink-0 font-mono text-[12px] font-normal tabular-nums text-slate-600">{Math.round(a.score)}%</span></p>
+                <p className="mt-0.5 text-[13px] leading-[1.55] text-slate-600">{a.kind === "exam" ? "Timed triage exam" : "Three-day triage shift"}. Verdict right on {a.right} of {a.total} alerts. Passed {fmtDate(a.passedAt)}.</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {tiers.map((t) => (
         <section key={t}>
           <h3 className={H}>{tierLabel(t)}</h3>
@@ -74,7 +87,7 @@ export function CvSheet({ cv, ghost = false }: { cv: Cv; ghost?: boolean }) {
           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[12px] text-slate-700">{cv.skills.map((k) => <li key={k}>{k}</li>)}</ul>
         </section>
       )}
-      <p className="border-t border-slate-200 pt-3 text-[12px] leading-snug text-slate-500">{CERT_DISCLAIMER} This CV lists only tasks passed on this platform.</p>
+      <p className="border-t border-slate-200 pt-3 text-[12px] leading-snug text-slate-500">{CERT_DISCLAIMER} This CV lists only work passed on this platform.</p>
     </article>
   );
 }

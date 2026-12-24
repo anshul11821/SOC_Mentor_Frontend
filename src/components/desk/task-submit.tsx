@@ -6,12 +6,19 @@ import { Icon } from "@/components/icon";
 import { resetLab, sealed, submitTask, taskCode, taskName, type ChapterOut } from "@/lib/soc";
 import { fmtDate, type RecordChapter, type ScoreItem } from "@/lib/record";
 import { REPLY_FIRST } from "@/lib/inbox";
-import { WEEK, hasCritical, progWeek } from "@/lib/desk";
+import { WEEK, progWeek, coreOf } from "@/lib/desk";
 import { useDesk, useDeskUi } from "./desk-context";
 
 const pts = (n: number) => (Math.round(n * 10) / 10).toString();
-/** The pass rule in one sentence, the same before sealing and after: the mark, and the automatic fail only on a task that has one. */
-const passRule = ({ chapter: ch, lab }: ChapterOut) => `${Math.ceil((lab.passMark * lab.max) / 100)} or more${hasCritical(ch) ? ", with no automatic fail" : ""}`;
+/** Which step fails the task when answered wrong, as a sentence with a leading space; empty on a task with no such step. */
+export const autoFail = (ch: ChapterOut["chapter"]) => {
+  const ns = ch.lab.steps.filter((s) => s.critical).map((s) => s.n);
+  if (!ns.length) return "";
+  return ns.length === 1 ? ` Step ${ns[0]} is an automatic fail: answer it wrong and you fail the task, whatever the total.`
+    : ` Steps ${ns.slice(0, -1).join(", ")} and ${ns[ns.length - 1]} are automatic fails: answer one wrong and you fail the task, whatever the total.`;
+};
+/** The pass rule, the same before sealing and after: the mark, and the automatic fail only on a task that has one. */
+const passRule = ({ chapter: ch, lab }: ChapterOut) => `${Math.ceil((lab.passMark * lab.max) / 100)} or more.${autoFail(ch)}`;
 
 /** "This seals your work. Continue?": takes the place of the button just pressed. Amber, because it cannot be undone. */
 function ConfirmBar({ message, yes, busy, onYes, onNo }: { message: string; yes: string; busy: boolean; onYes: () => void; onNo: () => void }) {
@@ -42,7 +49,7 @@ export function Submit({ data, onStep, onChapter }: { data: ChapterOut; onStep: 
   const code = taskCode({ taskId: rows[ch.id]?.taskId ?? ch.task?.id, n: ch.n });
   const mine = rec?.chapters.find((c) => c.id === ch.id);
 
-  if (sealed(lab)) return <Sealed data={data} code={code} mine={mine} onChapter={onChapter} />;
+  if (sealed(lab)) return <Sealed data={data} code={code} mine={mine} onStep={onStep} onChapter={onChapter} />;
 
   const left = lab.steps - lab.done;
   const subs = ch.task?.subs ?? [];
@@ -84,7 +91,7 @@ export function Submit({ data, onStep, onChapter }: { data: ChapterOut; onStep: 
             This task produces: {subs.map((x, i) => <span key={x.code}>{i > 0 && ", "}<span className="font-mono text-[12px] font-medium text-slate-900">{x.code}</span> {x.name}</span>)}. {subs.length === 1 ? "It is" : "They are"} put together from your answers; there is nothing to upload.
           </p>
         )}
-        <p data-seal-rule className="m-0 text-[13px] leading-[1.5] text-slate-600">Submitting seals this task and releases your score out of {lab.max}{msgPts > 0 ? `: ${lab.max - msgPts} from the steps, ${msgPts} from your Inbox reply` : ""}. You pass at {passRule(data)}.{hasCritical(ch) && " One step in this task is an automatic fail: answered wrong, it fails the task whatever the total."}</p>
+        <p data-seal-rule className="m-0 text-[13px] leading-[1.5] text-slate-600">Submitting seals this task and releases your score out of {lab.max}{msgPts > 0 ? `: ${lab.max - msgPts} from the steps, ${msgPts} from your Inbox reply` : ""}. You pass at {passRule(data)}</p>
         {error && <p role="alert" className="m-0 text-[14px] text-amber-800">{error}</p>}
       </div>
       {sure ? (
@@ -99,8 +106,23 @@ export function Submit({ data, onStep, onChapter }: { data: ChapterOut; onStep: 
 }
 
 /** How the score was made: each step and the reply, its worth, what it earned and why anything was lost. */
-function ScoreRows({ items, data }: { items: ScoreItem[]; data: ChapterOut }) {
-  const { lab } = data;
+function ScoreRows({ items, data, onStep }: { items: (ScoreItem & { n?: number | null })[]; data: ChapterOut; onStep: (n: number) => void }) {
+  const { chapter: ch, lab } = data;
+  const { openWin } = useDeskUi();
+  const link = "focus-ring rounded font-medium text-sky-700 underline underline-offset-2";
+  /** On a task not passed, a lost row's way back: the step's explanation, and each reading section its `src` names. The reply's row opens the Inbox. */
+  const back = (it: ScoreItem & { n?: number | null }) => {
+    if (lab.passed || it.earned >= it.worth) return null;
+    const s = ch.lab.steps.find((x) => (it.n ? x.n === it.n : x.t === it.label));
+    const secs = [...new Set((s?.src ?? []).flatMap((x) => (x.k === "read" ? [x.sec] : [])))].map((sec) => [sec, ch.read.findIndex((r) => r.h === sec)] as const).filter(([, i]) => i >= 0);
+    return (
+      <span data-lost-links className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
+        {s && <button type="button" onClick={() => onStep(s.n)} className={link}>Step {s.n}: see the explanation</button>}
+        {secs.map(([sec, i]) => <button key={sec} type="button" onClick={() => openWin(`read:${i}`)} className={link}>Read again: {sec}</button>)}
+        {it.kind === "msg" && <button type="button" onClick={() => openWin("inbox")} className={link}>See your reply</button>}
+      </span>
+    );
+  };
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-left text-[13px] leading-[1.5]">
@@ -116,17 +138,17 @@ function ScoreRows({ items, data }: { items: ScoreItem[]; data: ChapterOut }) {
         <tbody>
           {items.map((it, i) => (
             <tr key={i} className="border-t border-slate-200 align-top">
-              <th scope="row" className="max-w-[340px] py-2 pr-3 text-left font-normal text-slate-800">{it.label}{it.earned < it.worth && <span className="mt-0.5 block text-[12px] text-slate-600 sm:hidden">{it.lostWhy || "Not met"}</span>}</th>
+              <th scope="row" className="max-w-[340px] py-2 pr-3 text-left font-normal text-slate-800">{it.label}{it.earned < it.worth && <span className="mt-0.5 block text-[12px] text-slate-600 sm:hidden">{it.lostWhy || "Not met"}</span>}<span className="sm:hidden">{back(it)}</span></th>
               <td className="py-2 pr-3 text-right font-mono tabular-nums text-slate-600">{pts(it.worth)}</td>
               <td className={`py-2 pr-4 text-right font-mono tabular-nums ${it.earned >= it.worth ? "text-emerald-700" : "text-amber-800"}`}>{pts(it.earned)}</td>
-              <td className="py-2 text-slate-700 max-sm:hidden">{it.earned >= it.worth ? <span className="text-slate-500">Nothing lost</span> : it.lostWhy || "Not met"}</td>
+              <td className="py-2 text-slate-700 max-sm:hidden">{it.earned >= it.worth ? <span className="text-slate-500">Nothing lost</span> : it.lostWhy || "Not met"}{back(it)}</td>
             </tr>
           ))}
           <tr className="border-t border-slate-300 font-semibold text-slate-900">
-            <td className="py-2 pr-3">Score<span className="mt-0.5 block text-[12px] font-normal text-slate-600 sm:hidden">You pass at {lab.passMark}%: {passRule(data)}.</span></td>
+            <td className="py-2 pr-3">Score<span className="mt-0.5 block text-[12px] font-normal text-slate-600 sm:hidden">You pass at {lab.passMark}%: {passRule(data)}</span></td>
             <td className="py-2 pr-3 text-right font-mono tabular-nums">{lab.max}</td>
             <td className="py-2 pr-4 text-right font-mono tabular-nums">{pts(lab.score)}</td>
-            <td className="py-2 text-[13px] font-normal text-slate-600 max-sm:hidden">You pass at {lab.passMark}%: {passRule(data)}.</td>
+            <td className="py-2 text-[13px] font-normal text-slate-600 max-sm:hidden">You pass at {lab.passMark}%: {passRule(data)}</td>
           </tr>
         </tbody>
       </table>
@@ -135,7 +157,7 @@ function ScoreRows({ items, data }: { items: ScoreItem[]; data: ChapterOut }) {
 }
 
 /** The sealed task: when it went in, the result, how it was made, what it lets the learner say, and the way on. */
-function Sealed({ data, code, mine, onChapter }: { data: ChapterOut; code: string; mine?: RecordChapter; onChapter: (id: string) => void }) {
+function Sealed({ data, code, mine, onStep, onChapter }: { data: ChapterOut; code: string; mine?: RecordChapter; onStep: (n: number) => void; onChapter: (id: string) => void }) {
   const { chapter: ch, lab, results } = data;
   const { rec, rows, loadChapter, refresh } = useDesk();
   const [busy, setBusy] = useState(false);
@@ -145,7 +167,7 @@ function Sealed({ data, code, mine, onChapter }: { data: ChapterOut; code: strin
   const when = mine?.submittedAt ?? rows[ch.id]?.submittedAt ?? mine?.finishedAt;
   // The record's rows once it has them; until then the same table from the answers on the desk.
   const items: ScoreItem[] = mine?.items?.length ? mine.items
-    : ch.lab.steps.filter((s) => s.pts > 0).map((s) => ({ label: `Step ${s.n}: ${s.t}`, kind: s.kind, worth: s.pts, earned: results[s.n]?.score ?? 0, lostWhy: results[s.n]?.reveal.why }));
+    : ch.lab.steps.filter((s) => s.pts > 0).map((s) => ({ n: s.n, label: `Step ${s.n}: ${s.t}`, kind: s.kind, worth: s.pts, earned: results[s.n]?.score ?? 0, lostWhy: results[s.n]?.reveal.why }));
 
   const again = async () => {
     if (!window.confirm(`Start this ${noun} again? Your answers to it are cleared and the attempt is counted.`)) return;
@@ -161,7 +183,7 @@ function Sealed({ data, code, mine, onChapter }: { data: ChapterOut; code: strin
   // The way on: the next task, and when this one closed its week, the next week (GRC Mentor's NextWeek).
   const next = rec?.chapters.find((c) => c.id === data.next);
   const week = progWeek(ch.tier, ch.week);
-  const weekDone = !!rec && rec.chapters.filter((c) => progWeek(c.tier, c.week) === week).every((c) => sealed(c.id === ch.id ? lab : c.lab));
+  const weekDone = !!rec && coreOf(rec.chapters).filter((c) => progWeek(c.tier, c.week) === week).every((c) => sealed(c.id === ch.id ? lab : c.lab));
   const nextWeek = next ? progWeek(next.tier, next.week) : 0;
   const nextRow = next && { taskId: rows[next.id]?.taskId ?? next.taskId, n: next.n, taskTitle: rows[next.id]?.taskTitle ?? next.taskTitle, title: next.title };
 
@@ -182,7 +204,7 @@ function Sealed({ data, code, mine, onChapter }: { data: ChapterOut; code: strin
             : items.every((it) => it.earned >= it.worth) ? "Full marks: nothing was lost on any step or on your reply."
               : lab.passed ? "The table shows why points were lost: the reasons are what a senior analyst would have cited." : `The pass mark is ${lab.passMark}%. Read why points were lost, in the table, before you try again.`}
         </p>
-        <div className="mt-4"><ScoreRows items={items} data={data} /></div>
+        <div className="mt-4"><ScoreRows items={items} data={data} onStep={onStep} /></div>
         {/* Generated: a platform figure, so it wears the provenance line and no name, no signature. */}
         <p className="m-0 mt-3 w-fit rounded-md border border-dotted border-violet-400 px-2 py-1 text-[12px] text-violet-700">Worked out by the platform from your answers. No person marked it.</p>
       </section>
@@ -204,7 +226,7 @@ function Sealed({ data, code, mine, onChapter }: { data: ChapterOut; code: strin
             {weekDone && nextWeek !== week ? (
               <><span className="font-semibold text-slate-900">Week {week} is complete.</span> Week {nextWeek} is on the calendar for {fmtDate(rec!.startedAt + (nextWeek - 1) * WEEK)}, and you can start it now. Dates lock nothing.</>
             ) : (
-              <><span className="font-semibold text-slate-900">{taskCode(nextRow)} is open.</span> {taskName(nextRow)}</>
+              <><span className="font-semibold text-slate-900">{taskCode(nextRow)} is open.</span> {taskName(nextRow)}{next?.extra ? " (extra practice, not required)" : ""}</>
             )}
           </p>
         )}

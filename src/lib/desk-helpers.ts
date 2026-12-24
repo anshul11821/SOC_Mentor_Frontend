@@ -57,6 +57,7 @@ export const refang = (s: string) => s.replace(/\[([.:@])\]/g, "$1").replace(/\b
 export function demo(): void {
   const ok = (c: boolean, m: string) => { if (!c) throw new Error(m); };
   ok(toUtc("03:41", "+02:00") === "01:41 UTC" && toUtc("23:30", "-0530") === "05:00 UTC, the next day" && toUtc("01:00", "+2") === "23:00 UTC, the day before" && toUtc("06:00", "Z") === "06:00 UTC", "toUtc");
+  ok(lookalike("CloudTech Solutions", ["LearnTech", "CloudTech Solutions Enterprise"]) === "CloudTech Solutions Enterprise" && !lookalike("Apex", ["Apex", "Apexia"]), "lookalike");
   ok(toUtc("25:00", "+01:00") === null && toUtc("03:41", "two") === null, "toUtc refuses what it cannot read");
   ok(toUtc("03:41:09", "+02:00") === "01:41:09 UTC" && toUtc("03:41", "UTC+2") === "01:41 UTC" && toUtc("03:41", "utc") === "03:41 UTC" && toUtc("23:59:59", "-00:30") === "00:29:59 UTC, the next day" && toUtc("12:00", "+14:00") === "22:00 UTC, the day before" && toUtc("12:00", "-12") === "00:00 UTC, the next day", "toUtc: seconds, the UTC prefix, the widest real offsets");
   ok([["03:41", "+25:00"], ["03:41", "+99"], ["03:41", "+02:75"], ["03:41", "+14:30"], ["03:41", "-12:01"], ["03:41", ""], ["03:41:60", "Z"]].every(([t, o]) => toUtc(t, o) === null), "toUtc refuses an offset no place has");
@@ -72,3 +73,9 @@ export function demo(): void {
   ok(defang("invoice.pdf.exe from C:\\Users\\a\\update.ps1") === "invoice.pdf.exe from C:\\Users\\a\\update.ps1" && defang("http://files.example/invoice.pdf.exe") === "hxxp://files[.]example/invoice.pdf.exe" && defang("https://report.pdf") === "hxxps://report[.]pdf" && defang("evil.zip") === "evil[.]zip", "a file name is left alone; a host is not");
   ok(defang("user@mail.example.com 203.0.113.58:8080") === "user@mail[.]example[.]com 203[.]0[.]113[.]58:8080", "an address and a port");
 }
+
+/** The learner's own client whose name is nearly, but not, this teaching case's ("CloudTech Solutions" and "CloudTech Solutions Enterprise"). */
+export const lookalike = (tenant: string, mine: string[]) => {
+  const t = tenant.toLowerCase();
+  return mine.find((n) => { const m = n.toLowerCase(); return m !== t && (m.startsWith(`${t} `) || t.startsWith(`${m} `)); });
+};

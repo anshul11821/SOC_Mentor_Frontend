@@ -34,15 +34,15 @@ const subscribeHash = (cb: () => void) => { window.addEventListener("hashchange"
 const where = () => `${document.body.dataset.examLive ? "!" : ""}${window.location.hash}`;
 
 /**
- * The one corner button of the signed-in shell: "Ask the SOC Mentor". It opens a panel docked on the right with two
- * tabs, the mentor and Report a problem. With the mentor switched off on the server (`tutor` on /me) the panel says
- * so and sends nothing. On a desktop the page makes room (body padding), on a phone it is a full-screen sheet.
+ * The one corner button of the signed-in shell. With the mentor on (`tutor` on /me) it is "Ask the SOC Mentor" and
+ * opens a panel docked on the right with two tabs, the mentor and Report a problem. With the mentor off nothing names
+ * it: the button and the panel are Report a problem alone, and the mentor comes back by itself. On a desktop the page makes room (body padding), on a phone it is a full-screen sheet.
  */
 export function AssistantDock({ tutor }: { tutor: boolean }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => { setOpen(false); setTimeout(() => btn.current?.focus(), 0); }, []);
-  const label = "Ask the SOC Mentor, an AI tutor, or report a problem";
+  const label = tutor ? "Ask the SOC Mentor, an AI tutor, or report a problem" : "Report a problem";
   const onDesk = usePathname().startsWith("/app/desk"); // the desk's dock is down there: the words show only where there is room beside it
   return (
     <>
@@ -55,10 +55,10 @@ export function AssistantDock({ tutor }: { tutor: boolean }) {
         title={label}
         className={`pressable focus-ring fixed bottom-4 right-3 z-[60] flex h-11 items-center gap-2 rounded-full bg-[var(--accent)] pl-3 pr-3 max-sm:w-11 max-sm:justify-center max-sm:p-0 text-[14px] font-medium text-white shadow-float hover:bg-[#3557c4] sm:bottom-5 sm:right-5 print:hidden ${open ? "invisible" : ""}`}
       >
-        <Icon name="bot" size={19} />
-        <span className={onDesk ? "max-xl:sr-only" : "max-sm:sr-only"}>Ask the SOC Mentor</span>
+        <Icon name={tutor ? "bot" : "flag"} size={19} />
+        <span className={onDesk ? "max-2xl:sr-only" : "max-sm:sr-only"}>{tutor ? "Ask the SOC Mentor" : "Report a problem"}</span>
         {/* On a phone the corner button is a plain 44px disc (it lies over fewer rows) and the AI mark is its badge. */}
-        <span aria-hidden className="rounded bg-white/20 px-1 py-0.5 text-[11px] font-semibold leading-none tracking-[0.04em] max-sm:absolute max-sm:-right-1 max-sm:-top-1 max-sm:bg-[var(--stage)] max-sm:ring-2 max-sm:ring-white">AI</span>
+        {tutor && <span aria-hidden className="rounded bg-white/20 px-1 py-0.5 text-[11px] font-semibold leading-none tracking-[0.04em] max-sm:absolute max-sm:-right-1 max-sm:-top-1 max-sm:bg-[var(--stage)] max-sm:ring-2 max-sm:ring-white">AI</span>}
       </button>
       {open && <Panel tutor={tutor} onClose={close} />}
     </>
@@ -72,10 +72,10 @@ function Panel({ tutor, onClose }: { tutor: boolean; onClose: () => void }) {
   const hash = at.replace(/^!/, "");
   const place = placeFromHash(pathname, hash);
   const check = checkFromHash(pathname, hash);
-  const [view, setView] = useState<View>("ask");
+  const [view, setView] = useState<View>(tutor ? "ask" : "report");
   // "V0-C01" is "T1.1" to the learner: the programme rows name each chapter's task.
   const [codes, setCodes] = useState<Record<string, string>>({});
-  useEffect(() => { getProgramme().then((p) => setCodes(Object.fromEntries(p.chapters.map((c) => [c.id, taskCode(c)]))), () => {}); }, []);
+  useEffect(() => { if (tutor) getProgramme().then((p) => setCodes(Object.fromEntries(p.chapters.map((c) => [c.id, taskCode(c)]))), () => {}); }, [tutor]);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -147,20 +147,20 @@ function Panel({ tutor, onClose }: { tutor: boolean; onClose: () => void }) {
       ref={panel}
       role="dialog"
       aria-modal="false"
-      aria-label="SOC Mentor, an AI tutor, and Report a problem"
+      aria-label={tutor ? "SOC Mentor, an AI tutor, and Report a problem" : "Report a problem"}
       data-mentor-panel
       style={{ ["--w" as string]: `${WIDTH}px` }}
       className="fixed inset-0 z-[80] flex flex-col overflow-hidden bg-[#f5f6f9] print:hidden sm:inset-y-0 sm:left-auto sm:right-0 sm:w-[var(--w)] sm:border-l sm:border-slate-200 sm:shadow-float"
     >
       <header className="shrink-0 border-b border-slate-200 bg-white px-4">
         <div className="flex h-14 items-center gap-3">
-          <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[var(--accent)] text-white"><Icon name="bot" size={18} /></span>
-          <h2 className="flex min-w-0 flex-1 items-center gap-2 truncate text-[16px] font-semibold tracking-[-0.01em] text-slate-900">SOC Mentor<span className="rounded border border-dashed border-violet-300 px-1.5 py-0.5 text-[11px] font-semibold leading-none tracking-[0.04em] text-violet-700">AI</span></h2>
+          <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[var(--accent)] text-white"><Icon name={tutor ? "bot" : "flag"} size={18} /></span>
+          <h2 className="flex min-w-0 flex-1 items-center gap-2 truncate text-[16px] font-semibold tracking-[-0.01em] text-slate-900">{tutor ? <>SOC Mentor<span className="rounded border border-dashed border-violet-300 px-1.5 py-0.5 text-[11px] font-semibold leading-none tracking-[0.04em] text-violet-700">AI</span></> : "Report a problem"}</h2>
           <button onClick={onClose} aria-label="Close" className="pressable focus-ring -mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 md:h-9 md:w-9">
             <Icon name="x" size={17} />
           </button>
         </div>
-        <div role="tablist" aria-label="SOC Mentor" className="-mb-px grid grid-cols-2 gap-4">{tab("ask", "Ask the mentor", view === "ask")}{tab("report", "Report a problem", view === "report")}</div>
+        {tutor && <div role="tablist" aria-label="SOC Mentor" className="-mb-px grid grid-cols-2 gap-4">{tab("ask", "Ask the mentor", view === "ask")}{tab("report", "Report a problem", view === "report")}</div>}
       </header>
 
       {view === "report" ? (

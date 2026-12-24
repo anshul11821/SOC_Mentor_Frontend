@@ -63,8 +63,8 @@ export function YourClientsBar() {
   if (!clients?.length) return null;
   return (
     <Link href="/app#clients" aria-label={`Your two clients: ${clients.map((c) => c.name).join(" and ")}`} title={clients.map((c) => c.name).join(" and ")}
-      data-bar-orgs className="stage-press focus-ring ml-1 flex min-w-0 shrink-0 flex-col items-start gap-0.5 rounded-md border-[var(--frame-hair)] px-1.5 py-1 no-underline hover:bg-[var(--frame-hover)] md:flex-row md:items-center md:gap-1.5 md:border-l md:pl-3">
-      <span className="flex min-w-0 items-center gap-1.5">
+      data-bar-orgs className="stage-press focus-ring ml-1 flex min-w-0 shrink-0 items-center gap-1.5 rounded-md border-[var(--frame-hair)] px-1.5 py-1 no-underline hover:bg-[var(--frame-hover)] max-md:ml-0 max-md:px-0 max-[359px]:hidden md:border-l md:pl-3">
+      <span className="flex min-w-0 items-center gap-1.5 max-md:gap-0 max-md:[&>span+span]:-ml-2">
         {clients.map((c) => (
           <span key={c.slot} title={c.name} className="flex min-w-0 items-center gap-1.5 rounded-md border border-[var(--frame-hair)] bg-white py-0.5 pl-0.5 pr-0.5 text-[12px] font-medium leading-none text-[var(--frame-ink)] xl:pr-2">
             <OrgBadge name={c.name} size={20} />
@@ -72,8 +72,6 @@ export function YourClientsBar() {
           </span>
         ))}
       </span>
-      {/* On a phone the two bare badges say nothing; the words say what they are. */}
-      <span className="text-[12px] font-medium leading-none text-[var(--frame-dim)] md:hidden">Your clients</span>
     </Link>
   );
 }

@@ -53,7 +53,7 @@ export function CookieNotice({ inline }: { inline?: boolean }) {
       aria-label="Browser storage notice"
       className={inline
         ? "flex shrink-0 items-center gap-4 border-b border-slate-200 bg-slate-50 px-4 py-2 print:hidden"
-        : "fixed bottom-3 left-3 right-3 z-40 flex items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-[0_12px_32px_-12px_rgba(13,21,38,0.28)] sm:right-auto sm:max-w-[440px] print:hidden"}
+        : "fixed bottom-3 left-3 right-3 z-40 max-sm:[body:has([data-report-launcher])_&]:bottom-[72px] flex items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-[0_12px_32px_-12px_rgba(13,21,38,0.28)] sm:right-auto sm:max-w-[440px] print:hidden"}
     >
       <p className="min-w-0 flex-1 text-[13px] leading-[1.5] text-slate-600">
         We set no cookies. Your browser&apos;s own storage keeps you signed in and remembers your place. No tracking and no ads.{" "}

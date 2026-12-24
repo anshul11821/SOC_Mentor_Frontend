@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Bar, Card } from "@/components/ui/primitives";
 import { Field, Select, TextInput, linkCls } from "@/components/ui/forms";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ErrorState, LIST, PageHead, RowLink, SectionHead, Status } from "@/components/app/page-bits";
+import { EmptyState, ErrorState, LIST, PageHead, RowLink, SectionHead, Status } from "@/components/app/page-bits";
 import { getRecord, getRules, type LearnerRecord, type Rule } from "@/lib/record";
 
 const LEVELS = ["critical", "high", "medium", "low", "informational"];
@@ -91,7 +91,10 @@ export default function LibraryPage() {
               {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <div key={i} className="h-[68px] space-y-2 px-4 py-3.5"><Skeleton className="h-3.5 w-1/2" /><Skeleton className="h-3 w-1/3 opacity-70" /></div>)}
             </div>
           )}
-          {rules && (
+          {rules && !rules.length && (
+            <EmptyState title="No rules are loaded">The rule files are missing from this server, so there is nothing to read here. No task, queue or exam needs them. Use the feedback button to tell us.</EmptyState>
+          )}
+          {!!rules?.length && (
             <>
               <div className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 [scrollbar-width:none]">{tab("rules", "Rules", rules.length)}{tab("coverage", "ATT&CK coverage", allTech.length)}</div>
               {view === "rules" && (
@@ -126,10 +129,11 @@ export default function LibraryPage() {
                             const learnt = techniques(r).filter((t) => taught.has(t));
                             return (
                               <RowLink key={r.file} href={`/app/library/${r.file}`} title={r.title}
-                                meta={(tags.length > 0 || learnt.length > 0) && (
+                                meta={(tags.length > 0 || learnt.length > 0 || r.tested) && (
                                   <span className="flex flex-wrap items-center gap-1.5">
                                     {tags.map((t) => <span key={t!.label} className={CHIP}>{t!.label}</span>)}
                                     {learnt.map((t) => <span key={`c-${t}`} className="text-[12px] text-emerald-700">{t} taught in your chapters</span>)}
+                                    {r.tested && <span className="text-[12px] text-slate-600">Has test events</span>}
                                   </span>
                                 )}>
                                 <Status tone={LEVEL_TONE[r.level] ?? "mute"}>{r.level}</Status>
@@ -170,10 +174,10 @@ export default function LibraryPage() {
           )}
         </div>
 
-        <div data-block className="lg:sticky lg:top-6"><Card className="min-h-[320px]">
+        {(!rules || rules.length > 0) && <div data-block className="lg:sticky lg:top-6"><Card className="min-h-[320px]">
           <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-slate-900">The library at a glance</h2>
           <dl className="mt-2 divide-y divide-slate-100">
-            {([["Rules", rules?.length], ["Categories", rules && facts.categories], ["ATT&CK techniques in the rules", rules && ruleTech.length], ["Of those, taught in your chapters", rules && rec && facts.both]] as const).map(([k, v]) => (
+            {([["Rules", rules?.length], ["With test events", rules && rules.filter((r) => r.tested).length], ["Categories", rules && facts.categories], ["ATT&CK techniques in the rules", rules && ruleTech.length], ["Of those, taught in your chapters", rules && rec && facts.both]] as const).map(([k, v]) => (
               <div key={k} className="flex items-baseline justify-between gap-4 py-2.5">
                 <dt className="text-[13px] text-slate-600">{k}</dt>
                 <dd className="font-mono text-[13px] font-medium tabular-nums text-slate-900">{v ?? "-"}</dd>
@@ -189,7 +193,7 @@ export default function LibraryPage() {
               </li>
             ))}
           </ul>
-        </Card></div>
+        </Card></div>}
       </div>
     </div>
   );

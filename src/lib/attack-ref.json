@@ -88,6 +88,10 @@
   "name": "Additional Cloud Roles"
  },
  {
+  "id": "T1098.005",
+  "name": "Device Registration"
+ },
+ {
   "id": "T1105",
   "name": "Ingress Tool Transfer"
  },
@@ -126,6 +130,10 @@
  {
   "id": "T1204.002",
   "name": "Malicious File"
+ },
+ {
+  "id": "T1213.002",
+  "name": "Sharepoint"
  },
  {
   "id": "T1218.005",
@@ -176,6 +184,10 @@
   "name": "Web Session Cookie"
  },
  {
+  "id": "T1564.008",
+  "name": "Email Hiding Rules"
+ },
+ {
   "id": "T1566",
   "name": "Phishing"
  },
@@ -212,7 +224,19 @@
   "name": "Multi-Factor Authentication Request Generation"
  },
  {
-  "id": "T1656",
+  "id": "T1684.001",
   "name": "Impersonation"
+ },
+ {
+  "id": "T1698",
+  "name": "Indirect Prompt Injection"
+ },
+ {
+  "id": "T1699",
+  "name": "Direct Prompt Injection"
+ },
+ {
+  "id": "T1700",
+  "name": "AI-Enabled Exfiltration"
  }
 ]

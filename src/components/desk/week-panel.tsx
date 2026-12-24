@@ -5,7 +5,7 @@ import { Icon } from "@/components/icon";
 import { OrgBadge } from "@/components/org-badge";
 import { TIERS, labState, sealed, stepsDone, taskCode, taskName } from "@/lib/soc";
 import { fmtDate, type LearnerRecord, type RecordChapter } from "@/lib/record";
-import { WEEK, WEEKS, aboutMin, currentWeek, dueDate, progWeek } from "@/lib/desk";
+import { WEEK, WEEKS, aboutMin, currentWeek, dueDate, progWeek, EXTRA_LABEL, coreOf } from "@/lib/desk";
 import { TASK_INK, chapterSources, taskTone, techLabel, weekTitle } from "@/lib/desk-look";
 import { useDesk, useDeskUi } from "./desk-context";
 import { WeekExtras } from "./week-extras";
@@ -44,7 +44,7 @@ function useTask() {
   return (c: RecordChapter) => {
     const r = rows[c.id];
     const locked = r?.open === false;
-    return { code: taskCode({ taskId: r?.taskId ?? c.taskId, n: c.n }), name: taskName({ taskTitle: r?.taskTitle ?? c.taskTitle, title: c.title }), locked, lockedBy: r?.lockedBy ?? null, why: locked ? `Opens when ${r.lockedBy ?? "the task before it"} is submitted` : "", owner: r?.owner, hrs: r?.hrs };
+    return { code: taskCode({ taskId: r?.taskId ?? c.taskId, n: c.n }), name: taskName({ taskTitle: r?.taskTitle ?? c.taskTitle, title: c.title }), locked, lockedBy: r?.lockedBy ?? null, why: locked ? `Opens when every earlier required ${TIERS[c.tier]?.name ?? ""} task is submitted${r.lockedBy ? `. Next: ${r.lockedBy}` : ""}` : "", owner: r?.owner, hrs: r?.hrs };
   };
 }
 
@@ -73,7 +73,8 @@ export function Mark({ c, locked = false, size = 18 }: { c: Pick<RecordChapter, 
 }
 
 /** One week, counted: steps answered over steps in the week, and where its tasks have got to. */
-function weekState(cs: RecordChapter[]) {
+function weekState(all: RecordChapter[]) {
+  const cs = coreOf(all); // an extra practice task is never counted
   const total = cs.reduce((n, c) => n + c.lab.steps, 0);
   const done = cs.reduce((n, c) => n + c.lab.done, 0);
   const passed = cs.filter((c) => c.lab.passed).length;
@@ -146,13 +147,13 @@ interface PanelProps { rec: LearnerRecord; week: number; /** The chapter on scre
 export function WeekPanel({ rec, week, chapterId, onOverview, onChapter, onCollapse }: PanelProps & { onCollapse: () => void }) {
   const task = useTask();
   const { queues } = useDesk();
-  const all = rec.chapters;
+  const all = coreOf(rec.chapters);
   const cs = weekChapters(rec, week);
   const steps = all.reduce((n, c) => n + c.lab.steps, 0);
   const done = all.reduce((n, c) => n + c.lab.done, 0);
   const passed = all.filter((c) => c.lab.passed).length;
   // A week counts when every task in it is passed; a week with no task (15, 16) when its queue item is.
-  const weeksDone = Array.from({ length: WEEKS }, (_, i) => i + 1).filter((w) => { const x = weekChapters(rec, w); return x.length ? x.every((c) => c.lab.passed) : !!queues.find((q) => q.week === w)?.passed; }).length;
+  const weeksDone = Array.from({ length: WEEKS }, (_, i) => i + 1).filter((w) => { const x = coreOf(weekChapters(rec, w)); return x.length ? x.every((c) => c.lab.passed) : !!queues.find((q) => q.week === w)?.passed; }).length;
   // The same figure as the top bar (components/app/program-progress.tsx): the share of task steps answered.
   const pct = Math.round((done / Math.max(1, steps)) * 100);
   const overview = chapterId === null;
@@ -178,7 +179,7 @@ export function WeekPanel({ rec, week, chapterId, onOverview, onChapter, onColla
           <Icon name="chevronRight" size={14} className="shrink-0 text-sky-700" />
         </button>
 
-        {cs.length > 0 && <h3 className={`${label} m-0 flex items-baseline justify-between px-1.5 pb-1.5 pt-4`}>Tasks<span className="font-mono font-normal tabular-nums">{cs.filter((c) => c.lab.passed).length}/{cs.length} passed</span></h3>}
+        {cs.length > 0 && <h3 className={`${label} m-0 flex items-baseline justify-between px-1.5 pb-1.5 pt-4`}>Tasks<span className="font-mono font-normal tabular-nums">{coreOf(cs).filter((c) => c.lab.passed).length}/{coreOf(cs).length} passed</span></h3>}
         <ul className="m-0 grid list-none gap-1 p-0">
           {cs.map((c) => {
             const here = c.id === chapterId;
@@ -196,6 +197,7 @@ export function WeekPanel({ rec, week, chapterId, onOverview, onChapter, onColla
                       {!!t.hrs && <span className={`ml-auto flex items-center gap-1 text-[12px] tabular-nums ${dim}`}><Icon name="clock" size={12} />{t.hrs} h</span>}
                     </span>
                     <span className={`mt-1.5 block text-[13px] leading-[1.4] [text-wrap:pretty] ${t.locked ? "text-[var(--frame-dim)]" : "font-medium text-[var(--frame-ink)]"}`}>{t.name}</span>
+                    {c.extra && <span data-extra className={`mt-1 block text-[12px] font-medium ${dim}`}>{EXTRA_LABEL}, not required</span>}
                     <span className={`mt-1 block text-[12px] tabular-nums ${dim}`}>
                       {t.locked ? t.why : <><span className={`font-medium ${STATE_INK[taskTone(c.lab)]}`}>{s.label}</span>, {c.lab.done} of {c.lab.steps} steps</>}
                     </span>
@@ -242,7 +244,7 @@ export function WeekRail({ rec, week, chapterId, onOverview, onChapter, onExpand
         const t = task(c);
         const here = c.id === chapterId;
         return (
-          <button key={c.id} type="button" onClick={() => onChapter(c.id)} aria-label={`${t.code}: ${t.name}`} title={`${t.code}: ${t.name}. ${t.locked ? t.why : labState(c.lab).label}`}
+          <button key={c.id} type="button" onClick={() => onChapter(c.id)} aria-label={`${t.code}: ${t.name}`} title={`${t.code}: ${t.name}. ${c.extra ? `${EXTRA_LABEL}, not required. ` : ""}${t.locked ? t.why : labState(c.lab).label}`}
             aria-current={here ? "page" : undefined} className={`${cell} gap-1 py-2.5 ${here ? "bg-white shadow-[inset_0_1px_0_var(--frame-hair),inset_0_-1px_0_var(--frame-hair)]" : hover}`}>
             <Mark c={c} locked={t.locked} size={18} />
             <span className={`font-mono text-[11px] font-medium ${here ? "text-sky-800" : dim}`}>{t.code}</span>
@@ -272,6 +274,7 @@ export function ChapterPills({ rec, week, chapterId, onOverview, onChapter }: Pa
             <Mark c={c} locked={t.locked} size={18} />
             <span className={codeChip(t.locked)}>{t.code}</span>
             <span className="truncate">{t.name}</span>
+            {c.extra && <span data-extra className={`shrink-0 text-[12px] ${dim}`}>{EXTRA_LABEL}</span>}
           </button>
         );
       })}
@@ -298,13 +301,15 @@ export function WeekOverview({ rec, week, onChapter, onWeek }: { rec: LearnerRec
   const today = currentWeek(rec.startedAt);
   const start = rec.startedAt + (week - 1) * WEEK;
   const s = weekState(cs);
-  const hrs = cs.reduce((n, c) => n + (task(c).hrs ?? 0), 0);
+  const req = coreOf(cs);
+  const hrs = req.reduce((n, c) => n + (task(c).hrs ?? 0), 0);
   const orgs = orgsOf(cs);
 
   // Where the week stands, and the one move it offers.
-  const next = cs.find((c) => !sealed(c.lab) && !task(c).locked);
-  const allSealed = cs.length > 0 && cs.every((c) => sealed(c.lab));
-  const blocker = cs.length && !next && !allSealed ? rec.chapters.find((c) => task(c).code === task(cs.find((c2) => task(c2).locked)!).lockedBy) : undefined;
+  const next = req.find((c) => !sealed(c.lab) && !task(c).locked);
+  const allSealed = req.length > 0 && req.every((c) => sealed(c.lab));
+  const shut = req.find((c) => task(c).locked);
+  const blocker = shut && !next && !allSealed ? rec.chapters.find((c) => task(c).code === task(shut).lockedBy) : undefined;
   const nextWeek = week < WEEKS ? week + 1 : null;
   // A week with no task (15, 16): where it stands is where its queue item stands.
   const q = cs.length ? undefined : queues.find((x) => x.week === week);
@@ -325,10 +330,10 @@ export function WeekOverview({ rec, week, onChapter, onWeek }: { rec: LearnerRec
       tone: "green", head: `Week ${week} is complete.`, text: nextWeek ? `Every task in it is passed. Week ${nextWeek} is next.` : `Every task in it is passed. ${last}`,
       go: nextWeek ? { label: `Go to week ${nextWeek}`, run: () => onWeek(nextWeek) } : undefined,
     } : allSealed ? {
-      tone: "rose", head: `Week ${week} is submitted.`, text: `${s.passed} of ${cs.length} tasks passed. Open a task that did not pass to see where the marks went.`,
-      go: { label: `Open ${task(cs.find((c) => !c.lab.passed)!).code}`, run: () => onChapter(cs.find((c) => !c.lab.passed)!.id) },
+      tone: "rose", head: `Week ${week} is submitted.`, text: `${s.passed} of ${req.length} tasks passed. Open a task that did not pass to see where the marks went.`,
+      go: { label: `Open ${task(req.find((c) => !c.lab.passed)!).code}`, run: () => onChapter(req.find((c) => !c.lab.passed)!.id) },
     } : {
-      tone: "mute", head: `Week ${week} is not open yet.`, text: cs.length ? `${task(cs[0]).why}.` : "No task is planned for this week.",
+      tone: "mute", head: `Week ${week} is not open yet.`, text: cs.length ? `${task(shut ?? cs[0]).why}.` : "No task is planned for this week.",
       go: blocker ? { label: `Go to ${task(blocker).code}`, run: () => onChapter(blocker.id) } : undefined,
     };
   const b = BAND[band.tone];
@@ -368,14 +373,14 @@ export function WeekOverview({ rec, week, onChapter, onWeek }: { rec: LearnerRec
           <div className={fact}><dt className={factLabel}><Icon name="clock" size={13} />Time</dt><dd className="m-0 mt-0.5 text-[14px] font-medium text-slate-900">{q.minutes ? `${q.minutes} minutes, on the clock` : "No limit"}</dd></div>
         </dl>
       ) : <dl data-week-facts className="m-0 mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 sm:grid-cols-4">
-        <div className={fact}><dt className={factLabel}><Icon name="checkSquare" size={13} />Tasks passed</dt><dd className="m-0 mt-0.5 font-mono text-[15px] font-medium tabular-nums text-slate-900">{s.passed}/{cs.length}</dd></div>
+        <div className={fact}><dt className={factLabel}><Icon name="checkSquare" size={13} />Tasks passed</dt><dd className="m-0 mt-0.5 font-mono text-[15px] font-medium tabular-nums text-slate-900">{s.passed}/{req.length}</dd></div>
         <div className={fact}><dt className={factLabel}><Icon name="list" size={13} />Steps answered</dt><dd className="m-0 mt-0.5 font-mono text-[15px] font-medium tabular-nums text-slate-900">{s.done}/{s.total}</dd></div>
         <div className={fact}><dt className={factLabel}><Icon name="clock" size={13} />Planned time</dt><dd className="m-0 mt-0.5 text-[14px] font-medium text-slate-900">{hrs ? aboutMin(Math.round(hrs * 60)) : "Not set"}</dd></div>
         <div className={fact}><dt className={factLabel}><Icon name="target" size={13} />Pass mark</dt><dd className="m-0 mt-0.5 text-[14px] font-medium text-slate-900">{rec.passMark}% in each task</dd></div>
       </dl>}
 
       <p className="m-0 mt-5 max-w-[84ch] text-[14px] leading-[1.6] text-slate-600 [text-wrap:pretty]">
-        {q ? `This week has no chapter and no task. You apply what the fifteen SOC 101 chapters taught on a queue of alerts: ${queueFacts(q)}. The result shows in My scores and does not change your task marks. The SOC 101 certificate needs it passed, as well as every SOC 101 task. ` : `${tier.blurb} `}{q ? "The dates are a plan and lock nothing." : ordered ? "The dates are a plan and lock nothing. Tasks open in order: each opens when the one before it in its tier is submitted." : "The dates are a plan, not a lock: every chapter is open and you work in your own order."}
+        {q ? `This week has no chapter and no task. You apply what the fifteen SOC 101 chapters taught on a queue of alerts: ${queueFacts(q)}. The result shows in My scores and does not change your task marks. The SOC 101 certificate needs it passed, as well as every SOC 101 task. ` : `${tier.blurb} `}{q ? "The dates are a plan and lock nothing." : ordered ? "The dates are a plan and lock nothing. Tasks open in order: each opens when every earlier required task of its tier is submitted." : "The dates are a plan, not a lock: every chapter is open and you work in your own order."}
       </p>
 
       {cs.length > 0 && <div className="@container mt-6">
@@ -396,7 +401,8 @@ export function WeekOverview({ rec, week, onChapter, onWeek }: { rec: LearnerRec
                   <span className="flex items-center gap-2"><Mark c={c} locked={t.locked} size={18} /><span className={codeChip(t.locked)}>{t.code}</span></span>
                   <span className="min-w-0">
                     <span className={`block text-[14px] leading-snug ${t.locked ? "text-slate-600" : "font-medium text-slate-900"}`}>{t.name}</span>
-                    <span className="mt-0.5 block text-[13px] leading-snug text-slate-600">{t.name === c.title ? c.labTitle : `Chapter ${c.n}: ${c.title}`}</span>
+                    <span className="mt-0.5 block text-[13px] leading-snug text-slate-600">{t.name === c.title ? c.labTitle : c.extra ? c.title : `Chapter ${c.n}: ${c.title}`}</span>
+                    {c.extra && <span data-extra className="mt-1 inline-block rounded border border-slate-300 px-1.5 py-0.5 text-[12px] leading-none text-slate-700">{EXTRA_LABEL}, not required</span>}
                   </span>
                   <span className="min-w-0 text-[13px] leading-snug text-slate-700">
                     {c.tenant ? <span className="flex items-start gap-2"><OrgBadge name={c.tenant} size={18} /><span className="min-w-0">{c.tenant}</span></span> : <span className="hidden text-slate-500 @[720px]:inline">No client: a general task</span>}

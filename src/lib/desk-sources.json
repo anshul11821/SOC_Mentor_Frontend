@@ -40,7 +40,9 @@
  },
  "V0-C07": {
   "Strategic Advisory Consultants: tool inventory": "client",
-  "The six investigative questions": "client"
+  "The six investigative questions": "client",
+  "Raw event, the only thing the assistant was given": "siem",
+  "The AI assistant's summary": "case"
  },
  "V0-C08": {},
  "V1-C01": {
@@ -163,6 +165,17 @@
   "Findings so far": "case",
   "Reporters": "case"
  },
+ "V1-C06A": {
+  "Alert ALR-7820": "alerts",
+  "Service desk ticket for the account change": "case",
+  "Sign-in and audit log for the account, 5 August 2026 (UTC)": "identity",
+  "Sign-in devices on record for the account, last 90 days": "identity",
+  "Shift lead's case note, 13:35 UTC": "case",
+  "Context: what the service desk had to hand": "client",
+  "Body of the email to Accounts Payable, 13:21:30 UTC": "email",
+  "Escalation policy: who can act on what": "client",
+  "Context: telephony record and evidence status": "client"
+ },
  "V1-C07": {
   "Alert ALR-3101": "alerts",
   "Sysmon, ESS-FIN-114, 09:10-09:14 UTC": "endpoint",
@@ -270,6 +283,17 @@
   "Sign-ins for k.osei, 2026-08-06 UTC": "identity",
   "k.osei, 90-day baseline": "identity",
   "Unified Audit Log, k.osei, after the second sign-in": "identity"
+ },
+ "V1-C11A": {
+  "Alert ALR-7831": "alerts",
+  "Assistant activity log, raw events, 12 August 2026 (UTC)": "identity",
+  "Context: how Learn Assist is set up": "client",
+  "Body text and formatting of Tutor partnership proposal.docx, as extracted": "intel",
+  "Context: the answer Learn Assist gave e.kaya, 09:14:20 UTC": "case",
+  "Context checks for ALR-7831": "client",
+  "Evidence available for ALR-7831 and how long each source keeps it": "siem",
+  "Policy and app records: two more alerts from the same morning": "client",
+  "Escalation policy, LearnTech": "client"
  },
  "V1-C12": {
   "ESS tenant log sources": "siem",

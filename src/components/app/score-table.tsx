@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { fmtDate, type RecordChapter } from "@/lib/record";
 import { sealed } from "@/lib/soc";
+import { stepHref } from "@/lib/desk";
 import { MachineTag } from "./page-bits";
 
 const KIND: Record<string, string> = { read: "Reading", pick: "Pick one", multi: "Pick several", fill: "Fill in", verdict: "Verdict", write: "Written", query: "Search" };
@@ -28,9 +29,9 @@ export function ScorePill({ c }: { c: RecordChapter }) {
 /** How one task's score was made: each step and the Inbox reply, its worth and what it earned. Only once the task is submitted. */
 export function ScoreTable({ c }: { c: RecordChapter }) {
   // The submitted score table (steps and the Inbox reply) when the API sends it; else the answered steps.
-  const rows = c.items?.length
-    ? c.items.map((i, k) => ({ key: `${k}`, th: <>{i.label}<span className="ml-2 text-[12px] text-slate-500">{KIND[i.kind] ?? i.kind}</span></>, pts: i.worth, score: i.earned, passed: i.earned >= i.worth, note: i.lostWhy || "" }))
-    : [...c.steps].sort((a, b) => a.n - b.n).map((s) => ({ key: `${s.n}`, th: <><span className="mr-1 font-mono text-[12px] text-slate-500">{s.n}</span> {s.t}<span className="ml-2 text-[12px] text-slate-500">{KIND[s.kind] ?? s.kind}</span></>, pts: s.pts, score: s.score, passed: s.passed, note: fmtDate(s.at) }));
+  const rows: { key: string; th: React.ReactNode; pts: number; score: number; passed: boolean; note: string; n?: number | null }[] = c.items?.length
+    ? c.items.map((i, k) => ({ n: (i as { n?: number | null }).n, key: `${k}`, th: <>{i.label}<span className="ml-2 text-[12px] text-slate-500">{KIND[i.kind] ?? i.kind}</span></>, pts: i.worth, score: i.earned, passed: i.earned >= i.worth, note: i.lostWhy || "" }))
+    : [...c.steps].sort((a, b) => a.n - b.n).map((s) => ({ n: s.n, key: `${s.n}`, th: <><span className="mr-1 font-mono text-[12px] text-slate-500">{s.n}</span> {s.t}<span className="ml-2 text-[12px] text-slate-500">{KIND[s.kind] ?? s.kind}</span></>, pts: s.pts, score: s.score, passed: s.passed, note: fmtDate(s.at) }));
   const unanswered = c.items?.length ? 0 : c.lab.steps - rows.length;
   if (!sealed(c.lab)) return <p className="px-4 pb-4 pt-3 text-[13px] text-slate-600">The score table appears once you submit the task.</p>;
   return (
@@ -55,7 +56,11 @@ export function ScoreTable({ c }: { c: RecordChapter }) {
                 <td className="py-2 pr-4 font-mono tabular-nums">{pts(s.pts)}</td>
                 <td className="py-2 pr-4 font-mono tabular-nums">{pts(s.score)}</td>
                 <td className={`py-2 pr-4 ${s.passed ? "text-emerald-700" : "text-amber-800"}`}>{s.passed ? "Met" : "Not met"}</td>
-                <td className="py-2 text-slate-600">{s.note}</td>
+                <td className="py-2 text-slate-600">
+                  {s.note}
+                  {/* A task not passed: each lost row goes back to its step, where the explanation and the reading to go back to are. */}
+                  {!c.lab.passed && !s.passed && s.n ? <Link href={stepHref(c.id, s.n)} className="focus-ring block w-fit rounded-sm font-medium text-sky-700 underline underline-offset-2">Step {s.n}: see the explanation</Link> : null}
+                </td>
               </tr>
             ))}
             <tr className="border-t border-slate-300 font-semibold">

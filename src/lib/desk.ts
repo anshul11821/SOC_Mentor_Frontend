@@ -19,6 +19,11 @@ export const currentWeek = (startedAt: number, now = Date.now()) => {
 // ponytail: one check. Joined 8 Dec 18:00, asked 22 Dec 09:00 local: 14 calendar days on, so week 3 (elapsed time said 2).
 console.assert(currentWeek(new Date(2026, 11, 8, 18).getTime() / 1000, new Date(2026, 11, 22, 9).getTime()) === 3, "currentWeek counts calendar days");
 
+/** How an extra practice task is named wherever it is listed. */
+export const EXTRA_LABEL = "Extra practice: AI threats";
+/** The tasks that count: everything but the extras. Totals, "of 23" and the next step are worked out from these. */
+export const coreOf = <T extends { extra?: boolean }>(chapters: T[]) => chapters.filter((c) => !c.extra);
+
 /** The desk is one page; where it opens is its hash: `#V1-C01` a chapter, `#V1-C01-4` step 4 in it, `#W5` a week. */
 export const chapterHref = (id: string) => `/app/desk#${id}`;
 export const stepHref = (id: string, n: number) => `/app/desk#${id}-${n}`;
@@ -43,11 +48,11 @@ export const currentStep = (c: Pick<RecordChapter, "lab">) => (stepsDone(c.lab) 
 export interface NextUp { chapter: RecordChapter; step: number; href: string; label: string }
 
 /**
- * The first task, in programme order, that is not submitted, and the step to open in it. Every task before it is
- * submitted, so it is always an open one. With every step answered what is left is to submit, on the task sheet.
+ * The first task, in programme order, that is not submitted, and the step to open in it (extras are never next).
+ * Every task before it is submitted, so it is always an open one. With every step answered what is left is to submit, on the task sheet.
  */
 export function nextUp(chapters: RecordChapter[]): NextUp | null {
-  const chapter = chapters.find((c) => !sealed(c.lab));
+  const chapter = chapters.find((c) => !c.extra && !sealed(c.lab));
   if (!chapter) return null;
   const step = currentStep(chapter);
   if (step === null) return { chapter, step: chapter.lab.steps, href: chapterHref(chapter.id), label: "Submit the task" };
@@ -115,6 +120,7 @@ export function demo(): void {
   const lab = { steps: 3, done: 3, score: 0, max: 110, complete: true, autofail: false, passed: false, passMark: 80, submitted: false };
   const c = { id: "V0-C01", lab } as RecordChapter;
   console.assert(nextUp([c])?.label === "Submit the task" && nextUp([{ ...c, lab: { ...lab, submitted: true } }]) === null, "nextUp waits for the submit");
+  console.assert(nextUp([{ ...c, extra: true }]) === null && coreOf([c, { ...c, extra: true }]).length === 1, "extras are never next, never counted");
   console.assert(dueDate(0, "soc101", 1) === 5 * WEEK - 86400, "due date");
   const st = (done: number, n: number) => stepState({ ...lab, done }, () => undefined, n);
   console.assert(st(0, 0) === "current" && st(2, 0) === "open" && st(2, 3) === "current" && st(2, 4) === "locked", "the reading is never done");

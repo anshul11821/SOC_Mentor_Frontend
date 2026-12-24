@@ -5,7 +5,7 @@ import { Icon } from "@/components/icon";
 import { MachineTag } from "@/components/app/page-bits";
 import { getCheck, getCheckAttempt, startCheck, submitCheck, taskCode, taskName, type CheckPaper, type CheckQuestion, type CheckReview, type CheckSummary, type LabSummary } from "@/lib/soc";
 import { fmtDate } from "@/lib/record";
-import { progWeek } from "@/lib/desk";
+import { progWeek, coreOf } from "@/lib/desk";
 import { weekTitle } from "@/lib/desk-look";
 import { useDesk, useDeskUi } from "./desk-context";
 import { EvidencePane } from "./lab-step";
@@ -449,7 +449,7 @@ export function CheckScreen({ id, onBack }: { id: string; onBack: () => void }) 
             ? (check.tier === "soc100" ? [1, 2, 3, 4] : [5, 6, 7, 8, 9, 10, 11, 12, 13, 14]).map((n) => (
               <li key={n} className="flex items-center gap-3 border-b border-slate-200 bg-white px-3 py-2 text-[14px] last:border-b-0"><span className={chip}>W{n}</span><span className="min-w-0 text-slate-800">{weekTitle(n)}</span></li>
             ))
-            : (rec?.chapters ?? []).filter((c) => progWeek(c.tier, c.week) === week).map((c) => (
+            : coreOf(rec?.chapters ?? []).filter((c) => progWeek(c.tier, c.week) === week).map((c) => (
               <li key={c.id} className="flex items-start gap-3 border-b border-slate-200 bg-white px-3 py-2.5 text-[14px] last:border-b-0">
                 <span className={`${chip} mt-0.5`}>{taskCode({ taskId: rows[c.id]?.taskId ?? c.taskId, n: c.n })}</span>
                 <span className="min-w-0"><span className="block font-medium leading-snug text-slate-900">{taskName({ taskTitle: rows[c.id]?.taskTitle ?? c.taskTitle, title: c.title })}</span><span className="mt-0.5 block text-[13px] text-slate-600">Chapter {c.n}: {c.title}</span></span>

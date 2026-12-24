@@ -27,6 +27,10 @@
   "alerts": {
    "chapter": "V0-C05",
    "step": 5
+  },
+  "case": {
+   "chapter": "V0-C07",
+   "step": 9
   }
  },
  "soc101": {

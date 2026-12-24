@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
 import { DropdownPanel, useDismiss } from "@/components/ui/motion";
+import { coreOf } from "@/lib/desk";
 import { getRecord } from "@/lib/record";
 import { useCachedQuery } from "@/lib/use-query";
 
@@ -17,8 +18,9 @@ export function ProgramProgress() {
   useDismiss(ref, open, useCallback(() => setOpen(false), []));
 
   if (!data) return null;
-  const total = data.chapters.reduce((n, c) => n + c.lab.steps, 0);
-  const done = data.chapters.reduce((n, c) => n + c.lab.done, 0);
+  const core = coreOf(data.chapters);
+  const total = core.reduce((n, c) => n + c.lab.steps, 0);
+  const done = core.reduce((n, c) => n + c.lab.done, 0);
   const pct = total ? Math.round((done / total) * 100) : 0;
   const next = [25, 50, 75, 100].find((q) => q > pct);
 

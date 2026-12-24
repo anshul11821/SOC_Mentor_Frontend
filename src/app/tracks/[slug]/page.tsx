@@ -38,6 +38,8 @@ export default async function TrackPage({ params }: Props) {
   const steps = t.chapters.reduce((n, c) => n + c.steps, 0);
 
   const weeks = weeksOf(t);
+  // One week numbering everywhere: SOC 101 follows SOC 100's four weeks (lib/desk.ts progWeek).
+  const offset = t.slug === "soc-101" ? 4 : 0;
 
   return (
     <PublicFrame>
@@ -52,7 +54,7 @@ export default async function TrackPage({ params }: Props) {
               <p className="mt-5 max-w-[56ch] text-[17px] leading-[1.6] text-[#d6deeb]" style={{ textWrap: "pretty" }}>{t.tagline}</p>
               <p className="mt-4 max-w-[62ch] text-[15px] leading-[1.6] text-[#a9b4c8]">
                 <span className={numDark}>{t.chapters.length}</span> chapters and <span className={numDark}>{steps}</span> task steps, planned over{" "}
-                <span className={numDark}>{t.weeks}</span> weeks. A task passes at <span className={numDark}>80%</span> of its points. {t.volume} of the
+                <span className={numDark}>{t.weeks}</span> weeks{offset > 0 && <> (weeks <span className={numDark}>{offset + 1}</span> to <span className={numDark}>{offset + t.weeks}</span> of the programme)</>}. A task passes at <span className={numDark}>80%</span> of its points. {t.volume} of the
                 source programme.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -67,8 +69,8 @@ export default async function TrackPage({ params }: Props) {
               <ol className="divide-y divide-[#1e2a44]">
                 {weeks.map(([week, chapters]) => (
                   <li key={week}>
-                    <a href={`#week-${week}`} className="focus-ring-stage flex gap-4 px-4 py-2.5 no-underline transition-colors duration-150 hover:bg-[#16213b]">
-                      <span className="w-12 shrink-0 pt-px font-mono text-[12px] text-[#8b98b0]">Week {week}</span>
+                    <a href={`#week-${offset + week}`} className="focus-ring-stage flex gap-4 px-4 py-2.5 no-underline transition-colors duration-150 hover:bg-[#16213b]">
+                      <span className="w-12 shrink-0 pt-px font-mono text-[12px] text-[#8b98b0]">Week {offset + week}</span>
                       <span className="min-w-0 flex-1 space-y-1.5">
                         {chapters.map((c) => (
                           <span key={c.id} className="flex items-baseline gap-2.5 text-[13px] leading-snug text-[#d6deeb]">
@@ -83,8 +85,8 @@ export default async function TrackPage({ params }: Props) {
                 ))}
                 {(t.apply ?? []).map((a) => (
                   <li key={a.week}>
-                    <a href={`#week-${a.week}`} className="focus-ring-stage flex gap-4 px-4 py-2.5 no-underline transition-colors duration-150 hover:bg-[#16213b]">
-                      <span className="w-12 shrink-0 pt-px font-mono text-[12px] text-[#8b98b0]">Week {a.week}</span>
+                    <a href={`#week-${offset + a.week}`} className="focus-ring-stage flex gap-4 px-4 py-2.5 no-underline transition-colors duration-150 hover:bg-[#16213b]">
+                      <span className="w-12 shrink-0 pt-px font-mono text-[12px] text-[#8b98b0]">Week {offset + a.week}</span>
                       <span className="flex min-w-0 flex-1 items-baseline gap-2.5 text-[13px] leading-snug text-[#d6deeb]">
                         <span className="shrink-0 rounded-[4px] bg-[#16213b] px-1.5 py-px font-mono text-[11px] text-sky-200">{a.code}</span>
                         <span className="min-w-0 flex-1">{a.title}</span>
@@ -122,8 +124,8 @@ export default async function TrackPage({ params }: Props) {
             </p>
             <ol className="mt-10">
               {weeks.map(([week, chapters]) => (
-                <li key={week} id={`week-${week}`} className="grid scroll-mt-24 gap-x-10 gap-y-2 border-t border-slate-300 pb-10 pt-4 md:grid-cols-[120px_minmax(0,1fr)]">
-                  <h3 className="font-mono text-[14px] font-medium text-slate-900 md:pt-1">Week {week}</h3>
+                <li key={week} id={`week-${offset + week}`} className="grid scroll-mt-24 gap-x-10 gap-y-2 border-t border-slate-300 pb-10 pt-4 md:grid-cols-[120px_minmax(0,1fr)]">
+                  <h3 className="font-mono text-[14px] font-medium text-slate-900 md:pt-1">Week {offset + week}</h3>
                   <div className="divide-y divide-slate-200">
                     {chapters.map((c) => (
                       <article key={c.id} className="py-6 first:pt-0 last:pb-0">
@@ -151,8 +153,8 @@ export default async function TrackPage({ params }: Props) {
               ))}
               {/* The weeks after the chapters: no reading and no task, one piece of applied work each. */}
               {(t.apply ?? []).map((a) => (
-                <li key={a.week} id={`week-${a.week}`} className="grid scroll-mt-24 gap-x-10 gap-y-2 border-t border-slate-300 pb-10 pt-4 md:grid-cols-[120px_minmax(0,1fr)]">
-                  <h3 className="font-mono text-[14px] font-medium text-slate-900 md:pt-1">Week {a.week}</h3>
+                <li key={a.week} id={`week-${offset + a.week}`} className="grid scroll-mt-24 gap-x-10 gap-y-2 border-t border-slate-300 pb-10 pt-4 md:grid-cols-[120px_minmax(0,1fr)]">
+                  <h3 className="font-mono text-[14px] font-medium text-slate-900 md:pt-1">Week {offset + a.week}</h3>
                   <article>
                     <h4 className="text-[20px] font-semibold leading-[1.25] tracking-[-0.015em] text-slate-900">{a.title}</h4>
                     <p className="mt-1 text-[13px] text-slate-600">No chapter this week: you apply the {t.chapters.length} before it</p>

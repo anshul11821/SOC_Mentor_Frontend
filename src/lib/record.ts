@@ -13,6 +13,7 @@ export interface RecordChapter {
   labTitle: string; artifact: string; lab: LabSummary; tries: number; steps: RecordStep[]; finishedAt: number | null;
   /** docs/TASKS.md section 5. `items` only once the task is submitted. */
   taskId?: string; taskTitle?: string; submittedAt?: number | null; items?: ScoreItem[];
+  /** An extra practice task (AI threats): never counted in totals or towards a certificate. */ extra?: boolean;
 }
 export interface LearnerRecord { name: string; email: string; startedAt: number; passMark: number; chapters: RecordChapter[]; /** The triage queue items (programme weeks 10, 12, 15, 16) with the learner's standing. Absent on an API without them. */ queues?: QueueSummary[] }
 
@@ -23,30 +24,34 @@ export interface CertRequirement { chapter: string; title: string; labTitle: str
 export interface CertQueue { id: string; kind: "capstone" | "exam"; title: string; week: number; passed: boolean; passedAt: number | null; inProgress: boolean; /** null = no limit. */ attemptsLeft: number | null }
 export interface Certificate {
   tier: string; name: string; status: CertStatus; id: string | null; verifyUrl: string | null; issuedAt: number | null; expiresAt: number | null;
+  /** The first answered step of this tier. */ startedAt?: number | null;
   distinction: boolean; score: number; max: number; chapters: number; passed: number; earned: boolean; requirements: CertRequirement[];
   also: CertQueue[]; /** What is still to do, one plain sentence each, from the server. Empty once the certificate is issued. */ missing: string[];
 }
 /** Public check. Never holds an email or a per-lab score. The id, tier and dates are absent when unavailable. */
 export interface Verified {
   valid: boolean; expired: boolean; status: "valid" | "expired" | "unavailable";
-  id?: string; tier?: string; name?: string; chapters?: number; issuedAt?: number; expiresAt?: number; distinction?: boolean; verifyUrl?: string;
+  id?: string; tier?: string; name?: string; chapters?: number; startedAt?: number | null; issuedAt?: number; expiresAt?: number; distinction?: boolean; verifyUrl?: string;
 }
 
 export interface CvLab {
   chapter: string; tier: string; title: string; labTitle: string; taskId?: string; taskTitle?: string; artifact: string; attack: string[] | null; tenant: string | null;
   score: number; max: number; tries: number; finishedAt: number;
 }
+/** A passed capstone shift or L1 triage exam. `score` is a percentage; `right` of `total` is verdicts right. */
+export interface CvAssessment { id: string; title: string; kind: "capstone" | "exam"; score: number; right: number; total: number; passedAt: number }
 export interface CvCert { tier: string; id: string; status: "issued" | "expired"; issuedAt: number; expiresAt: number; distinction: boolean; verifyUrl: string }
 export interface Cv {
   name: string; location: string | null; qualification: string | null; linkedin: string | null; summary: string;
   stats: { labsPassed: number; labsTotal: number; averagePercent: number | null; firstTry: number };
-  labs: CvLab[]; skills: string[]; certificates: CvCert[];
+  labs: CvLab[]; skills: string[]; certificates: CvCert[]; assessments?: CvAssessment[];
   /** Only on /me/cv. */
   public?: boolean; slug: string | null; url: string | null;
 }
 
 export interface Rule {
   file: string; category: string; raw: string; title: string; id: string; status: string; description: string; level: string; author: string;
+  /** It has test events and is run against them. Absent from an older API. */ tested?: boolean;
   tags: string[]; falsepositives: string[]; logsource: Record<string, string>;
 }
 
