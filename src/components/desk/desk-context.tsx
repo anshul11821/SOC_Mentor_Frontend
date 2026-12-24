@@ -75,6 +75,9 @@ export function DeskProvider({ children }: { children: React.ReactNode }) {
     return p;
   }, []);
 
+  // The task the address names is asked for with the record, not after it: on the live server that is a second saved.
+  useEffect(() => { const id = /^#(V\d-C\d\d[A-Z]?)(-|$)/.exec(location.hash)?.[1]; if (id) loadChapter(id); }, [loadChapter]);
+
   const value = useMemo(() => ({ rec, error, refresh, rows, checks, queues, combined, inbox, glossary, gloss, chapters, chapterErrors, loadChapter, setChapter }), [rec, error, refresh, rows, checks, queues, combined, inbox, glossary, gloss, chapters, chapterErrors, loadChapter, setChapter]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -105,9 +105,23 @@ async function call<T>(method: string, path: string, body?: unknown, opts: CallO
   return camel(data, opts.keep) as T;
 }
 
+/** Reads on their way: a page and its top bar asking for the same thing at the same moment share one request. A write
+ *  empties it, so what is read after a write is never an answer from before it. */
+const reads = new Map<string, Promise<unknown>>();
+
 export const api = {
-  get: <T>(path: string, opts?: CallOptions) => call<T>("GET", path, undefined, opts),
-  post: <T>(path: string, body?: unknown, opts?: CallOptions) => call<T>("POST", path, body ?? {}, opts),
+  get: <T>(path: string, opts?: CallOptions): Promise<T> => {
+    const key = `${opts?.token === undefined ? token.get() : opts.token} ${opts?.keep ?? ""} ${path}`;
+    const busy = reads.get(key);
+    if (busy) return busy as Promise<T>;
+    const p = call<T>("GET", path, undefined, opts).finally(() => { if (reads.get(key) === p) reads.delete(key); });
+    reads.set(key, p);
+    return p;
+  },
+  post: <T>(path: string, body?: unknown, opts?: CallOptions): Promise<T> => {
+    reads.clear();
+    return call<T>("POST", path, body ?? {}, opts).finally(() => reads.clear());
+  },
 };
 
 // ponytail: SOC has no test runner, so this is a runnable check instead (as lib/use-query.ts): call it from the console.
