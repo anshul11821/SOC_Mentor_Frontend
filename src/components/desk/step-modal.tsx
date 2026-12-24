@@ -15,6 +15,7 @@ import { ReadFirst, hasHelp } from "./step-help";
 import { useAuth } from "@/lib/auth";
 import { Diagram } from "@/components/charts";
 import { StepGuide, hasGuide } from "./step-guide";
+import depth from "./desk-depth.module.css";
 
 /** Room for a window beside the step. Below it the evidence stays in the step, as stacked panels. */
 const WIDE = "(min-width: 768px)";
@@ -33,6 +34,9 @@ function focusEdge(edge: "first" | "last") {
 }
 
 const go = "desk-btn desk-btn-primary focus-ring";
+
+/** A step window is up. The desk gives each step a window of its own, so this is how the next one knows it only takes the last one's place. */
+let stepUp = false;
 
 /**
  * One step, worked in a window over the desk (GRC Mentor's tool modal): the evidence on the left, one piece at a time
@@ -75,6 +79,9 @@ export function StepModal({ data, n, open, onClose, onStep }: { data: ChapterOut
   // "Show me how": runs from its button only, so a first step is never covered. Up only while the learner has it up. Hiding the step ends it; another step is another window.
   const [guide, setGuide] = useState(false);
   if (!open && guide) setGuide(false);
+  // The window rises from the sheet when it is opened, not when Next or Previous puts another step in it.
+  const [enter, setEnter] = useState(() => !stepUp);
+  if (!open && !enter) setEnter(true);
 
   const total = ch.lab.steps.length;
   const s = n > 0 ? ch.lab.steps[n - 1] : null;
@@ -97,12 +104,13 @@ export function StepModal({ data, n, open, onClose, onStep }: { data: ChapterOut
   useEffect(() => { close.current = onClose; });
   useEffect(() => {
     if (!open) return;
+    stepUp = true;
     const from = document.activeElement as HTMLElement | null;
     panel.current?.focus({ preventScroll: true });
     // A window takes Escape first (float-window.tsx) and marks it handled.
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector(".float-win")) close.current(); };
     document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("keydown", onKey); from?.focus?.({ preventScroll: true }); };
+    return () => { stepUp = false; document.removeEventListener("keydown", onKey); from?.focus?.({ preventScroll: true }); };
   }, [open]);
 
   const submit = async (answer: Answer) => {
@@ -132,9 +140,10 @@ export function StepModal({ data, n, open, onClose, onStep }: { data: ChapterOut
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-pop="${i}"]`)?.focus());
   };
 
-  const nav = "focus-ring inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-[13px] font-medium transition-[background-color,transform] duration-150 max-sm:h-11 max-sm:min-w-11";
-  const live = `${nav} text-slate-700 hover:bg-slate-100 active:scale-[0.98]`;
-  const dead = `${nav} cursor-not-allowed text-slate-400`;
+  const nav = "inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-[13px] font-medium max-sm:h-11 max-sm:min-w-11";
+  // The head is the task band's cobalt, so its buttons are the stage's.
+  const live = `${nav} focus-ring-stage stage-press text-[var(--stage-text)] hover:bg-white/10 hover:text-white`;
+  const dead = `${nav} cursor-not-allowed text-[var(--stage-muted)]`;
   const nextOpen = n === 0 || ((!!r || !!lab.browse) && n < total);
   const heading = s ? `Step ${n} of ${total}` : "Reading";
   // The reading's way on: the step the lab has reached.
@@ -159,22 +168,22 @@ export function StepModal({ data, n, open, onClose, onStep }: { data: ChapterOut
     <>
       <div hidden={!open} role="dialog" aria-modal="true" aria-label={`${heading}: ${ch.title}`} className="fixed inset-0 z-[60] flex items-start justify-center pb-[calc(56px+env(safe-area-inset-bottom,0px))] sm:p-3 sm:pb-[76px]">
         <span tabIndex={0} onFocus={() => focusEdge("last")} />
-        <button type="button" tabIndex={-1} aria-label="Close" onClick={onClose} className="desk-fade absolute inset-0 cursor-default bg-[rgba(20,31,66,0.45)] max-sm:bg-white" />
-        <div ref={panel} tabIndex={-1} data-desk-modal className="desk-rise relative flex h-full w-full max-w-[1800px] flex-col overflow-hidden bg-white outline-none sm:rounded-xl sm:shadow-[0_12px_32px_-12px_rgba(20,31,66,0.28)]">
-          <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-slate-200 pl-4 pr-1.5 pt-[env(safe-area-inset-top,0px)] sm:pl-5 sm:pr-2">
-            <div className="flex min-w-0 flex-1 items-baseline gap-x-2.5">
-              <span className="shrink-0 font-mono text-[12px] font-medium text-slate-500">{code}</span>
-              <h2 className="m-0 min-w-0 truncate text-[14px] font-semibold text-slate-900 max-sm:sr-only">{s ? ch.task?.title ?? ch.title : `Reading: ${ch.title}`}</h2>
+        <button type="button" tabIndex={-1} aria-label="Close" onClick={onClose} data-enter={enter || undefined} className={`${depth.ground} absolute inset-0 cursor-default bg-[rgba(20,31,66,0.45)] max-sm:bg-white`} />
+        <div ref={panel} tabIndex={-1} data-desk-modal data-enter={enter || undefined} className={`${depth.window} relative flex h-full w-full max-w-[1800px] flex-col overflow-hidden bg-white outline-none sm:rounded-xl sm:shadow-[0_12px_32px_-12px_rgba(20,31,66,0.28)]`}>
+          <header className="stage flex min-h-12 shrink-0 items-center gap-2 pl-4 pr-1.5 pt-[env(safe-area-inset-top,0px)] sm:pl-5 sm:pr-2">
+            <div className="flex min-w-0 flex-1 items-center gap-x-2.5">
+              <span className="shrink-0 rounded-md bg-white px-1.5 py-1 font-mono text-[12px] font-semibold leading-none text-[var(--stage)]">{code}</span>
+              <h2 className="m-0 min-w-0 truncate text-[14px] font-semibold text-white max-sm:sr-only">{s ? ch.task?.title ?? ch.title : `Reading: ${ch.title}`}</h2>
             </div>
             <div className="flex shrink-0 items-center gap-0.5">
               {/* ponytail: on a phone the corner button is put away behind the step (desk.css), so the step carries its own. It clicks the corner button instead of sharing state with it. */}
-              <button type="button" data-ask-mentor onClick={() => document.querySelector<HTMLElement>("[data-report-launcher]")?.click()} className={`${live} md:hidden`} aria-label={tutor ? "Ask the SOC Mentor, an AI tutor" : "Report a problem"} title={tutor ? "Ask the SOC Mentor, an AI tutor" : "Report a problem"}><Icon name={tutor ? "bot" : "flag"} size={16} />{tutor && <span aria-hidden className="rounded bg-slate-100 px-1 py-0.5 text-[11px] font-semibold leading-none tracking-[0.04em] text-slate-700">AI</span>}</button>
+              <button type="button" data-ask-mentor onClick={() => document.querySelector<HTMLElement>("[data-report-launcher]")?.click()} className={`${live} md:hidden`} aria-label={tutor ? "Ask the SOC Mentor, an AI tutor" : "Report a problem"} title={tutor ? "Ask the SOC Mentor, an AI tutor" : "Report a problem"}><Icon name={tutor ? "bot" : "flag"} size={16} />{tutor && <span aria-hidden className="rounded bg-white px-1 py-0.5 text-[11px] font-semibold leading-none tracking-[0.04em] text-[var(--stage)]">AI</span>}</button>
               {s && hasHelp(s) && <button type="button" data-help={n} onClick={() => openWin(`help:${n}`)} className={live} aria-label={`Step help for step ${n}`} title="Step help: what to do, why, and hints"><Icon name="help" size={16} /><span>Step help</span></button>}
               {n > 0 ? <button type="button" onClick={() => onStep(n - 1)} className={live} aria-label="Previous step" title="Previous step"><Icon name="arrowLeft" size={15} /></button>
                 : <span className={`${dead} max-sm:hidden`} aria-hidden><Icon name="arrowLeft" size={15} /></span>}
               {nextOpen ? <button type="button" onClick={() => onStep(n + 1)} className={live} aria-label="Next step" title="Next step"><Icon name="arrowRight" size={15} /></button>
                 : <span className={dead} role="img" aria-label={n < total ? "Next step: answer this step to open it" : "This is the last step"} title={n < total ? "Answer this step to open the next one" : "This is the last step"}><Icon name={n < total ? "lock" : "arrowRight"} size={n < total ? 13 : 15} /></span>}
-              <span aria-hidden className="mx-1 h-5 w-px bg-slate-200" />
+              <span aria-hidden className="mx-1 h-5 w-px bg-[var(--stage-edge)]" />
               <button type="button" onClick={onClose} aria-label="Close this step" title="Close this step" className={live}><Icon name="x" size={18} /></button>
             </div>
           </header>
@@ -221,11 +230,15 @@ export function StepModal({ data, n, open, onClose, onStep }: { data: ChapterOut
 
                 <aside data-step-panel aria-label="Your work" className={`min-w-0 bg-white max-[980px]:contents min-[981px]:flex min-[981px]:shrink-0 min-[981px]:flex-col ${only ? "min-[981px]:ml-auto min-[981px]:w-[640px] min-[981px]:border-x min-[981px]:border-slate-200 min-[1280px]:mx-auto" : `${s.kind === "query" ? "min-[981px]:w-1/2 min-[981px]:max-w-[720px]" /* the rows a search returns need the width */ : "min-[981px]:w-[440px]"} min-[981px]:border-l min-[981px]:border-slate-200`}`}>
                   {/* 1. The head: which step, what it is worth, and the walkthrough. */}
-                  <div data-panel-head className="flex shrink-0 items-center gap-2.5 border-b border-slate-200 bg-white px-4 py-2 max-[980px]:order-1">
-                    <span className={`grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full font-mono text-[12px] font-semibold tabular-nums text-white ${!r ? "bg-sky-700" : r.score >= s.pts ? "bg-emerald-600" : "bg-amber-600"}`}>{n}</span>
+                  <div data-panel-head className="flex shrink-0 [perspective:500px] items-center gap-2.5 border-b border-slate-200 bg-white px-4 py-2 max-[980px]:order-1">
+                    {/* The number turns over when the answer comes back, as the band's tile does (StepTiles). A step opened answered is already turned. */}
+                    <span data-turned={r ? true : undefined} className={`${depth.tile} ${depth.disc} shrink-0 text-white`}>
+                      <span className={`${depth.face} bg-sky-700 font-mono text-[12px] font-semibold tabular-nums`}>{n}</span>
+                      <span className={`${depth.face} ${depth.mark} ${!r || r.score >= s.pts ? "bg-emerald-600" : "bg-amber-600"}`}><Icon name={!r || r.score >= s.pts ? "check" : "minus"} size={13} strokeWidth={3} /></span>
+                    </span>
                     <p data-step-count className="m-0 min-w-0 flex-1 text-[13px] font-medium tabular-nums text-slate-900">Step {n} of {total}{s.pts > 0 ? `, ${r ? `${r.score} / ` : ""}${s.pts} points` : ", not marked"}</p>
                     {hasGuide(s) && (
-                      <button type="button" data-guide-open aria-expanded={guide} onClick={() => (guide ? setGuide(false) : startGuide())} className={`${live} -mr-2`} aria-label={`Show me how to do step ${n}`}>
+                      <button type="button" data-guide-open aria-expanded={guide} onClick={() => (guide ? setGuide(false) : startGuide())} className={`${nav} focus-ring -mr-2 text-slate-700 transition-[background-color,transform] duration-150 hover:bg-slate-100 active:scale-[0.98]`} aria-label={`Show me how to do step ${n}`}>
                         <Icon name="play" size={14} /><span>Show me how</span>
                       </button>
                     )}

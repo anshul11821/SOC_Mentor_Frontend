@@ -120,8 +120,8 @@ function Timeline({ c }: { c: TimelineChart }) {
             </svg>
             {(solid || hollow) && (
               <p className={`${over} m-0 mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[12px] leading-[1.5] ${dim}`}>
-                {solid && <span className="inline-flex items-center gap-1.5"><svg aria-hidden width="10" height="10"><circle cx="5" cy="5" r="4.5" fill="#ffffff" /></svg>Filled: {solid}</span>}
-                {hollow && <span className="inline-flex items-center gap-1.5"><svg aria-hidden width="10" height="10"><circle cx="5" cy="5" r="3.75" fill="none" stroke="#ffffff" strokeWidth="1.5" /></svg>Hollow: {hollow}</span>}
+                {solid && <span className="inline-flex items-center gap-1.5"><svg aria-hidden width="10" height="10" className="shrink-0"><circle cx="5" cy="5" r="4.5" fill="#ffffff" /></svg>Filled: {solid}</span>}
+                {hollow && <span className="inline-flex items-center gap-1.5"><svg aria-hidden width="10" height="10" className="shrink-0"><circle cx="5" cy="5" r="3.75" fill="none" stroke="#ffffff" strokeWidth="1.5" /></svg>Hollow: {hollow}</span>}
               </p>
             )}
           </div>

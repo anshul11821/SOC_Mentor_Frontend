@@ -17,7 +17,7 @@ import { ROWS } from "./task-rows";
 const OPEN = 7;
 /** The three alerts of the task's queue, as the alert blocks give them. */
 const QUEUE: [string, string, string, string, string][] = [
-  ["ALR-2101", "Possible Data Exfiltration", "High", "03:41:09Z", "CT-BKP-02"],
+  ["ALR-2101", "Possible Data Exfiltration", "High", "03:41:09Z", "BER-BKP-02"],
   ["ALR-2102", "Impossible Travel Sign-in", "Medium", "03:19:40Z", "cloud sign-in"],
   ["ALR-2103", "Scheduled Task Created", "Low", "03:22:40Z", "CT-OPS-017"],
 ];

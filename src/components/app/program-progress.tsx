@@ -32,15 +32,17 @@ export function ProgramProgress() {
         aria-expanded={open}
         aria-label={`${pct}% of the programme, ${done} of ${total} task steps done. Show progress details`}
         data-bar-progress
-        className={`stage-press focus-ring flex h-11 items-center gap-2 rounded-md border border-[var(--frame-hair)] px-2.5 md:h-9 ${open ? "bg-[var(--frame-active)]" : "bg-white/70 hover:bg-white"}`}
+        className={`stage-press focus-ring flex h-11 items-center gap-2.5 rounded-lg px-3 max-md:w-11 max-md:justify-center max-md:px-0 md:h-9 md:border md:border-[var(--frame-hair)] lg:h-12 ${open ? "bg-[var(--frame-active)]" : "hover:bg-[var(--frame-hover)] md:bg-white md:hover:border-[#9fb4ea] md:hover:bg-white"}`}
       >
         {/* The pill: a ring that fills with the share of steps answered (its track shows at 0%), the figure, and the count behind it. */}
-        <svg aria-hidden viewBox="0 0 20 20" className="h-[18px] w-[18px] shrink-0 -rotate-90">
+        <svg aria-hidden viewBox="0 0 20 20" className="h-[22px] w-[22px] shrink-0 -rotate-90 lg:h-7 lg:w-7">
           <circle cx="10" cy="10" r="7.5" fill="none" strokeWidth="3" stroke="#c3cee8" />
           <circle cx="10" cy="10" r="7.5" fill="none" strokeWidth="3" strokeLinecap="round" stroke={pct === 100 ? "#059669" : "var(--accent)"} strokeDasharray={47.12} strokeDashoffset={47.12 * (1 - pct / 100)} />
         </svg>
-        <span className="font-mono text-[13px] font-semibold tabular-nums text-[var(--frame-ink)]">{pct}%</span>
-        <span className="hidden whitespace-nowrap text-[13px] text-[var(--frame-dim)] lg:inline"><span className="font-mono tabular-nums">{done}</span> of <span className="font-mono tabular-nums">{total}</span> steps done</span>
+        <span className="text-left leading-tight max-md:hidden">
+          <span className="block font-mono text-[13px] font-semibold tabular-nums text-[var(--frame-ink)] lg:text-[16px]">{pct}%</span>
+          <span className="hidden whitespace-nowrap text-[13px] text-[var(--frame-muted)] lg:block"><span className="font-mono tabular-nums">{done}</span> of <span className="font-mono tabular-nums">{total}</span> steps</span>
+        </span>
       </button>
 
       <DropdownPanel open={open} className="fixed inset-x-3 top-[60px] p-4 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-[330px]">

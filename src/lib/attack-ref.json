@@ -132,8 +132,8 @@
   "name": "Malicious File"
  },
  {
-  "id": "T1213.002",
-  "name": "Sharepoint"
+  "id": "T1213",
+  "name": "Data from Information Repositories"
  },
  {
   "id": "T1218.005",

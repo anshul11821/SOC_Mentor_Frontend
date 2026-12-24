@@ -9,7 +9,7 @@ import css from "./console.module.css";
 const ALERT: [string, string][] = [
   ["Time", "2026-08-04T03:41:09Z"],
   ["Source", "Network DLP"],
-  ["Host", "CT-BKP-02"],
+  ["Host", "BER-BKP-02"],
   ["User", "svc-backup"],
   ["Rule", "Outbound transfer over 2 GB to one external host in 60 minutes"],
   ["Process", "backupagent.exe (PID 2840)"],

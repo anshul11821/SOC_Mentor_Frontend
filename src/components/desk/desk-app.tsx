@@ -10,6 +10,7 @@ import { DeskUiProvider, useDesk, type DeskUi } from "./desk-context";
 import { TaskSheet, SheetSkeleton } from "./task-sheet";
 import { CheckScreen, checkWeek, parseCheckLink } from "./check-screen";
 import { QueueScreen, parseQueueLink } from "./queue-screen";
+import { LOOK_WEEK, SiemLook, parseLookLink } from "./siem-look";
 import { FocusEnd, ReadingText, StepModal } from "./step-modal";
 import { ChapterPills, WeekOverview, WeekPanel, WeekRail, WeekTimeline, weekChapters } from "./week-panel";
 import { Toolbar } from "./toolbar";
@@ -30,7 +31,7 @@ import { PLAYBOOKS } from "@/lib/playbooks";
  * Tasks open in order inside a tier; the desk opens on the next open one that is not submitted.
  *
  * Where the desk is open is its hash and nothing else: `#V1-C01` a chapter, `#V1-C01-4` step 4 of it, `#W5` a week,
- * `#KC-03` a knowledge check, `#TQ1` a triage queue.
+ * `#KC-03` a knowledge check, `#TQ1` a triage queue, `#SIEM` the guided look at the SIEM.
  * `initial` is an old address (`/app/desk/<chapter>/<step>`), read once and rewritten to that form.
  */
 export function DeskApp({ initial }: { initial?: string[] }) {
@@ -77,12 +78,12 @@ function ResumeCard({ rec, onGo, onClose }: { rec: LearnerRecord; onGo: (id: str
   const toRead = !toSubmit && next.step === 0;
   const hrs = rows[next.chapter.id]?.hrs;
   return (
-    <section data-resume className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 bg-slate-50 px-4 py-2 text-[13px] text-slate-700 sm:px-6 lg:px-8">
-      <p className="m-0 min-w-0 flex-1 basis-60 leading-[1.5]">
+    <section data-resume className="flex items-center gap-x-4 border-b max-sm:gap-x-2 max-sm:pr-1 border-slate-200 bg-slate-50 px-4 py-2 text-[13px] text-slate-700 sm:px-6 lg:px-8">
+      <p className="m-0 min-w-0 flex-1 leading-[1.5]">
         <strong className="font-semibold text-slate-900">Pick up where you left off.</strong> You last finished {code(last.c)} step {last.s.n}. Next: {toSubmit ? `submit ${code(next.chapter)}` : toRead ? `${code(next.chapter)}, read the chapter` : `${code(next.chapter)} step ${next.step}`}{!toSubmit && !toRead && hrs ? `, ${aboutMin(stepMinutes(hrs, next.chapter.lab.steps))}` : ""}.
       </p>
-      <button type="button" onClick={() => onGo(next.chapter.id, toSubmit ? undefined : next.step)} className="desk-btn desk-btn-secondary focus-ring">{toSubmit ? "Go to Submit" : toRead ? "Read the chapter" : `Go to step ${next.step}`}</button>
-      <button type="button" onClick={onClose} aria-label="Hide" className="focus-ring grid h-9 w-9 place-items-center rounded-md text-slate-500 transition-colors duration-150 max-sm:h-11 max-sm:w-11 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-slate-200"><Icon name="x" size={14} /></button>
+      <button type="button" onClick={() => onGo(next.chapter.id, toSubmit ? undefined : next.step)} className="desk-btn desk-btn-secondary focus-ring shrink-0">{toSubmit ? "Go to Submit" : toRead ? "Read the chapter" : `Go to step ${next.step}`}</button>
+      <button type="button" onClick={onClose} aria-label="Hide" className="focus-ring grid h-9 w-9 shrink-0 place-items-center rounded-md text-slate-500 transition-colors duration-150 max-sm:h-11 max-sm:w-11 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-slate-200"><Icon name="x" size={14} /></button>
     </section>
   );
 }
@@ -155,8 +156,8 @@ function DeskLoaded({ rec, initial }: { rec: LearnerRecord; initial?: string[] }
   const [chapterId, setChapterId] = useState(link?.chapter ?? fallback);
   // A week's own page, when one is open instead of a chapter.
   const [weekView, setWeekView] = useState<number | null>(link?.week ?? null);
-  // A knowledge check or a tier exam, when one is open in the sheet's place (`#KC-03`, `#SOC100`).
-  const [checkId, setCheckId] = useState<string | null>(() => (initial?.length ? null : parseCheckLink(location.hash)));
+  // A knowledge check, a tier exam or the guided look at the SIEM, when one is open in the sheet's place (`#KC-03`, `#SOC100`, `#SIEM`).
+  const [checkId, setCheckId] = useState<string | null>(() => (initial?.length ? null : parseCheckLink(location.hash) ?? parseLookLink(location.hash)));
   // A triage queue, the capstone or the L1 triage exam, in the sheet's place the same way (`#TQ1`, `#CAP`, `#L1`).
   const [queueId, setQueueId] = useState<string | null>(() => (initial?.length ? null : parseQueueLink(location.hash)));
   // The step in the window. It stays set while the window is only hidden, so a half-written answer survives a close.
@@ -232,7 +233,7 @@ function DeskLoaded({ rec, initial }: { rec: LearnerRecord; initial?: string[] }
   useEffect(() => {
     follow.current = () => {
       const l = parseDeskLink(location.hash, ids);
-      const k = parseCheckLink(location.hash);
+      const k = parseCheckLink(location.hash) ?? parseLookLink(location.hash);
       const q = parseQueueLink(location.hash);
       if (q) openQueue(q);
       else if (k) openCheck(k);
@@ -258,7 +259,7 @@ function DeskLoaded({ rec, initial }: { rec: LearnerRecord; initial?: string[] }
 
   const chapter = rec.chapters.find((c) => c.id === chapterId)!;
   const queue = queues.find((q) => q.id === queueId);
-  const week = weekView ?? queue?.week ?? (checkId ? checkWeek(checkId) : progWeek(chapter.tier, chapter.week));
+  const week = weekView ?? queue?.week ?? (checkId === "SIEM" ? LOOK_WEEK : checkId ? checkWeek(checkId) : progWeek(chapter.tier, chapter.week));
   const today = currentWeek(rec.startedAt);
   const calendar = today > WEEKS ? `the ${WEEKS} planned weeks have passed` : today !== week ? `calendar week ${today}` : "";
   const data = chapters[chapterId];
@@ -307,11 +308,13 @@ function DeskLoaded({ rec, initial }: { rec: LearnerRecord; initial?: string[] }
               {resume && <ResumeCard rec={rec} onGo={openChapter} onClose={() => setResume(false)} />}
               {queue
                 ? <QueueScreen key={queue.id} id={queue.id} onBack={() => openWeek(week)} />
+                : checkId === "SIEM"
+                ? <SiemLook onBack={() => openWeek(week)} />
                 : checkId && checks.some((c) => c.id === checkId)
                 ? <CheckScreen key={checkId} id={checkId} onBack={() => openWeek(week)} />
                 : weekView
                 ? <WeekOverview key={weekView} rec={rec} week={weekView} onChapter={openChapter} onWeek={openWeek} />
-                : <TaskSheet key={chapterId} id={chapterId} onStep={openStep} onChapter={openChapter} />}
+                : <TaskSheet key={chapterId} id={chapterId} covered={stepOpen} onStep={openStep} onChapter={openChapter} />}
             </main>
             <Toolbar onTasks={() => { openWeek(week); setPanel(true); }} />
           </div>

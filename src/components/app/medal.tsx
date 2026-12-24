@@ -16,13 +16,13 @@ const FILL = "#2644a8"; // sky-700
 const DEEP = "#1a2f7a";
 
 export function Medal({ group, earned, pct, size = 64 }: { group: string; earned: boolean; pct: number; size?: number }) {
-  const c = 2 * Math.PI * 27;
+  const c = 2 * Math.PI * 26;
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="shrink-0">
       <path d="M22 4h8l4 14h-9zM42 4h-8l-4 14h9z" fill={earned ? DEEP : "#cbd5e1"} />
       <circle cx="32" cy="36" r="22" fill={earned ? FILL : "#fff"} stroke={earned ? DEEP : "#cbd5e1"} strokeWidth="2" strokeDasharray={earned ? undefined : "3 3"} />
       {!earned && pct > 0 && (
-        <circle cx="32" cy="36" r="27" fill="none" stroke={FILL} strokeWidth="3" strokeLinecap="round" strokeDasharray={`${(pct / 100) * c} ${c}`} transform="rotate(-90 32 36)" />
+        <circle cx="32" cy="36" r="26" fill="none" stroke={FILL} strokeWidth="3" strokeLinecap="round" strokeDasharray={`${(pct / 100) * c} ${c}`} transform="rotate(-90 32 36)" />
       )}
       <g transform="translate(20 24)" fill="none" stroke={earned ? "#fff" : "#64748b"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{GLYPH[group] ?? GLYPH.Progress}</g>
     </svg>

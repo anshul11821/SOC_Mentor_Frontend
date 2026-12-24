@@ -1,4 +1,5 @@
 import { api } from "./api";
+import type { Tickets } from "./tickets";
 
 /**
  * The SOC programme (SOC 100 Bridge, SOC 101 Triage): what the backend's /me/soc sends. The chapter a learner is sent
@@ -207,17 +208,17 @@ export interface QueueSet<A extends QueueAlert = QueueAlert> { id: string; clien
 /** The open part only. `causes` is key then label, in screen order. */
 export interface QueuePaper extends QueueLive {
   partsDone: number[]; /** IND is in it only for a fresh practice set, with its cause "unsettled". */ verdicts: Verdict[]; priorities: string[]; causes: [string, string][]; note: { minWords: number } | null;
-  sets: QueueSet[]; draft: { answers: Record<string, QAnswer>; note: string };
+  sets: QueueSet[]; /** Capstone: the days already submitted in this attempt, for the SIEM. */ earlier?: QueueSet[]; draft: { answers: Record<string, QAnswer>; note: string; tickets?: Tickets };
 }
 export interface QueueReviewAlert extends QueueAlert { answer: QAnswer; key: { verdict: string; priority: string; cause: string; /** A second cause the evidence supports as well: worth the same. */ alsoCause?: string }; right: [boolean, boolean, boolean]; points: number; reason: string; evidence: string; step: string | null }
 /** One day of the attack, told once a capstone review is open. `pos` = the alert's place in that day's order, from 1. */
 export interface StoryDay { day: number; title: string; total: number; events: { ref: string; pos: number; time: string; text: string }[] }
 /** A capstone day's handover note. `covered` and `must` stay null while the review is held. */
 export interface QueueNote { note: string; notePoints: number; words: number; short: boolean; covered: boolean[] | null; must: string[][] | null }
-export interface QueueReviewPart { n: number; title: string | null; at: number; score: number; accuracy: number; right: number; total: number; missed: string[] | null; missedCount: number; note: QueueNote | null; sets: QueueSet<QueueReviewAlert>[] | null }
+export interface QueueReviewPart { n: number; title: string | null; at: number; score: number; accuracy: number; right: number; total: number; missed: string[] | null; missedCount: number; note: QueueNote | null; sets: QueueSet<QueueReviewAlert>[] | null; /** The learner's own tickets of that part. */ tickets?: Tickets }
 /** While `held` is a sentence, `missed` and every `sets` are null. `score`, `passed`, `at` are null on an attempt still in progress. */
 export interface QueueReview { attempt: number; score: number | null; accuracy: number; passed: boolean | null; right: number; total: number; /** Counts, as `right` is. */ hostile: number | null; cause: number | null; /** 2 = the rules of 22 Dec 2026; 1 = an attempt started before them, marked by the rules it started under. */ rules: number; /** The rule this attempt was marked by. */ passRule: string; /** Null until the attempt is marked. */ conditions: QueueCondition[] | null; missed: string[] | null; missedCount: number; at: number | null; timedOut: boolean; held: string | null; /** True when the answers, marked at the time, would score differently against the key as it is now. Never re-marked. */ rekeyed?: boolean; /** The capstone's attack, day by day. Only when the review is open. */ story?: StoryDay[] | null; parts: QueueReviewPart[] }
-export interface QueueSend { attempt: number; part: number; answers: { ref: string; verdict: string | null; priority: string | null; cause: string | null }[]; note?: string }
+export interface QueueSend { attempt: number; part: number; answers: { ref: string; verdict: string | null; priority: string | null; cause: string | null }[]; note?: string; tickets?: Tickets }
 
 const RAW = { keep: "alert" };
 export const getQueue = (id: string) => api.get<{ queue: QueueSummary; paper: QueuePaper | null }>(`/me/queues/${id}`, RAW);
@@ -285,18 +286,18 @@ export interface QueryMark { rows?: number[] }
 export const runQuery = (id: string, n: number, q: string) => api.post<QueryRun>(`/me/soc/${id}/step/${n}/run`, { q });
 
 /**
- * A task at the learner's own client (docs/orgs/ORG_PLAN.md E5, "Stage 2 as built"). Four tasks are shown under the
- * names of the learner's own enterprise or education client; the server renames the chapter and marks against a key
+ * A task at the learner's own client (docs/orgs/ORG_PLAN.md). Every weekly task is shown under the names of the
+ * learner's own enterprise client (A), education client (B) or both (AB, `tenant` is then "X and Y"); the server renames the chapter and marks against a key
  * renamed the same way, so nothing here changes what is drawn. `yours` is that client's slot on such a task, and null
- * on every other task: those are fixed teaching cases, the same for every learner. Declared here and merged into the
+ * on a task that names no client. Declared here and merged into the
  * interfaces above. A data block of a renamed task whose title changed also carries `t0` (lib/desk-tools.ts, titleKey).
  */
-export interface ChapterRow { yours?: "A" | "B" | null }
-export interface ChapterOut { yours?: "A" | "B" | null }
+export interface ChapterRow { yours?: "A" | "B" | "AB" | null }
+export interface ChapterOut { yours?: "A" | "B" | "AB" | null }
 
 /**
- * The upgrade of 24 Dec 2026 (docs/upgrade/SPEC.md), merged into the interfaces above. `extra`: an AI practice task. It
- * is in the task list, locks nothing after it and counts towards no certificate, total or knowledge check. `diagram` is
+ * The upgrade of 24 Dec 2026 (docs/upgrade/SPEC.md), merged into the interfaces above. `extra`: a practice task
+ * that locks nothing after it and counts towards no certificate, total or knowledge check; no task is one today. `diagram` is
  * drawn in the reading after its first section. All absent on an older API.
  */
 export interface ChapterRow { extra?: boolean }

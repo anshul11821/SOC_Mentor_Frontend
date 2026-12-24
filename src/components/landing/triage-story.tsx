@@ -95,7 +95,7 @@ export function TriageStory({ wrap }: { wrap: string }) {
 
                 <div className={`${CONSOLE} ${css.evidence} border border-[#1e2a44]`}>
                   <div className={`flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b ${HAIR} px-4 py-3 sm:px-5`}>
-                    <span className="text-white">Events on CT-BKP-02</span>
+                    <span className="text-white">Events on BER-BKP-02</span>
                     <span className="text-[12px] text-[#8b98b0]">4 rows, 02:25 to 03:45Z</span>
                   </div>
                   <ol className="px-4 sm:px-5">
@@ -112,7 +112,7 @@ export function TriageStory({ wrap }: { wrap: string }) {
                   <div style={i(EVENTS.length)} className={`${css.evRow} border-t ${HAIR} px-4 py-3.5 sm:px-5`}>
                     <p className={FIELD}>From the handover</p>
                     <p className="mt-1.5">
-                      CT-BKP-02 sends the nightly offsite backup as svc-backup to backup-vendor.example (198.51.100.44), 02:30-04:30Z every night.
+                      BER-BKP-02 sends the nightly offsite backup as svc-backup to backup-vendor.example (198.51.100.44), 02:30-04:30Z every night.
                       Change CHG-5120, owner P. Ruiz. Expected volume 3-5 GB.
                     </p>
                   </div>

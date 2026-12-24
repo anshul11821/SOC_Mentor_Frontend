@@ -110,7 +110,7 @@ export const LADDER: CareerRole[] = [
       "Coordinate recovery with the system owners.",
       "Write the post-incident report.",
     ],
-    programme: "Not covered, apart from one chapter on the evidence an L1 must capture before anyone touches the host (V1-C05).",
+    programme: "Not covered, apart from one chapter on the evidence an L1 must capture before anyone touches the host (T8.1).",
   },
 ];
 
@@ -127,7 +127,7 @@ export const L1_DUTIES: Duty[] = [
   { duty: "Give a verdict in exact language", why: "\"False positive\" and \"benign true positive\" lead to different fixes. Mixing them hides the noise.", chapters: ["V1-C03", "V1-C04"] },
   { duty: "Capture evidence before anything is contained", why: "Containment can destroy what the investigation needs.", chapters: ["V1-C05"] },
   { duty: "Triage the common alert types", why: "The Big Six playbooks cover most of what reaches an L1 queue.", chapters: ["V1-C06", "V1-C07", "V1-C08", "V1-C09", "V1-C10", "V1-C11"] },
-  { duty: "Recognise attacks that use AI", why: "A cloned voice or a planted instruction still leaves an ordinary trail in the logs. These two tasks are extra practice and count towards no certificate.", chapters: ["V1-C06A", "V1-C11A"] },
+  { duty: "Recognise attacks that use AI", why: "A cloned voice or a planted instruction still leaves an ordinary trail in the logs.", chapters: ["V1-C06A", "V1-C11A"] },
   { duty: "Write tickets and handovers", why: "Your ticket is the only part of your work the next analyst sees.", chapters: ["V1-C13", "V1-C15"] },
   { duty: "Work for several clients at once", why: "At an MSSP the same alert can be normal for one client and an incident for another.", chapters: ["V1-C14"] },
   { duty: "Get hired", why: "Not a duty, but the step before all of them: the CV, the portfolio and the interview.", chapters: ["V0-C08"] },
@@ -136,7 +136,7 @@ export const L1_DUTIES: Duty[] = [
 /** What the programme does not do. Each line is a fact about this product, checked against README.md. */
 export const NOT_COVERED: string[] = [
   "Volumes 2 to 4 of the source programme (SOC 301 and SOC 501) are not built. The chapters you read point ahead to them in places, for example for rule tuning and for deeper identity and cloud attack coverage. Those chapters do not exist here yet.",
-  "SOC 101 ends with a capstone shift and an L1 triage exam, on alerts written for this platform and marked against an answer key. Both must be passed for the SOC 101 certificate, as well as its 15 tasks. The exam allows three sittings and the capstone three attempts.",
+  "SOC 101 ends with a capstone shift and an L1 triage exam, on alerts written for this platform and marked against an answer key. Both must be passed for the SOC 101 certificate, as well as its 17 tasks. The exam allows three sittings and the capstone three attempts.",
   "There is no live SOC range. The tasks show alerts and logs written for this platform, on the page. You do not operate a real SIEM or EDR console here, so do not claim product experience from these tasks.",
   "No person reviews your work. Every score comes from an automatic check against an answer key; a written answer may also carry a labelled AI mark.",
   "L2 investigation, threat hunting, detection engineering and incident response are described above so you can see where the path leads. None of them is taught here.",

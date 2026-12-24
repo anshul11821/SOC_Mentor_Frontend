@@ -1,0 +1,86 @@
+/* The object on an inside page's band (docs/site-redesign/PAGES_DEPTH.md). A 340 by 200 stage: x runs right from the left
+   edge, y up from the floor, z towards the reader. Transform and opacity only; reduced motion and touch get it still. */
+.scene {
+  width: 340px;
+  height: 200px;
+  perspective: 1100px;
+}
+.turn,
+.pose {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+.pose {
+  transform: translateY(-6px) scale(0.92) rotateX(-20deg) rotateY(-28deg);
+}
+.block,
+.leaf {
+  position: absolute;
+  left: 0;
+  bottom: 16px;
+  width: var(--w);
+  height: var(--h);
+  transform-style: preserve-3d;
+  transform: translate3d(var(--x), var(--y), var(--z));
+  animation: rise 360ms var(--ease-out) calc(var(--i) * 30ms) backwards;
+}
+.leaf {
+  transform-origin: 50% 100%;
+  transform: translate3d(var(--x), var(--y), var(--z)) rotateY(var(--turn)) rotateX(var(--lean));
+  border-radius: 6px;
+  box-shadow: 0 22px 30px -16px rgba(5, 9, 28, 0.8);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--x), calc(var(--y) + 26px), var(--z));
+  }
+}
+.face,
+.side,
+.top {
+  position: absolute;
+  background: var(--front);
+}
+.face {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 2px;
+  transform: translateZ(calc(var(--d) / 2));
+  color: var(--ink);
+}
+.side {
+  top: 0;
+  left: 100%;
+  width: var(--d);
+  height: 100%;
+  background: var(--shade);
+  transform: translateX(calc(var(--d) / -2)) rotateY(90deg);
+}
+.top {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: var(--d);
+  background: var(--lit);
+  transform: translateY(calc(var(--d) / -2)) rotateX(90deg);
+}
+.pose [data-tone="cobalt"] { --front: #3d63d9; --lit: #7f9ef5; --shade: #2747ab; --ink: #fff; }
+.pose [data-tone="blank"] { --front: #2b3f7c; --lit: #40589f; --shade: #22336a; --ink: #a3b1d6; }
+.pose [data-tone="light"] { --front: #e6ecfb; --lit: #fff; --shade: #b4c3ec; --ink: #1b2c66; }
+.pose [data-tone="green"] { --front: #059669; --lit: #34d399; --shade: #047857; --ink: #fff; }
+.pose [data-tone="amber"] { --front: #d97706; --lit: #fbbf24; --shade: #a65a05; --ink: #fff; }
+.pose [data-tone="rose"] { --front: #e11d48; --lit: #fb7185; --shade: #a81438; --ink: #fff; }
+.leaf {
+  background: linear-gradient(180deg, var(--lit), var(--front));
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .block,
+  .leaf {
+    animation: none;
+  }
+}

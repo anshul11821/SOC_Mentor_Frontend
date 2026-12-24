@@ -26,7 +26,7 @@ export function YourClients() {
       <SectionHead id="your-clients" title="Your two clients" />
       <p className="mb-3 mt-0 max-w-[68ch] text-[13px] leading-[1.5] text-slate-600">
         {drawn ? "Assigned from your account number. Other learners have other clients. " : ""}
-        The weekly tasks are separate teaching cases and do not follow these cards.
+        Every weekly task is set at one of these two.
       </p>
       <div data-block className="grid gap-3 md:grid-cols-2">
         {clients.map((c) => {
@@ -63,12 +63,15 @@ export function YourClientsBar() {
   if (!clients?.length) return null;
   return (
     <Link href="/app#clients" aria-label={`Your two clients: ${clients.map((c) => c.name).join(" and ")}`} title={clients.map((c) => c.name).join(" and ")}
-      data-bar-orgs className="stage-press focus-ring ml-1 flex min-w-0 shrink-0 items-center gap-1.5 rounded-md border-[var(--frame-hair)] px-1.5 py-1 no-underline hover:bg-[var(--frame-hover)] max-md:ml-0 max-md:px-0 max-[359px]:hidden md:border-l md:pl-3">
-      <span className="flex min-w-0 items-center gap-1.5 max-md:gap-0 max-md:[&>span+span]:-ml-2">
+      data-bar-orgs className="stage-press focus-ring ml-1 flex min-w-0 shrink-0 items-center gap-2.5 rounded-lg px-2 py-1.5 no-underline hover:bg-[var(--frame-hover)] max-md:ml-0 max-md:px-0 max-[379px]:hidden">
+      <span className="flex min-w-0 items-center gap-1 xl:gap-4">
         {clients.map((c) => (
-          <span key={c.slot} title={c.name} className="flex min-w-0 items-center gap-1.5 rounded-md border border-[var(--frame-hair)] bg-white py-0.5 pl-0.5 pr-0.5 text-[12px] font-medium leading-none text-[var(--frame-ink)] xl:pr-2">
-            <OrgBadge name={c.name} size={20} />
-            <span className="hidden max-w-[240px] truncate xl:inline">{c.name}</span>
+          <span key={c.slot} title={c.name} className="flex min-w-0 items-center gap-2.5 leading-tight">
+            <span className="lg:hidden"><OrgBadge name={c.name} size={24} ring="var(--frame)" /></span><span className="hidden lg:block"><OrgBadge name={c.name} size={34} ring="var(--frame)" /></span>
+            <span className="hidden min-w-0 xl:block">
+              <span className="block text-[13px] text-[var(--frame-muted)]">Your {KIND[c.slot]} client</span>
+              <span className="block truncate text-[15px] font-medium text-[var(--frame-ink)]">{c.name}</span>
+            </span>
           </span>
         ))}
       </span>

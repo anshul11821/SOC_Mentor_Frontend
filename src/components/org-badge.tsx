@@ -2,9 +2,12 @@ import { orgColour, orgInitials } from "@/lib/desk-look";
 
 /**
  * A client organisation's round badge: its initials on its own colour (lib/desk-look.ts). The same organisation
- * wears the same badge in the top bar, the week tabs, the rail, the week's page and the dock.
+ * wears the same badge in the top bar, the week tabs, the rail, the week's page and the dock. A task worked across
+ * both clients is named "X and Y" (backend orgs.shown_as) and wears both badges.
  */
 export function OrgBadge({ name, size = 18, ring }: { name: string; size?: number; /** The ground it sits on, when it needs an edge (the dock). */ ring?: string }) {
+  const both = name.split(" and ");
+  if (both.length > 1) return <span className="inline-flex shrink-0 gap-0.5">{both.map((n) => <OrgBadge key={n} name={n} size={size} ring={ring} />)}</span>;
   return (
     <span data-org={name} title={name} aria-hidden
       className="inline-grid shrink-0 place-items-center rounded-full font-sans font-semibold leading-none tracking-normal text-white"

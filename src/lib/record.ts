@@ -13,7 +13,7 @@ export interface RecordChapter {
   labTitle: string; artifact: string; lab: LabSummary; tries: number; steps: RecordStep[]; finishedAt: number | null;
   /** docs/TASKS.md section 5. `items` only once the task is submitted. */
   taskId?: string; taskTitle?: string; submittedAt?: number | null; items?: ScoreItem[];
-  /** An extra practice task (AI threats): never counted in totals or towards a certificate. */ extra?: boolean;
+  /** An extra practice task (none today): never counted in totals or towards a certificate. */ extra?: boolean;
 }
 export interface LearnerRecord { name: string; email: string; startedAt: number; passMark: number; chapters: RecordChapter[]; /** The triage queue items (programme weeks 10, 12, 15, 16) with the learner's standing. Absent on an API without them. */ queues?: QueueSummary[] }
 
@@ -26,6 +26,7 @@ export interface Certificate {
   tier: string; name: string; status: CertStatus; id: string | null; verifyUrl: string | null; issuedAt: number | null; expiresAt: number | null;
   /** The first answered step of this tier. */ startedAt?: number | null;
   distinction: boolean; score: number; max: number; chapters: number; passed: number; earned: boolean; requirements: CertRequirement[];
+  /** How many tasks the certificate was issued on; null on a preview. `chapters` is the tier today, which may have grown since. */ issuedChapters?: number | null;
   also: CertQueue[]; /** What is still to do, one plain sentence each, from the server. Empty once the certificate is issued. */ missing: string[];
 }
 /** Public check. Never holds an email or a per-lab score. The id, tier and dates are absent when unavailable. */

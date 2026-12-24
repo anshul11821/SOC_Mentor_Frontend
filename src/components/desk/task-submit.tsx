@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { CountUp } from "@/components/app/count-up";
 import { Icon } from "@/components/icon";
 import { resetLab, sealed, submitTask, taskCode, taskName, type ChapterOut } from "@/lib/soc";
 import { fmtDate, type RecordChapter, type ScoreItem } from "@/lib/record";
 import { REPLY_FIRST } from "@/lib/inbox";
 import { WEEK, progWeek, coreOf } from "@/lib/desk";
 import { useDesk, useDeskUi } from "./desk-context";
+import depth from "./desk-depth.module.css";
 
 const pts = (n: number) => (Math.round(n * 10) / 10).toString();
 /** Which step fails the task when answered wrong, as a sentence with a leading space; empty on a task with no such step. */
@@ -46,10 +48,12 @@ export function Submit({ data, onStep, onChapter }: { data: ChapterOut; onStep: 
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Sealed by this press, with the learner looking: only then is the result brought to them.
+  const [now, setNow] = useState(false);
   const code = taskCode({ taskId: rows[ch.id]?.taskId ?? ch.task?.id, n: ch.n });
   const mine = rec?.chapters.find((c) => c.id === ch.id);
 
-  if (sealed(lab)) return <Sealed data={data} code={code} mine={mine} onStep={onStep} onChapter={onChapter} />;
+  if (sealed(lab)) return <Sealed now={now} data={data} code={code} mine={mine} onStep={onStep} onChapter={onChapter} />;
 
   const left = lab.steps - lab.done;
   const subs = ch.task?.subs ?? [];
@@ -66,6 +70,7 @@ export function Submit({ data, onStep, onChapter }: { data: ChapterOut; onStep: 
     setBusy(true); setError("");
     try {
       const res = await submitTask(ch.id);
+      setNow(true);
       setChapter({ ...data, lab: res.lab, canSubmit: false, submitWhy: null });
       await Promise.all([refresh(), loadChapter(ch.id, true)]);
     } catch (e) {
@@ -95,7 +100,7 @@ export function Submit({ data, onStep, onChapter }: { data: ChapterOut; onStep: 
         {error && <p role="alert" className="m-0 text-[14px] text-amber-800">{error}</p>}
       </div>
       {sure ? (
-        <ConfirmBar busy={busy} message={`Submit task ${code} seals it. You cannot change it afterwards. Continue?`} yes="Yes, submit and seal" onYes={submit} onNo={() => setSure(false)} />
+        <ConfirmBar busy={busy} message={`Submitting seals ${code} and shows your score. You cannot change these answers afterwards. Submit it?`} yes="Yes, submit and seal" onYes={submit} onNo={() => setSure(false)} />
       ) : (
         <button type="button" data-submit disabled={!data.canSubmit} onClick={() => setSure(true)} className="desk-btn desk-btn-primary focus-ring max-sm:basis-full">
           Submit task
@@ -156,12 +161,26 @@ function ScoreRows({ items, data, onStep }: { items: (ScoreItem & { n?: number |
   );
 }
 
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 /** The sealed task: when it went in, the result, how it was made, what it lets the learner say, and the way on. */
-function Sealed({ data, code, mine, onStep, onChapter }: { data: ChapterOut; code: string; mine?: RecordChapter; onStep: (n: number) => void; onChapter: (id: string) => void }) {
+function Sealed({ now, data, code, mine, onStep, onChapter }: { now: boolean; data: ChapterOut; code: string; mine?: RecordChapter; onStep: (n: number) => void; onChapter: (id: string) => void }) {
   const { chapter: ch, lab, results } = data;
   const { rec, rows, loadChapter, refresh } = useDesk();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const verdict = useRef<HTMLDivElement>(null);
+  const pass = Math.ceil((lab.passMark * lab.max) / 100);
+  // CountUp counts whole numbers, so a tenth stands beside it.
+  const [whole, tenth] = pts(lab.score).split(".");
+  // Sealed just now: the stamp and the verdict together where the window holds both, else the result with its table.
+  useEffect(() => {
+    const el = verdict.current;
+    if (!now || !el) return;
+    const stamp = document.querySelector("[data-stage-band] [data-now]");
+    const both = !!stamp?.getClientRects().length && el.getBoundingClientRect().bottom - stamp.getBoundingClientRect().top < innerHeight - 220;
+    el.scrollIntoView({ block: both ? "end" : "start", behavior: still() ? "auto" : "smooth" });
+  }, [now]);
   const noun = ch.task ? "task" : "lab";
   const Noun = ch.task ? "Task" : "Lab";
   const when = mine?.submittedAt ?? rows[ch.id]?.submittedAt ?? mine?.finishedAt;
@@ -191,14 +210,27 @@ function Sealed({ data, code, mine, onStep, onChapter }: { data: ChapterOut; cod
     // One result, top to bottom: the verdict, how the score was made, what it lets you say, and the way on.
     <footer aria-label="Result" className="scroll-mt-16 grid gap-6 border-t border-slate-200 pt-5">
       <section aria-live="polite">
-        <h2 data-result className={`m-0 flex flex-wrap items-center gap-x-2.5 text-[18px] font-semibold tracking-[-0.01em] ${lab.passed ? "text-emerald-700" : "text-amber-800"}`}>
-          <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-white ${lab.passed ? "bg-emerald-600" : "bg-amber-600"}`}><Icon name={lab.passed ? "check" : "minus"} size={12} strokeWidth={3.5} /></span>
-          {lab.passed ? `${Noun} passed` : `${Noun} not passed`}, {pts(lab.score)} of {lab.max}{lab.autofail && ", automatic fail"}
-        </h2>
-        <p className="m-0 mt-1.5 flex flex-wrap items-center gap-x-2 text-[13px] text-slate-600">
-          <Icon name="lock" size={13} className="text-slate-500" /> {code} is sealed{when ? `, submitted ${fmtDate(when)}` : ""}{data.tries > 0 && <span>, attempt {data.tries + 1}</span>}
-        </p>
-        <p className="m-0 mt-3 max-w-[72ch] text-[14px] leading-[1.55] text-slate-700">
+        <div ref={verdict} className="scroll-mb-[88px] scroll-mt-20 flex flex-wrap items-center gap-x-3 gap-y-2 sm:gap-x-5">
+          <p aria-hidden data-score className="m-0 flex shrink-0 items-baseline gap-1.5 text-[14px] text-slate-600"><span data-now={now || undefined} style={{ minWidth: `calc(${pts(lab.score).length} * (1ch - 0.04em))` }} className={`${depth.score} text-right font-mono text-[40px] font-semibold leading-none tracking-[-0.04em] tabular-nums text-slate-900 max-sm:text-[32px]`}>{now ? <><CountUp value={+whole} />{tenth && `.${tenth}`}</> : pts(lab.score)}</span>of {lab.max}</p>
+          <div className="min-w-0 flex-1 basis-[200px] sm:flex-none">
+            <h2 data-result className={`m-0 flex flex-wrap items-center gap-x-2.5 text-[18px] font-semibold tracking-[-0.01em] ${lab.passed ? "text-emerald-700" : "text-rose-700"}`}>
+              <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-white ${lab.passed ? "bg-emerald-600" : "bg-rose-600"}`}><Icon name={lab.passed ? "check" : "x"} size={12} strokeWidth={3.5} /></span>
+              <span>{lab.passed ? `${Noun} passed` : `${Noun} not passed`}<span className="sr-only">, {pts(lab.score)} of {lab.max}</span>{lab.autofail && ", automatic fail"}</span>
+            </h2>
+            <p className="m-0 mt-1 text-[13px] leading-[1.5] text-slate-600">
+              <Icon name="lock" size={13} className="mr-1.5 inline-block align-[-2px] text-slate-500" />{code} is sealed{when ? `, submitted ${fmtDate(when)}` : ""}{data.tries > 0 && `, attempt ${data.tries + 1}`}
+            </p>
+          </div>
+          {/* The score against the pass line, on one bar the length of the task's points. */}
+          <div data-pass-bar className="relative h-8 min-w-0 flex-1 basis-[240px] text-[12px] leading-none text-slate-600">
+            <span className="absolute top-0 -translate-x-1/2 whitespace-nowrap tabular-nums" style={{ left: `${(pass / lab.max) * 100}%` }}>Pass {pass}</span>
+            <span aria-hidden className="absolute inset-x-0 bottom-1 h-2 overflow-hidden rounded-full bg-slate-200">
+              <span className={`block h-full origin-left ${now ? "draw-once" : ""} ${lab.passed ? "bg-emerald-600" : "bg-rose-600"}`} style={{ transform: `scaleX(${lab.score / lab.max})` }} />
+            </span>
+            <span aria-hidden className="absolute bottom-0 h-4 w-0.5 -translate-x-1/2 bg-slate-900" style={{ left: `${(pass / lab.max) * 100}%` }} />
+          </div>
+        </div>
+        <p className="m-0 mt-2.5 max-w-[72ch] text-[14px] leading-[1.55] text-slate-700">
           {lab.autofail
             ? `You got a critical step wrong: a high-severity true positive closed or not escalated, or a containment choice that leaves the attacker in. In this programme that fails the ${noun} whatever the total.`
             : items.every((it) => it.earned >= it.worth) ? "Full marks: nothing was lost on any step or on your reply."

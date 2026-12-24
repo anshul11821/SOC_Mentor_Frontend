@@ -3,13 +3,14 @@
 import { Fragment, useEffect, useRef } from "react";
 import { Icon } from "@/components/icon";
 import { OrgBadge } from "@/components/org-badge";
-import { TIERS, labState, sealed, stepsDone, taskCode, taskName } from "@/lib/soc";
+import { TIERS, labState, sealed, stepsDone, taskCode, taskName, type QueueSummary } from "@/lib/soc";
 import { fmtDate, type LearnerRecord, type RecordChapter } from "@/lib/record";
-import { WEEK, WEEKS, aboutMin, currentWeek, dueDate, progWeek, EXTRA_LABEL, coreOf } from "@/lib/desk";
+import { WEEK, WEEKS, aboutMin, currentWeek, progWeek, EXTRA_LABEL, coreOf } from "@/lib/desk";
 import { TASK_INK, chapterSources, taskTone, techLabel, weekTitle } from "@/lib/desk-look";
+import { CaseFile, Fact, StageBand } from "./case-file";
 import { useDesk, useDeskUi } from "./desk-context";
 import { WeekExtras } from "./week-extras";
-import { queueBest, queueFacts, queueLab, queueState } from "./queue-screen";
+import { queueBest, queueLab, queueState } from "./queue-screen";
 
 /*
  * The desk's navigation: the sixteen weeks as one strip, the week's tasks as a list down the left, and the week's
@@ -28,7 +29,7 @@ export const tierWeekLabel = (w: number) => `${TIERS[tierOfWeek(w)].name} week $
 /** A state's ink (lib/desk-look.ts): grey not started, cobalt under way, green passed, red not passed, amber waiting. */
 export const STATE_INK = TASK_INK;
 /** The client organisations of a list of tasks, each once, in task order. */
-export const orgsOf = (cs: { tenant?: string | null }[]) => [...new Set(cs.flatMap((c) => (c.tenant ? [c.tenant] : [])))];
+export const orgsOf = (cs: { tenant?: string | null }[]) => [...new Set(cs.flatMap((c) => c.tenant?.split(" and ") ?? []))];
 
 const fine = "[@media(hover:hover)_and_(pointer:fine)]";
 const hover = `${fine}:hover:bg-[var(--frame-hover)]`;
@@ -188,7 +189,7 @@ export function WeekPanel({ rec, week, chapterId, onOverview, onChapter, onColla
             return (
               <li key={c.id}>
                 <button type="button" onClick={() => onChapter(c.id)} aria-current={here ? "page" : undefined}
-                  className={`focus-ring grid w-full grid-cols-[20px_minmax(0,1fr)] gap-2.5 rounded-lg border px-2 py-2.5 text-left transition-colors duration-150 ${here ? "border-[#9db6f3] bg-white shadow-[0_1px_2px_rgba(20,31,66,0.06)]" : `border-transparent ${hover}`}`}>
+                  className={`focus-ring grid w-full grid-cols-[20px_minmax(0,1fr)] gap-2.5 rounded-lg border px-2 py-2.5 text-left transition-colors duration-150 ${here ? "border-[#9db6f3] bg-white shadow-[0_1px_2px_rgba(20,31,66,0.1),0_10px_18px_-8px_rgba(20,31,66,0.32)]" : `border-transparent ${hover}`}`}>
                   <span className="pt-px"><Mark c={c} locked={t.locked} size={20} /></span>
                   <span className="min-w-0">
                     <span className="flex items-center gap-1.5">
@@ -199,7 +200,7 @@ export function WeekPanel({ rec, week, chapterId, onOverview, onChapter, onColla
                     <span className={`mt-1.5 block text-[13px] leading-[1.4] [text-wrap:pretty] ${t.locked ? "text-[var(--frame-dim)]" : "font-medium text-[var(--frame-ink)]"}`}>{t.name}</span>
                     {c.extra && <span data-extra className={`mt-1 block text-[12px] font-medium ${dim}`}>{EXTRA_LABEL}, not required</span>}
                     <span className={`mt-1 block text-[12px] tabular-nums ${dim}`}>
-                      {t.locked ? t.why : <><span className={`font-medium ${STATE_INK[taskTone(c.lab)]}`}>{s.label}</span>, {c.lab.done} of {c.lab.steps} steps</>}
+                      {t.locked ? <span title={t.why}>Locked</span> : <><span className={`font-medium ${STATE_INK[taskTone(c.lab)]}`}>{s.label}</span>, {c.lab.done} of {c.lab.steps} steps</>}
                     </span>
                   </span>
                 </button>
@@ -261,8 +262,14 @@ export function ChapterPills({ rec, week, chapterId, onOverview, onChapter }: Pa
   const task = useTask();
   const pill = "focus-ring flex h-11 min-w-0 shrink-0 touch-manipulation select-none items-center gap-2 rounded-md px-2.5 text-left text-[13px] transition-colors duration-150 md:h-9";
   const on = "bg-white font-medium text-[var(--frame-ink)] shadow-[inset_0_0_0_1px_#9db6f3]";
+  // The row scrolls: keep the pill of the page on screen in view.
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = nav.current, pill = el?.querySelector<HTMLElement>("[aria-current=page]");
+    if (el && pill) el.scrollLeft = pill.offsetLeft - (el.clientWidth - pill.offsetWidth) / 2;
+  }, [chapterId, week]);
   return (
-    <nav aria-label={`Week ${week} tasks`} className="flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none]">
+    <nav ref={nav} aria-label={`Week ${week} tasks`} className="relative flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none]">
       <button type="button" onClick={onOverview} aria-current={chapterId === null ? "page" : undefined} className={`${pill} ${chapterId === null ? on : `text-[var(--frame-dim)] ${hover}`}`}>
         <span className="grid h-6 w-6 place-items-center rounded bg-[var(--accent)] text-white"><Icon name="layers" size={13} /></span> Week {week}
       </button>
@@ -282,12 +289,53 @@ export function ChapterPills({ rec, week, chapterId, onOverview, onChapter }: Pa
   );
 }
 
+/** Where the week stands, on the band: the desk's four tones, light enough for the stage. */
 const BAND = {
-  steel: { box: "border-[#c9d7f8] bg-[#e9effd]", icon: "bg-[var(--accent)] text-white", glyph: "arrowRight" },
-  green: { box: "border-emerald-200 bg-emerald-50", icon: "bg-emerald-600 text-white", glyph: "check" },
-  rose: { box: "border-rose-200 bg-rose-50", icon: "bg-rose-600 text-white", glyph: "x" },
-  mute: { box: "border-[var(--frame-hair)] bg-[var(--sheet)]", icon: "bg-[#e3e8f3] text-[#586688]", glyph: "lock" },
+  steel: { ink: "text-white", glyph: "" }, // its button says it
+  green: { ink: "text-emerald-300", glyph: "check" },
+  rose: { ink: "text-rose-300", glyph: "x" },
+  mute: { ink: "text-[var(--stage-text)]", glyph: "lock" },
 } as const;
+
+/** The tries at a week's queue item, every one drawn, used or not: the week's task table, with a row a try. */
+function QueueAttempts({ q, allowed, over, onOpen }: { q: QueueSummary; allowed: number; /** Not passed and none left: only then is a try red. */ over: boolean; /** Where the band's button goes elsewhere, the way back in. */ onOpen?: () => void }) {
+  const exam = q.kind === "exam", noun = exam ? "Sitting" : "Attempt";
+  const pct = (n: number | null) => (n === null ? null : `${n}%`);
+  const heads = [...(exam ? ["Hostile or not", "What settles it"] : ["Days", "Score"]), "Verdicts right", "Result", "Date"];
+  const cols = "@[720px]:grid @[720px]:grid-cols-[84px_repeat(5,minmax(0,1fr))] @[720px]:gap-x-5";
+  const pad = "px-4 @[640px]:px-6";
+  return (
+    <section data-week-attempts aria-labelledby="week-attempts">
+      <div className={`flex items-baseline justify-between gap-x-4 pb-2 pt-3.5 ${pad}`}>
+        <h2 id="week-attempts" className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-slate-900">Your {exam ? "sittings" : "attempts"}</h2>
+        {onOpen && <button type="button" data-q-item={q.id} onClick={onOpen} className="focus-ring rounded text-[13px] font-medium text-sky-700 underline underline-offset-2">Open {q.id}</button>}
+      </div>
+      <div aria-hidden className={`hidden border-y border-slate-200 bg-slate-50 py-1.5 text-[12px] font-medium text-slate-500 ${pad} ${cols}`}><span>{noun}</span>{heads.map((h) => <span key={h}>{h}</span>)}</div>
+      <ol className="m-0 list-none border-b border-slate-200 p-0 @max-[719px]:border-t">
+        {Array.from({ length: allowed }, (_, i) => i + 1).map((n) => {
+          const a = q.attempts.find((x) => x.n === n), now = q.live?.attempt === n;
+          const fail = over ? { ink: "text-rose-700", bar: "bg-rose-600" } : { ink: "text-amber-700", bar: "bg-amber-500" };
+          const days = (
+            <span className="flex gap-1">
+              {Array.from({ length: q.parts }, (_, d) => <span key={d} aria-hidden title={`Day ${d + 1}`} className={`h-2 w-6 rounded-[2px] ${a ? (a.passed ? "bg-emerald-500" : fail.bar) : now && d + 1 < q.live!.part ? "bg-[var(--accent)]" : now && d + 1 === q.live!.part ? "bg-[#9db6f3]" : "bg-slate-200"}`} />)}
+              {now && <span className="sr-only">day {q.live!.part} of {q.parts}</span>}
+            </span>
+          );
+          const cells = [...(exam ? [a && pct(a.hostile), a && pct(a.cause)] : [days, a && pct(a.score)]), a && `${a.right} of ${a.total}`,
+            <span key="r" className={`font-medium ${a ? (a.passed ? "text-emerald-700" : fail.ink) : now ? "text-sky-700" : "text-slate-500"}`}>{a ? (a.passed ? "Passed" : "Not passed") : now ? "In progress" : "Not used"}</span>, a && fmtDate(a.at)];
+          return (
+            <li key={n} className={`flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200 py-2.5 text-[14px] tabular-nums text-slate-900 first:border-t-0 ${pad} ${cols} ${now ? "bg-sky-50/70 shadow-[inset_3px_0_0_#2644a8]" : ""}`}>
+              <span className={`font-medium ${a || now ? "" : "text-slate-500"}`}><span className="@[720px]:sr-only">{noun} </span>{n}</span>
+              {cells.map((x, i) => (
+                <span key={i} className={x ? "" : "hidden text-slate-400 @[720px]:block"}>{x ? <>{typeof x === "string" && i < 3 && <span className="text-[13px] text-slate-500 @[720px]:sr-only">{heads[i]} </span>}{x}</> : <span aria-hidden>-</span>}</span>
+              ))}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
 
 /** The week, before its tasks: what it is, where it stands and the one thing to do next, then its tasks, who they are for and how far each has got. */
 export function WeekOverview({ rec, week, onChapter, onWeek }: { rec: LearnerRecord; week: number; onChapter: (id: string) => void; onWeek: (w: number) => void }) {
@@ -303,7 +351,6 @@ export function WeekOverview({ rec, week, onChapter, onWeek }: { rec: LearnerRec
   const s = weekState(cs);
   const req = coreOf(cs);
   const hrs = req.reduce((n, c) => n + (task(c).hrs ?? 0), 0);
-  const orgs = orgsOf(cs);
 
   // Where the week stands, and the one move it offers.
   const next = req.find((c) => !sealed(c.lab) && !task(c).locked);
@@ -321,7 +368,7 @@ export function WeekOverview({ rec, week, onChapter, onWeek }: { rec: LearnerRec
       : q.live ? { tone: "steel", head: `${q.title} is under way.`, text: `${qs.label}. Your decisions so far are saved.`, go: { label: `Continue ${q.id}`, run: () => openQueue(q.id) } }
       : qs.tone === "green" ? { tone: "green", head: `Week ${week} is complete.`, text: `${qs.label}. ${nextWeek ? `Week ${nextWeek} is next.` : last}`, go: nextWeek ? { label: `Go to week ${nextWeek}`, run: () => onWeek(nextWeek) } : { label: `Open ${q.id}`, run: () => openQueue(q.id) } }
       : qs.tone === "rose" ? { tone: "rose", head: `Week ${week} is finished.`, text: `${qs.label}, and no ${q.kind === "exam" ? "sitting" : "attempt"} is left. Each review stays open.`, go: { label: `Open ${q.id}`, run: () => openQueue(q.id) } }
-      : { tone: "steel", head: q.attemptsUsed ? `${qs.label}.` : `Week ${week} is open.`, text: q.kind === "exam" ? "This week's work is the L1 triage exam: 40 alerts from two clients, against the clock." : "This week's work is the capstone: three days of one shift at one client, with a handover note each day.", go: { label: `Open ${q.id}`, run: () => openQueue(q.id) } }
+      : { tone: "steel", head: q.attemptsUsed ? `${qs.label}.` : `Week ${week} is open.`, text: q.kind === "exam" ? "This week's work is the L1 triage exam: 40 alerts from two clients, against the clock." : `${q.title}, with a handover note each day.`, go: { label: `Open ${q.id}`, run: () => openQueue(q.id) } }
     ) : next ? {
       tone: "steel", head: next.lab.done ? `${task(next).code} is under way.` : s.done ? `${task(next).code} is next.` : `Week ${week} is open.`,
       text: stepsDone(next.lab) ? "Every step is answered. Submit it to seal the task and see your score." : next.lab.done ? `Step ${next.lab.done + 1} of ${next.lab.steps} is next.` : `Start with ${task(next).code}: read the chapter, then answer its ${next.lab.steps} steps.`,
@@ -337,82 +384,81 @@ export function WeekOverview({ rec, week, onChapter, onWeek }: { rec: LearnerRec
       go: blocker ? { label: `Go to ${task(blocker).code}`, run: () => onChapter(blocker.id) } : undefined,
     };
   const b = BAND[band.tone];
+  const late = week < today && (band.tone === "steel" || band.tone === "mute"); // the week's last day is behind the calendar
+  // What the capstone and the exam draw on.
+  const learned = q ? coreOf(rec.chapters).filter((c) => c.tier === tierOfWeek(week)) : [];
 
-  const cols = "@[720px]:grid-cols-[84px_minmax(0,1fr)_minmax(0,220px)_112px_170px]";
+  const pad = "px-4 @[640px]:px-6"; // the task sheet's own, so the two pages line up
+  const cols = "@[720px]:grid-cols-[84px_minmax(0,2fr)_minmax(112px,1.4fr)_170px]";
   const sources = [...new Set(cs.flatMap((c) => chapterSources(c.id)))];
   const techs = [...new Set(cs.flatMap((c) => c.attack ?? []))];
   const chip = "inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-[12px] leading-none text-slate-700";
-  const fact = "min-w-0 bg-white px-4 py-2.5";
-  const factLabel = "flex items-center gap-1.5 text-[12px] text-slate-500";
   return (
-    <article className="desk-rise w-full px-4 pb-[104px] pt-6 sm:px-6 lg:px-8">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <span data-week-badge className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-[var(--accent)] font-mono text-[15px] font-semibold text-white">W{week}</span>
-        <div className="min-w-0 flex-1 basis-[280px]">
-          <h1 className="m-0 text-[22px] font-semibold leading-[1.25] tracking-[-0.02em] text-[#0d1526] [text-wrap:balance]">{weekTitle(week)}</h1>
-          <p className="m-0 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-600 [&>span+span]:border-l [&>span+span]:border-slate-300 [&>span+span]:pl-3 max-sm:[&>span+span]:border-0 max-sm:[&>span+span]:pl-0">
-            <span>Week {week} of {WEEKS}</span>
-            <span>{tier.name} {tier.volume}, week {week <= 4 ? week : week - 4}</span>
-            <span title="Planned from the day you joined. Dates lock nothing.">{week === today ? "This week, " : "Planned for "}{fmtDate(start)} to {fmtDate(start + WEEK - 86400)}</span>
-          </p>
-        </div>
-        {orgs.length > 0 && <div className="flex flex-wrap items-center gap-1.5">{orgs.map((o) => <span key={o} className={chip}><OrgBadge name={o} size={18} />{o}</span>)}</div>}
-      </header>
+    <article className="desk-rise @container w-full pb-[104px]">
+      {/* The band: what the week is, where it stands and the one thing to press. The file beside it holds a sheet for each task of the week. */}
+      <StageBand className={`py-4 ${pad}`}
+        file={<CaseFile label={`W${week}`} stamp={band.tone === "green" ? { text: "Passed", passed: true } : undefined}
+          sheets={q && qs ? [{ code: q.id, tone: qs.tone === "amber" ? "steel" : qs.tone }] : cs.map((c) => ({ code: task(c).code, tone: taskTone(c.lab) }))} />}>
+        <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5">
+          <h1 className="font-display m-0 min-w-0 text-[20px] font-semibold leading-[1.2] tracking-[-0.02em] text-white [text-wrap:balance] @[620px]:text-[24px]">
+            <span data-week-badge className="mr-2.5 inline-block rounded-md bg-white px-1.5 py-1 align-[3px] font-mono text-[12px] font-semibold leading-none tracking-normal text-[var(--stage)]">W{week}</span>{weekTitle(week)}
+          </h1>
+          {/* From md the app's header says it (app-shell.tsx, Where). */}
+          <p className="m-0 text-[13px] text-[var(--stage-dim)] md:hidden">{tier.name} {tier.volume}, week {week} of {WEEKS}</p>
+        </header>
 
-      <section data-week-band aria-label="Where this week stands" className={`mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border px-3.5 py-3 ${b.box}`}>
-        <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${b.icon}`}><Icon name={b.glyph} size={16} strokeWidth={2.4} /></span>
-        <p className="m-0 min-w-0 flex-1 basis-[260px] text-[14px] leading-[1.5] text-slate-700"><strong className="font-semibold text-[#0d1526]">{band.head}</strong> {band.text}</p>
-        {band.go && <button type="button" onClick={band.go.run} className={`desk-btn focus-ring ${band.tone === "steel" ? "desk-btn-primary" : "desk-btn-secondary"}`}>{band.go.label}<Icon name="arrowRight" size={14} /></button>}
-      </section>
-
-      {q ? (
-        <dl data-week-facts className="m-0 mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 sm:grid-cols-4">
-          <div className={fact}><dt className={factLabel}><Icon name="list" size={13} />Alerts</dt><dd className="m-0 mt-0.5 font-mono text-[15px] font-medium tabular-nums text-slate-900">{q.alerts}</dd></div>
-          <div className={fact}><dt className={factLabel}><Icon name="target" size={13} />Best so far</dt><dd className={`m-0 mt-0.5 font-medium tabular-nums text-slate-900 ${queueBest(q) === null ? "text-[14px]" : "font-mono text-[15px]"}`}>{queueBest(q) === null ? "None yet" : `${queueBest(q)}%`}</dd></div>
-          <div className={fact}><dt className={factLabel}><Icon name="refresh" size={13} />{q.kind === "exam" ? "Sittings left" : "Attempts left"}</dt><dd className="m-0 mt-0.5 font-mono text-[15px] font-medium tabular-nums text-slate-900">{q.attemptsLeft}/{q.attemptsAllowed}</dd></div>
-          <div className={fact}><dt className={factLabel}><Icon name="clock" size={13} />Time</dt><dd className="m-0 mt-0.5 text-[14px] font-medium text-slate-900">{q.minutes ? `${q.minutes} minutes, on the clock` : "No limit"}</dd></div>
+        <dl data-week-facts className="m-0 mt-2.5 flex flex-wrap gap-x-4 gap-y-1 @[620px]:gap-x-9 @[620px]:gap-y-2">
+          <Fact label={week === today ? "This week" : "Planned for"} icon="calendar" tone={late ? "amber" : "plain"}><span title="Planned from the day you joined. Dates lock nothing.">{fmtDate(start)} to {fmtDate(start + WEEK - 86400)}{late && <span className="font-normal">, past</span>}</span></Fact>
+          {q ? <>
+            <Fact label="Alerts" icon="list">{q.alerts}</Fact>
+            <Fact label="Best so far" icon="target">{queueBest(q) === null ? "None yet" : `${queueBest(q)}%`}</Fact>
+            <Fact label={q.kind === "exam" ? "Sittings left" : "Attempts left"} icon="refresh">{q.attemptsLeft}/{q.attemptsAllowed}</Fact>
+            <Fact label="Time" icon="clock">{q.minutes ? `${q.minutes} minutes, on the clock` : "No limit"}</Fact>
+          </> : <>
+            <Fact label="Tasks passed" icon="checkSquare">{s.passed}/{req.length}</Fact>
+            <Fact label="Steps answered" icon="list">{s.done}/{s.total}</Fact>
+            <Fact label="Planned time" icon="clock">{hrs ? aboutMin(Math.round(hrs * 60)) : "Not set"}</Fact>
+            <Fact label="Pass mark" icon="target">{rec.passMark}% in each task</Fact>
+          </>}
         </dl>
-      ) : <dl data-week-facts className="m-0 mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 sm:grid-cols-4">
-        <div className={fact}><dt className={factLabel}><Icon name="checkSquare" size={13} />Tasks passed</dt><dd className="m-0 mt-0.5 font-mono text-[15px] font-medium tabular-nums text-slate-900">{s.passed}/{req.length}</dd></div>
-        <div className={fact}><dt className={factLabel}><Icon name="list" size={13} />Steps answered</dt><dd className="m-0 mt-0.5 font-mono text-[15px] font-medium tabular-nums text-slate-900">{s.done}/{s.total}</dd></div>
-        <div className={fact}><dt className={factLabel}><Icon name="clock" size={13} />Planned time</dt><dd className="m-0 mt-0.5 text-[14px] font-medium text-slate-900">{hrs ? aboutMin(Math.round(hrs * 60)) : "Not set"}</dd></div>
-        <div className={fact}><dt className={factLabel}><Icon name="target" size={13} />Pass mark</dt><dd className="m-0 mt-0.5 text-[14px] font-medium text-slate-900">{rec.passMark}% in each task</dd></div>
-      </dl>}
+        {q && <p className="m-0 mt-2.5 text-[13px] leading-[1.45] text-[var(--stage-dim)] [text-wrap:pretty]">You pass with {q.passRule} The SOC 101 certificate needs this passed, as well as every SOC 101 task. It does not change your task marks. The result shows in My scores. Dates lock nothing.</p>}
 
-      <p className="m-0 mt-5 max-w-[84ch] text-[14px] leading-[1.6] text-slate-600 [text-wrap:pretty]">
-        {q ? `This week has no chapter and no task. You apply what the fifteen SOC 101 chapters taught on a queue of alerts: ${queueFacts(q)}. The result shows in My scores and does not change your task marks. The SOC 101 certificate needs it passed, as well as every SOC 101 task. ` : `${tier.blurb} `}{q ? "The dates are a plan and lock nothing." : ordered ? "The dates are a plan and lock nothing. Tasks open in order: each opens when every earlier required task of its tier is submitted." : "The dates are a plan, not a lock: every chapter is open and you work in your own order."}
-      </p>
+        <section data-week-band aria-label="Where this week stands" className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2.5 border-t border-[var(--stage-hair)] pt-2.5">
+          <p className="m-0 min-w-0 flex-1 basis-[260px] text-[14px] leading-[1.45] text-[var(--stage-dim)] @[620px]:text-[15px]">{b.glyph && <Icon name={b.glyph} size={15} strokeWidth={2.4} className={`mr-1.5 inline-block align-[-2px] ${b.ink}`} />}<strong className={`font-semibold ${b.ink}`}>{band.head}</strong> {band.text}</p>
+          {/* First on the line where there is room, so it stands in one place on every week; under its sentence on a phone. */}
+          {band.go && <button type="button" onClick={band.go.run} className="btn-stage h-10 min-w-[128px] px-5 text-[14px] @[640px]:order-first @max-[639px]:h-11 @max-[639px]:w-full">{band.go.label}<Icon name="arrowRight" size={14} /></button>}
+        </section>
+      </StageBand>
 
-      {cs.length > 0 && <div className="@container mt-6">
-        <h2 className="m-0 text-[16px] font-semibold tracking-[-0.01em] text-slate-900">This week&rsquo;s tasks</h2>
-        <div className={`mt-3 hidden gap-x-5 rounded-t-lg border border-b-0 border-slate-200 bg-[var(--sheet)] px-3 py-2 text-[12px] font-medium text-[#586688] @[720px]:grid ${cols}`}>
-          <span>Task</span><span>What you do</span><span>Organisation</span><span>Planned for</span><span>Progress</span>
+      {cs.length > 0 && <section aria-labelledby="week-tasks">
+        <div className={`flex flex-wrap items-baseline gap-x-2.5 pb-2 pt-3.5 ${pad}`}>
+          <h2 id="week-tasks" className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-slate-900">This week&rsquo;s tasks</h2>
+          {/* A week still shut has said on the band what opens it. */}
+          {band.tone !== "mute" && <span className="text-[13px] text-slate-600">{ordered ? "Tasks open in order: each opens when every earlier required task of its tier is submitted. The dates are a plan and lock nothing." : "The dates are a plan, not a lock: every chapter is open and you work in your own order."}</span>}
         </div>
-        <ol className="m-0 list-none overflow-hidden rounded-lg border border-slate-200 p-0 @[720px]:rounded-t-none">
+        <div aria-hidden className={`hidden gap-x-5 border-y border-slate-200 bg-slate-50 py-1.5 text-[12px] font-medium text-slate-500 @[720px]:grid ${pad} ${cols}`}>
+          <span>Task</span><span>What you do</span><span>Organisation</span><span>Progress</span>
+        </div>
+        <ol className="m-0 list-none border-b border-slate-200 p-0 @max-[719px]:border-t">
           {cs.map((c) => {
             const st = labState(c.lab);
             const tone = taskTone(c.lab);
             const t = task(c);
-            const due = dueDate(rec.startedAt, c.tier, c.week);
-            const late = !sealed(c.lab) && week < today; // the week's last day is behind the calendar
             return (
-              <li key={c.id} className="border-b border-slate-200 last:border-b-0">
-                <button type="button" onClick={() => onChapter(c.id)} className={`focus-ring grid w-full grid-cols-1 items-start gap-x-5 gap-y-1.5 bg-white px-3 py-3 text-left transition-colors duration-150 [outline-offset:-2px] ${cols} ${fine}:hover:bg-[#f5f7fc]`}>
+              <li key={c.id} className={`border-t border-slate-200 first:border-t-0 ${c === next ? "bg-sky-50/70 shadow-[inset_3px_0_0_#2644a8]" : ""}`}>
+                <button type="button" onClick={() => onChapter(c.id)} className={`focus-ring grid w-full grid-cols-1 items-start gap-x-5 gap-y-1.5 py-2.5 text-left transition-colors duration-150 [outline-offset:-2px] ${pad} ${cols} ${c === next ? "" : `${fine}:hover:bg-slate-50`}`}>
                   <span className="flex items-center gap-2"><Mark c={c} locked={t.locked} size={18} /><span className={codeChip(t.locked)}>{t.code}</span></span>
                   <span className="min-w-0">
                     <span className={`block text-[14px] leading-snug ${t.locked ? "text-slate-600" : "font-medium text-slate-900"}`}>{t.name}</span>
-                    <span className="mt-0.5 block text-[13px] leading-snug text-slate-600">{t.name === c.title ? c.labTitle : c.extra ? c.title : `Chapter ${c.n}: ${c.title}`}</span>
+                    <span className="mt-0.5 block text-[13px] leading-snug text-slate-600">{t.name === c.title ? c.labTitle : c.n % 1 ? c.title /* 7.5: put between two others, so it has no number of its own */ : `Chapter ${c.n}: ${c.title}`}</span>
                     {c.extra && <span data-extra className="mt-1 inline-block rounded border border-slate-300 px-1.5 py-0.5 text-[12px] leading-none text-slate-700">{EXTRA_LABEL}, not required</span>}
                   </span>
                   <span className="min-w-0 text-[13px] leading-snug text-slate-700">
                     {c.tenant ? <span className="flex items-start gap-2"><OrgBadge name={c.tenant} size={18} /><span className="min-w-0">{c.tenant}</span></span> : <span className="hidden text-slate-500 @[720px]:inline">No client: a general task</span>}
                     {t.owner && <span className="mt-0.5 block text-[12px] text-slate-500 @[720px]:pl-[26px]">Assigned by {t.owner}</span>}
                   </span>
-                  <span className={`text-[13px] leading-snug tabular-nums ${late ? "text-amber-700" : "text-slate-700"}`} title={late ? "This date is past." : "A plan from the day you joined. It locks nothing."}>
-                    <span className="@[720px]:hidden">Planned for </span>{fmtDate(due)}{late && <span className="block text-[12px]">date past</span>}
-                  </span>
                   <span className="text-[13px] leading-snug">
-                    {t.locked ? <span className="block text-slate-600">{t.why}</span> : <>
+                    {t.locked ? <span className="block text-slate-600" title={t.why}>Locked</span> : <>
                       <span className={`block font-medium ${STATE_INK[tone]}`}>{st.label}</span>
                       <span className="mt-1 flex items-center gap-2 text-[12px] tabular-nums text-slate-500">
                         <span className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-slate-200"><span className={`block h-full origin-left rounded-full ${tone === "green" ? "bg-emerald-600" : tone === "rose" ? "bg-rose-600" : "bg-[var(--accent)]"}`} style={{ transform: `scaleX(${c.lab.done / Math.max(1, c.lab.steps)})` }} /></span>
@@ -425,50 +471,58 @@ export function WeekOverview({ rec, week, onChapter, onWeek }: { rec: LearnerRec
             );
           })}
         </ol>
-      </div>}
+      </section>}
 
-      <WeekExtras week={week} tier={tierOfWeek(week)} placement="overview" />
-      {queues.some((x) => x.week === week && x.kind === "practice") && <p className="m-0 mt-3 max-w-[84ch] text-[14px] leading-[1.6] text-slate-600">Want to work alerts like these in a real SIEM? The optional <a href="/app/lab" className="focus-ring rounded text-slate-700 underline underline-offset-2">Home Lab</a> loads 40 practice alerts into Wazuh on your own computer. They may not be the ones in your queue. It is not marked.</p>}
-
-      {/* A week with no task: its attempts, every one drawn, used or not. */}
-      {q && q.attemptsAllowed !== null && (
-        <section data-week-attempts aria-labelledby="week-attempts" className="mt-7">
-          <h2 id="week-attempts" className="m-0 text-[16px] font-semibold tracking-[-0.01em] text-slate-900">{q.kind === "exam" ? "Your sittings" : "Your attempts"}</h2>
-          <ol className="m-0 mt-3 list-none overflow-hidden rounded-lg border border-slate-200 p-0">
-            {Array.from({ length: q.attemptsAllowed }, (_, i) => i + 1).map((n) => {
-              const a = q.attempts.find((x) => x.n === n), now = q.live?.attempt === n;
+      {q && qs && q.attemptsAllowed !== null && <QueueAttempts q={q} allowed={q.attemptsAllowed} over={qs.tone === "rose"} onOpen={band.tone === "green" && nextWeek ? () => openQueue(q.id) : undefined} />}
+      {learned.length > 0 && (
+        <section data-week-learned aria-labelledby="week-learned">
+          <div className={`flex flex-wrap items-baseline gap-x-2.5 pb-2 pt-5 ${pad}`}>
+            <h2 id="week-learned" className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-slate-900">The {tier.name} tasks</h2>
+            <span className="text-[13px] tabular-nums text-slate-600">You apply what their chapters taught. {learned.filter((c) => c.lab.passed).length} of {learned.length} passed.</span>
+          </div>
+          <ul className={`m-0 grid list-none grid-cols-1 gap-x-8 border-t border-slate-200 p-0 @[720px]:grid-cols-2 ${pad}`}>
+            {learned.map((c) => {
+              const t = task(c);
               return (
-                <li key={n} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 bg-white px-3 py-2.5 text-[14px] last:border-b-0">
-                  <span className={`w-24 font-medium ${a || now ? "text-slate-900" : "text-slate-500"}`}>{q.kind === "exam" ? "Sitting" : "Attempt"} {n}</span>
-                  {q.kind === "capstone" && <span aria-hidden className="flex gap-1">{Array.from({ length: q.parts }, (_, d) => <span key={d} title={`Day ${d + 1}`} className={`h-2 w-6 rounded-[2px] ${a ? (a.passed ? "bg-emerald-500" : "bg-amber-500") : now && d + 1 < q.live!.part ? "bg-[var(--accent)]" : now && d + 1 === q.live!.part ? "bg-[#9db6f3]" : "bg-slate-200"}`} />)}</span>}
-                  <span className="w-44 tabular-nums text-slate-900">{a ? <>{q.kind === "capstone" ? a.score : q.kind === "exam" && a.hostile !== null ? a.hostile : a.accuracy}%<span className="ml-2 text-[13px] text-slate-500">{q.kind === "exam" && a.hostile !== null ? "hostile or not" : `${a.right} of ${a.total} verdicts`}</span></> : ""}</span>
-                  <span className={`min-w-0 flex-1 text-[13px] font-medium ${a ? (a.passed ? "text-emerald-700" : "text-amber-700") : now ? "text-sky-700" : "text-slate-500"}`}>{a ? `${a.passed ? "Passed" : "Not passed"}, ${fmtDate(a.at)}` : now ? (q.kind === "capstone" ? `In progress: day ${q.live!.part} of ${q.parts}` : "In progress, the clock is running") : "Not used"}</span>
+                <li key={c.id} className="border-b border-slate-200">
+                  <button type="button" onClick={() => onChapter(c.id)} title={t.locked ? `${t.name}. ${t.why}` : t.name} className={`focus-ring flex min-h-11 w-full items-center gap-2 py-2 text-left text-[14px] transition-colors duration-150 @[720px]:min-h-0 ${fine}:hover:bg-slate-50`}>
+                    <Mark c={c} locked={t.locked} size={18} /><span className={`w-12 shrink-0 text-center ${codeChip(t.locked)}`}>{t.code}</span>
+                    <span className={`min-w-0 flex-1 leading-snug ${t.locked ? "text-slate-600" : "text-slate-900"}`}>{t.name}</span>
+                    <span className={`shrink-0 text-[13px] tabular-nums ${t.locked ? "text-slate-600" : `font-medium ${STATE_INK[taskTone(c.lab)]}`}`}>{t.locked ? "Locked" : labState(c.lab).label}</span>
+                  </button>
                 </li>
               );
             })}
-          </ol>
+          </ul>
         </section>
       )}
 
-      {(sources.length > 0 || techs.length > 0) && (
-        <section data-week-skills aria-labelledby="week-skills" className="mt-7">
-          <h2 id="week-skills" className="m-0 text-[16px] font-semibold tracking-[-0.01em] text-slate-900">Skills this week</h2>
-          <dl className="m-0 mt-3 grid gap-3">
-            {sources.length > 0 && (
-              <div className="grid gap-1.5 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-4">
-                <dt className="pt-1 text-[13px] text-slate-600">Sources you read</dt>
-                <dd className="m-0 flex flex-wrap gap-1.5">{sources.map((x) => <span key={x} className={chip}><Icon name="table" size={12} className="text-sky-700" />{x}</span>)}</dd>
-              </div>
-            )}
-            {techs.length > 0 && (
-              <div className="grid gap-1.5 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-4">
-                <dt className="pt-1 text-[13px] text-slate-600">ATT&amp;CK techniques</dt>
-                <dd className="m-0 flex flex-wrap gap-1.5">{techs.map((x) => <span key={x} className={chip}><Icon name="shield" size={12} className="text-sky-700" /><span className="font-mono">{techLabel(x).split(" ")[0]}</span>{techLabel(x).includes(" ") && <span>{techLabel(x).slice(techLabel(x).indexOf(" ") + 1)}</span>}</span>)}</dd>
-              </div>
-            )}
-          </dl>
-        </section>
-      )}
+      {/* One rhythm for the lists below, WeekExtras' own section included. */}
+      <div className={`${pad} [&>section]:mt-5 [&_h2]:text-[15px]`}>
+        {/* A week with no task is its queue item, and the band has already said all its row would. */}
+        {!q && <WeekExtras week={week} tier={tierOfWeek(week)} placement="overview" />}
+        {queues.some((x) => x.week === week && x.kind === "practice") && <p className="m-0 mt-2 text-[13px] leading-[1.5] text-slate-600">Want to work alerts like these in a real SIEM? The optional <a href="/app/lab" className="focus-ring rounded text-slate-700 underline underline-offset-2">Home Lab</a> loads 40 practice alerts into Wazuh on your own computer. They may not be the ones in your queue. It is not marked.</p>}
+
+        {(sources.length > 0 || techs.length > 0) && (
+          <section data-week-skills aria-labelledby="week-skills">
+            <h2 id="week-skills" className="m-0 font-semibold tracking-[-0.01em] text-slate-900">Skills this week</h2>
+            <dl className="m-0 mt-2.5 grid gap-2">
+              {sources.length > 0 && (
+                <div className="grid gap-1.5 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-4">
+                  <dt className="pt-1 text-[13px] text-slate-600">Sources you read</dt>
+                  <dd className="m-0 flex flex-wrap gap-1.5">{sources.map((x) => <span key={x} className={chip}><Icon name="table" size={12} className="text-sky-700" />{x}</span>)}</dd>
+                </div>
+              )}
+              {techs.length > 0 && (
+                <div className="grid gap-1.5 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-4">
+                  <dt className="pt-1 text-[13px] text-slate-600">ATT&amp;CK techniques</dt>
+                  <dd className="m-0 flex flex-wrap gap-1.5">{techs.map((x) => <span key={x} className={chip}><Icon name="shield" size={12} className="text-sky-700" /><span className="font-mono">{techLabel(x).split(" ")[0]}</span>{techLabel(x).includes(" ") && <span>{techLabel(x).slice(techLabel(x).indexOf(" ") + 1)}</span>}</span>)}</dd>
+                </div>
+              )}
+            </dl>
+          </section>
+        )}
+      </div>
     </article>
   );
 }

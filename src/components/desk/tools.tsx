@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/icon";
 import { Md } from "@/components/md";
 import { sealed, taskCode } from "@/lib/soc";
-import { evidenceOf, evidenceOpen, type Evidence } from "@/lib/desk";
+import { blockKey, evidenceOf, evidenceOpen, type Evidence } from "@/lib/desk";
 import { placeName, toolOf, type SourceKey } from "@/lib/desk-tools";
 import { defang, gap, refang, toUtc } from "@/lib/desk-helpers";
 import { PLAYBOOKS } from "@/lib/playbooks";
@@ -37,7 +37,7 @@ function useEvidence(): { pieces: Piece[]; hereBlocks: Set<string> } {
   if (!data || data.open === false) return { pieces: [], hereBlocks: new Set() };
   const pieces = evidenceOf(data.chapter).map((e) => ({ ...e, tool: toolOf(chapterId, blockTitle(e.block), e.block), open: evidenceOpen(data.lab, e) }));
   // A later step repeats the block it is still working, so the step in hand is matched by content, not by step number.
-  const hereBlocks = new Set((here ? data.chapter.lab.steps[here - 1]?.data ?? [] : []).map((b) => JSON.stringify(b)));
+  const hereBlocks = new Set((here ? data.chapter.lab.steps[here - 1]?.data ?? [] : []).map(blockKey));
   return { pieces, hereBlocks };
 }
 
@@ -53,7 +53,7 @@ export function SourceWindow({ tool }: { tool: SourceKey }) {
   const got = mine.filter((p) => p.open);
   const wait = mine.length - got.length;
   // It opens on the block the step in hand reads, when there is one.
-  const [at, setAt] = useState(() => Math.max(0, got.findIndex((p) => hereBlocks.has(JSON.stringify(p.block)))));
+  const [at, setAt] = useState(() => Math.max(0, got.findIndex((p) => hereBlocks.has(blockKey(p.block)))));
   const cur = got[Math.min(at, got.length - 1)];
   return (
     <div data-source={tool} className="flex min-h-full flex-col bg-white">

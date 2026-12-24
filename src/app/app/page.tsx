@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { Bar, Card } from "@/components/ui/primitives";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
-import { CountUp, ErrorState, EmptyState, LIST, PAGE_TITLE, RowLink, SectionHead, Status } from "@/components/app/page-bits";
+import { CountUp, ErrorState, LIST, PAGE_TITLE, RowLink, SectionHead, Status } from "@/components/app/page-bits";
 import { YourClients } from "@/components/app/your-clients";
 import { TiltStage } from "@/components/app/tilt-stage";
 import { useCertificates, useRecord } from "@/components/app/use-record";
@@ -15,8 +15,9 @@ import { Medal } from "@/components/app/medal";
 import { Icon } from "@/components/ui/icon";
 import { EXTRA_LABEL, WEEKS, chapterHref, coreOf, currentWeek, nextUp, progWeek, type NextUp } from "@/lib/desk";
 import { useCachedQuery } from "@/lib/use-query";
-import { deriveBadges } from "@/lib/badges";
+import { deriveBadges, type Badge } from "@/lib/badges";
 import { fmtDate, type Certificate, type RecordChapter } from "@/lib/record";
+import { weekTitle } from "@/lib/desk-look";
 import { TIERS, getChapter, labState, sealed, taskCode, taskName, type StepKind } from "@/lib/soc";
 
 /** The step types, in the task sheet's own words (components/desk/task-sheet.tsx). */
@@ -27,6 +28,13 @@ const field = "text-[12px] uppercase tracking-[0.08em] text-[var(--stage-muted)]
 const useTask = (id: string) => useCachedQuery(`chapter:${id}`, () => getChapter(id)).data?.chapter;
 /** The task's pass line, as the desk states it: the pass mark as a share of the task's own maximum. */
 const passAt = (c: RecordChapter) => Math.ceil((c.lab.max * c.lab.passMark) / 100);
+
+/** A list of rows that runs two abreast on a wide screen, so a row's state sits near its name. An odd last row takes both places. */
+const PAIRS = "grid overflow-hidden rounded-xl border border-slate-200 bg-white [&>li]:-mt-px [&>li]:border-t [&>li]:border-slate-200 lg:grid-cols-2 lg:[&>li:nth-child(even)]:border-l lg:[&>li:last-child:nth-child(odd)]:col-span-2";
+/** A section title at the page's size. */
+const head = (t: string) => <span className="text-[18px]">{t}</span>;
+/** A task's state as a fill, the same four everywhere on this page. */
+const taskFill = (c: RecordChapter) => (c.lab.passed ? "bg-emerald-500" : sealed(c.lab) ? "bg-amber-500" : c.lab.done ? "bg-sky-600" : "bg-slate-300");
 
 /** How many steps of each type a task has, as chips. Holds its height while the task loads, so the row does not jump. */
 function Mix({ id }: { id: string }) {
@@ -61,7 +69,7 @@ function Row({ c, title, sub, mix = false }: { c: RecordChapter; title: string; 
   const s = labState(c.lab);
   return (
     <RowLink href={chapterHref(c.id)} code={taskCode(c)} title={title} sub={sub} meta={mix ? <Mix id={c.id} /> : undefined}>
-      <span className="flex flex-wrap items-center gap-x-5 gap-y-1">{mix && <StepMeter c={c} />}<Status tone={s.tone}>{s.label}</Status></span>
+      <span className="flex flex-col gap-x-5 gap-y-1.5 sm:flex-row sm:items-center">{mix && <StepMeter c={c} />}<Status tone={s.tone}>{s.label}</Status></span>
     </RowLink>
   );
 }
@@ -114,23 +122,93 @@ function Fact({ label, value, href }: { label: string; value: string; href?: str
   );
 }
 
+/** A tier's tasks as one bar, a segment a task: green passed, amber not passed, cobalt in progress, grey not started. */
+function TierBar({ rows }: { rows: RecordChapter[] }) {
+  return (
+    <span aria-hidden className="flex gap-[2px]">
+      {rows.map((c) => <span key={c.id} title={`${taskCode(c)}: ${labState(c.lab).label}`} className={`h-2.5 flex-1 rounded-[2px] ${taskFill(c)}`} />)}
+    </span>
+  );
+}
+
+/** The last five submitted tasks, in the side column. Places not filled yet are drawn, so a new account sees what will stand here. */
+function Recent({ tasks }: { tasks: RecordChapter[] }) {
+  return (
+    <section aria-labelledby="recent" className="flex min-w-0 flex-1 flex-col">
+      <SectionHead id="recent" title={head("Recent results")}>
+        <Link href="/app/submissions" className="focus-ring rounded-sm font-medium text-sky-700 no-underline hover:underline">My Submissions</Link>
+      </SectionHead>
+      <ol data-block className={`${LIST} flex flex-1 flex-col`}>
+        {tasks.map((c) => {
+          const s = labState(c.lab);
+          return (
+            <li key={c.id} className="flex flex-1">
+              <Link href={chapterHref(c.id)} className="row-link focus-ring grid min-h-14 w-full grid-cols-[44px_minmax(0,1fr)] items-center gap-x-3 px-4 py-2 no-underline focus-visible:outline-offset-[-2px]">
+                <span className="rounded-md border border-slate-200 bg-slate-50 py-0.5 text-center font-mono text-[12px] font-medium text-slate-700">{taskCode(c)}</span>
+                <span className="min-w-0">
+                  <span className="row-title block truncate text-[14px] font-medium text-slate-900 transition-colors duration-150">{taskName(c)}</span>
+                  <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <Status tone={s.tone}>{s.label}</Status>
+                    <span className="text-[12px] text-slate-600"><span className="sr-only">Submitted </span>{fmtDate(c.submittedAt ?? c.finishedAt)}{c.tries ? `, attempt ${c.tries + 1}` : ""}</span>
+                  </span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+        {Array.from({ length: 5 - tasks.length }, (_, i) => (
+          <li key={i} className="grid min-h-14 flex-1 grid-cols-[44px_minmax(0,1fr)] items-center gap-x-3 px-4">
+            <span aria-hidden className="h-6 rounded-md border border-dashed border-slate-300" />
+            {i === 0
+              ? <span className="text-[13px] leading-[1.45] text-slate-600">{tasks.length ? "The next task you submit shows here." : <><span className="block font-medium text-slate-900">No task submitted yet</span>A task shows here once you have submitted it.</>}</span>
+              : <span aria-hidden className="h-2 rounded-[2px] bg-slate-100" style={{ width: `${70 - i * 9}%` }} />}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** Every badge on one shelf: earned ones first, then the ones furthest along. Derived from the record (lib/badges.ts), so 0 of n is a fact, not a placeholder. */
+function BadgeShelf({ badges, earned }: { badges: Badge[]; earned: number }) {
+  const rank = (b: Badge) => (b.earned ? 2 : b.have / b.need);
+  return (
+    <section aria-labelledby="badges">
+      <SectionHead id="badges" title={head("Badges")}>
+        <Link href="/app/badges" className="focus-ring rounded-sm font-medium text-sky-700 no-underline hover:underline">{earned} of {badges.length} earned</Link>
+      </SectionHead>
+      <ul data-block className="grid grid-cols-3 gap-x-2 gap-y-6 rounded-xl border border-slate-200 bg-white px-3 py-5 sm:grid-cols-5 lg:px-5 xl:grid-cols-[repeat(15,minmax(0,1fr))]">
+        {[...badges].sort((a, b) => rank(b) - rank(a)).map((b) => (
+          <li key={b.id} title={b.rule} className="flex min-w-0 flex-col items-center text-center">
+            <Medal group={b.group} earned={b.earned} pct={(100 * b.have) / b.need} size={64} />
+            <span className="mt-2 text-[13px] font-medium leading-[1.3] text-slate-900">{b.name}</span>
+            <span className={`mt-1 text-[12px] ${b.earned ? "font-medium text-emerald-700" : "font-mono tabular-nums text-slate-600"}`}>{b.earned ? "Earned" : `${b.have} of ${b.need}`}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Every certificate earned: the finish, in place of the suggested week. What it says next is only what exists here. */
 function Finished({ certs, extras }: { certs: Certificate[]; extras: RecordChapter[] }) {
   const extra = extras.find((c) => !sealed(c.lab));
   return (
-    <section aria-labelledby="finished">
-      <div data-block className="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-5 sm:px-6">
-        <h2 id="finished" className="text-[20px] font-semibold tracking-[-0.015em] text-emerald-900">You have finished the programme</h2>
+    <section aria-labelledby="finished" className="mb-10 mt-6">
+      <div data-block className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-5 sm:px-6">
+        <div className="min-w-0">
+        <h2 id="finished" className="text-[22px] font-semibold tracking-[-0.015em] text-emerald-900">You have finished the programme</h2>
         <ul className="mt-2 text-[14px] leading-[1.6] text-slate-700">
           {certs.map((c) => <li key={c.tier}>{tierLabel(c.tier)} certificate{c.distinction ? ", with distinction" : ""}, issued {fmtDate(c.issuedAt)}</li>)}
         </ul>
-        <div className="mt-4 flex flex-wrap gap-3">
+        </div>
+        <div className="flex flex-wrap gap-3 max-sm:w-full">
           <Link href="/app/certificate" className={`${btnPrimary} max-sm:w-full`}>Open your certificates</Link>
           <Link href="/app/cv" className={`${btnSecondary} max-sm:w-full`}>Open your CV</Link>
         </div>
       </div>
-      <h3 className="mb-2 mt-6 text-[16px] font-semibold tracking-[-0.01em] text-slate-900">What to learn next</h3>
-      <ul className={LIST}>
+      <h3 className="mb-3 mt-8 text-[18px] font-semibold tracking-[-0.01em] text-slate-900">What to learn next</h3>
+      <ul className={PAIRS}>
         {extra && <RowLink href={chapterHref(extra.id)} code={taskCode(extra)} title={EXTRA_LABEL} sub={taskName(extra)} />}
         <RowLink href="/app/lab" title="Home Lab" sub="Install a free SIEM on your own computer and search alerts in it" />
         <RowLink href="/app/career" title="Career" sub="The roles above L1 and what they do" />
@@ -189,21 +267,24 @@ export default function Dashboard() {
   const first = rec.name ? rec.name.split(" ")[0] : "there";
   const earned = d.badges.filter((b) => b.earned).length;
   const n = d.next;
+  const lead = !done || !!n;
 
   return (
-    <div className="page-shell">
+    <div className="page-shell !pb-36">
       <header>
         <h1 className={PAGE_TITLE}>Good to see you, {first}.</h1>
         <p className="mt-1.5 text-[14px] leading-[1.55] text-slate-600">
-          {done ? "Every task, the capstone shift and the L1 triage exam are passed." : <>{!n ? "Every task submitted" : d.started ? "Pick up where you left off" : "Not started yet"}. Week {Math.min(d.week, d.weeks)} of {d.weeks} suggested.</>}
+          {done ? (n ? "Every certificate is earned. There is still a task to do." : "Every task, the capstone shift and the L1 triage exam are passed.") : <>{!n ? "Every task submitted" : d.started ? "Pick up where you left off" : "Not started yet"}. Week {Math.min(d.week, d.weeks)} of {d.weeks} suggested.</>}
         </p>
       </header>
 
-      <div className="mt-6 grid grid-cols-1 items-start gap-x-8 gap-y-10 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="min-w-0 space-y-10">
+      {done && <Finished certs={certs} extras={d.extras} />}
+
+      {/* The two columns end level: the chart on the left and the results on the right share what height is over. With no lead card (all finished) the three stand side by side. */}
+      <div className={`mt-6 grid grid-cols-1 gap-x-8 gap-y-10 ${lead ? "lg:grid-cols-[minmax(0,1fr)_360px]" : "lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_340px_360px]"}`}>
+        <div className="flex min-w-0 flex-col gap-10">
           {/* The lead: the next thing to do, as the open alert of the queue, on the stage (tilt-stage.tsx). */}
-          {done && <Finished certs={certs} extras={d.extras} />}
-          {(!done || n) && <TiltStage labelledBy="next">
+          {lead && <TiltStage labelledBy="next">
             <div className="flex items-center justify-between gap-4 border-b border-[var(--stage-hair)] px-5 py-3 font-mono sm:px-6">
               <h2 id="next" className={field}>{n ? (d.started ? "Your next step" : "Your first step") : "Programme"}</h2>
               {n && <span className={`flex items-center gap-2 ${field}`}><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-emerald-400" />Open</span>}
@@ -234,9 +315,10 @@ export default function Dashboard() {
                     <dd className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                       <span className="text-white">{n.label}</span>
                       <span aria-hidden className="flex gap-1 @2xl:hidden">
-                        {Array.from({ length: n.chapter.lab.steps }).map((_, i) => (
-                          <span key={i} className={`h-2.5 w-2.5 rounded-[2px] ${i < n.chapter.lab.done ? "bg-emerald-400" : i === n.chapter.lab.done ? "bg-white" : "bg-[#34467e]"}`} />
-                        ))}
+                        {Array.from({ length: n.chapter.lab.steps }, (_, i) => {
+                          const a = n.chapter.steps.find((x) => x.n === i + 1);
+                          return <span key={i} className={`h-2.5 w-2.5 rounded-[2px] ${a ? (a.passed ? "bg-emerald-400" : "bg-amber-400") : i === n.chapter.lab.done ? "bg-white" : "bg-[#34467e]"}`} />;
+                        })}
                       </span>
                     </dd>
                   </div>
@@ -258,67 +340,12 @@ export default function Dashboard() {
 
           <SkillBars chapters={rec.chapters} passMark={rec.passMark} />
 
-          <YourClients />
-
-          {!done && <section aria-labelledby="this-week">
-            <SectionHead id="this-week" title={d.week >= 1 && d.week <= d.weeks ? `This week, week ${d.week} of ${d.weeks}` : "This week"}>
-              <Link href="/app/calendar" className="focus-ring rounded-sm font-medium text-sky-700 no-underline hover:underline">Calendar</Link>
-            </SectionHead>
-            {/* The programme, a cell a week, a square a task. On a new account every square is empty: this is what fills in. */}
-            <ol data-block aria-label="The suggested weeks" className="mb-3 grid grid-cols-8 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 lg:grid-cols-16">
-              {Array.from({ length: d.weeks }, (_, k) => {
-                const w = k + 1;
-                const tasks = d.cs.filter((c) => progWeek(c.tier, c.week) === w);
-                // A week with no task (15, 16) draws its queue item (the capstone, the L1 triage exam) as its square.
-                const q = tasks.length ? undefined : rec.queues?.find((x) => x.week === w);
-                const now = w === d.week;
-                return (
-                  <li key={w} aria-current={now ? "date" : undefined} className={`px-2 py-2.5 ${now ? "bg-sky-50 shadow-[inset_0_2px_0_#2644a8]" : "bg-white"}`}>
-                    <span className={`block font-mono text-[12px] tabular-nums ${now ? "font-semibold text-sky-800" : w < d.week ? "text-slate-900" : "text-slate-500"}`}>W{w}</span>
-                    <span aria-hidden className="mt-2 flex min-h-2 flex-wrap gap-[3px]">
-                      {tasks.map((c) => <span key={c.id} className={`h-2 w-2 rounded-[2px] ${c.lab.passed ? "bg-emerald-500" : sealed(c.lab) ? "bg-amber-500" : c.lab.done ? "bg-sky-600" : "bg-slate-300"}`} />)}
-                      {q && <span title={q.title} className={`h-2 w-4 rounded-[2px] ${q.passed ? "bg-emerald-500" : q.live ? "bg-sky-600" : q.attempts.length ? "bg-amber-500" : "bg-slate-300"}`} />}
-                    </span>
-                    <span className="sr-only">{q ? `${q.title}, ${q.passed ? "passed" : q.live ? "in progress" : q.attempts.length ? "not passed yet" : "not started"}` : `${tasks.length} tasks, ${tasks.filter((c) => c.lab.passed).length} passed`}{now ? ", this week" : ""}</span>
-                  </li>
-                );
-              })}
-            </ol>
-            {thisWeek.length ? (
-              <ul className={LIST}>{thisWeek.map((c) => <Row key={c.id} mix c={c} title={c.title} sub={c.extra ? `${EXTRA_LABEL}. ${taskName(c)}` : c.taskTitle || c.labTitle} />)}</ul>
-            ) : (
-              <p data-block className="rounded-xl border border-slate-200 bg-white px-5 py-4 text-[14px] leading-[1.55] text-slate-700">
-                {d.week > d.weeks ? `The ${d.weeks} suggested weeks have passed since you started on ${fmtDate(rec.startedAt)}. Open the Working Desk to carry on.` : rec.queues?.some((x) => x.week === d.week) ? <>This week has no chapter. Its work is <Link href={`/app/desk#${rec.queues.find((x) => x.week === d.week)!.id}`} className="focus-ring rounded-sm font-medium text-sky-700 no-underline hover:underline">{rec.queues.find((x) => x.week === d.week)!.title}</Link>, on the Working Desk.</> : "No chapters are suggested for this week."}
-              </p>
-            )}
-            <div data-block className="mt-2.5 flex flex-wrap items-start justify-between gap-x-8 gap-y-2">
-              <p className="max-w-[64ch] text-[13px] leading-[1.55] text-slate-600">The weeks are a suggested pace from the day you started. A task opens when the earlier tasks of its tier are submitted.</p>
-              <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-slate-600">
-                {([["bg-slate-300", "Not started"], ["bg-sky-600", "In progress"], ["bg-emerald-500", "Passed"], ["bg-amber-500", "Not passed"]] as const).map(([dot, label]) => (
-                  <span key={label} className="flex items-center gap-1.5"><span aria-hidden className={`h-2 w-2 rounded-[2px] ${dot}`} />{label}</span>
-                ))}
-              </p>
-            </div>
-          </section>}
-
-          <section aria-labelledby="recent">
-            <SectionHead id="recent" title="Recent results">
-              <Link href="/app/submissions" className="focus-ring rounded-sm font-medium text-sky-700 no-underline hover:underline">My Submissions</Link>
-            </SectionHead>
-            {d.finished.length ? (
-              <ol className={LIST}>
-                {d.finished.map((c) => <Row key={c.id} c={c} title={taskName(c)} sub={`Submitted ${fmtDate(c.submittedAt ?? c.finishedAt)}${c.tries ? `, attempt ${c.tries + 1}` : ""}`} />)}
-              </ol>
-            ) : (
-              <EmptyState quiet title="No task submitted yet">A task shows here once you have submitted it.</EmptyState>
-            )}
-          </section>
         </div>
 
         {/* The side column: where the learner stands. One panel, one large figure, the rest inline. */}
-        <div className="min-w-0 space-y-6">
+        <div className={lead ? "flex min-w-0 flex-col gap-10" : "contents"}>
         <Card>
-          <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-slate-900">Progress overview</h2>
+          <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-slate-900">Progress overview</h2>
           <div className="mt-4" role="img" aria-label={`${pct} percent of tasks passed, ${d.passed} of ${total}`}>
             <p className="flex items-baseline gap-2">
               <span className="font-mono text-[44px] font-semibold leading-none tracking-[-0.04em] tabular-nums text-slate-900"><CountUp value={d.passed} /></span>
@@ -340,7 +367,7 @@ export default function Dashboard() {
                     <span className="text-[13px] text-slate-600">{t.name}, {t.volume} tasks passed</span>
                     <span className="font-mono text-[13px] font-medium tabular-nums text-slate-900"><CountUp value={k} /> / {rows.length}</span>
                   </div>
-                  <Bar draw pct={(100 * k) / rows.length} tone="emerald" />
+                  <TierBar rows={rows} />
                 </div>
               );
             })}
@@ -364,24 +391,55 @@ export default function Dashboard() {
             </div>
           )}
         </Card>
-
-        {/* Every badge as its medal, with how far along it is. Derived from the record (lib/badges.ts), so 0 of n is a fact, not a placeholder. */}
-        <Card>
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-slate-900">Badges</h2>
-            <Link href="/app/badges" className="focus-ring rounded-sm text-[13px] font-medium text-sky-700 no-underline hover:underline">{earned} of {d.badges.length} earned</Link>
-          </div>
-          <ul data-block className="mt-4 grid grid-cols-3 gap-x-3 gap-y-5">
-            {d.badges.map((b) => (
-              <li key={b.id} title={b.rule} className="min-w-0">
-                <Medal group={b.group} earned={b.earned} pct={b.need ? (100 * b.have) / b.need : 0} size={40} />
-                <span className="mt-1.5 block text-[12px] font-medium leading-[1.3] text-slate-900">{b.name}</span>
-                <span className="mt-0.5 block font-mono text-[12px] tabular-nums text-slate-500">{b.have} of {b.need}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <Recent tasks={d.finished} />
         </div>
+      </div>
+
+      <div className="mt-10 space-y-10">
+      {!done && <section aria-labelledby="this-week">
+        <SectionHead id="this-week" title={head(d.week >= 1 && d.week <= d.weeks ? `This week, week ${d.week} of ${d.weeks}: ${weekTitle(d.week)}` : "This week")}>
+          <Link href="/app/calendar" className="focus-ring rounded-sm font-medium text-sky-700 no-underline hover:underline">Calendar</Link>
+        </SectionHead>
+        {/* The programme, a cell a week, a square a task. On a new account every square is empty: this is what fills in. */}
+        <ol data-block aria-label="The suggested weeks" className="mb-3 grid grid-cols-8 overflow-hidden rounded-xl border border-slate-200 bg-white lg:grid-cols-16">
+          {Array.from({ length: d.weeks }, (_, k) => {
+            const w = k + 1;
+            const tasks = d.cs.filter((c) => progWeek(c.tier, c.week) === w);
+            // A week with no task (15, 16) draws its queue item (the capstone, the L1 triage exam) as its square.
+            const q = tasks.length ? undefined : rec.queues?.find((x) => x.week === w);
+            const now = w === d.week;
+            return (
+              <li key={w} aria-current={now ? "date" : undefined} title={weekTitle(w)} className={`-ml-px -mt-px border-l border-t border-slate-200 px-2 py-2.5 ${now ? "bg-sky-50 shadow-[inset_0_2px_0_#2644a8]" : "bg-white"}`}>
+                <span className={`block font-mono text-[12px] tabular-nums ${now ? "font-semibold text-sky-800" : w < d.week ? "text-slate-900" : "text-slate-500"}`}>W{w}</span>
+                <span aria-hidden className="mt-2 flex min-h-2 flex-wrap gap-[3px]">
+                  {tasks.map((c) => <span key={c.id} className={`h-2.5 w-2.5 rounded-[2px] ${taskFill(c)}`} />)}
+                  {q && <span title={q.title} className={`h-2.5 w-5 rounded-[2px] ${q.passed ? "bg-emerald-500" : q.live ? "bg-sky-600" : q.attempts.length ? "bg-amber-500" : "bg-slate-300"}`} />}
+                </span>
+                <span className="sr-only">{q ? `${q.title}, ${q.passed ? "passed" : q.live ? "in progress" : q.attempts.length ? "not passed yet" : "not started"}` : `${tasks.length} tasks, ${tasks.filter((c) => c.lab.passed).length} passed`}{now ? ", this week" : ""}</span>
+              </li>
+            );
+          })}
+        </ol>
+        {thisWeek.length ? (
+          <ul className={PAIRS}>{thisWeek.map((c) => <Row key={c.id} mix c={c} title={c.title} sub={c.extra ? `${EXTRA_LABEL}. ${taskName(c)}` : c.taskTitle || c.labTitle} />)}</ul>
+        ) : (
+          <p data-block className="rounded-xl border border-slate-200 bg-white px-5 py-4 text-[14px] leading-[1.55] text-slate-700">
+            {d.week > d.weeks ? `The ${d.weeks} suggested weeks have passed since you started on ${fmtDate(rec.startedAt)}. Open the Working Desk to carry on.` : rec.queues?.some((x) => x.week === d.week) ? <>This week has no chapter. Its work is <Link href={`/app/desk#${rec.queues.find((x) => x.week === d.week)!.id}`} className="focus-ring rounded-sm font-medium text-sky-700 no-underline hover:underline">{rec.queues.find((x) => x.week === d.week)!.title}</Link>, on the Working Desk.</> : "No chapters are suggested for this week."}
+          </p>
+        )}
+        <div data-block className="mt-2.5 flex flex-wrap items-start justify-between gap-x-8 gap-y-2">
+          <p className="max-w-[64ch] text-[13px] leading-[1.55] text-slate-600">The weeks are a suggested pace from the day you started. A task opens when the earlier tasks of its tier are submitted.</p>
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-slate-600">
+            {([["bg-slate-300", "Not started"], ["bg-sky-600", "In progress"], ["bg-emerald-500", "Passed"], ["bg-amber-500", "Not passed"]] as const).map(([dot, label]) => (
+              <span key={label} className="flex items-center gap-1.5"><span aria-hidden className={`h-2 w-2 rounded-[2px] ${dot}`} />{label}</span>
+            ))}
+          </p>
+        </div>
+      </section>}
+
+        <div className="empty:hidden [&_#your-clients]:text-[18px]"><YourClients /></div>
+
+        <BadgeShelf badges={d.badges} earned={earned} />
       </div>
     </div>
   );

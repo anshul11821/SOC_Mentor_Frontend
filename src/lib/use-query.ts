@@ -178,7 +178,7 @@ export function useCachedQuery<T>(key: string | null, fetcher: () => Promise<T>)
     if (!p) {
       p = fetcher();
       inflight.set(key, p);
-      p.finally(() => inflight.delete(key));
+      p.finally(() => inflight.delete(key)).catch(() => {}); // the reader below reports the error; this copy of it must not go uncaught
     }
     p.then((fresh) => {
       if (cancelled) return;

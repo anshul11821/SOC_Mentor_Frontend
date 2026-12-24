@@ -1,120 +1,181 @@
 "use client";
 
-import { useMemo } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
-import { ErrorState, Hero, LIST, SectionHead } from "@/components/app/page-bits";
-import { SideToc } from "@/components/app/side-toc";
+import { useMemo, type ReactNode } from "react";
+import Link from "next/link";
+import { Icon } from "@/components/ui/icon";
+import { linkCls } from "@/components/ui/forms";
+import { ErrorState, LIST, SectionHead, Status } from "@/components/app/page-bits";
+import { BandFact, Block, Leaf, PageBand } from "@/components/app/page-band";
+import { groupTone, MarkKey, passedOf, TaskLine, type ChapterMap } from "@/components/app/task-line";
 import { useRecord } from "@/components/app/use-record";
-import { ChapterLink } from "@/components/credentials/bits";
 import { L1_DUTIES, LADDER, LADDER_NOTE, NOT_COVERED, type CareerRole } from "@/lib/career";
-import type { RecordChapter } from "@/lib/record";
 
 const STAGE: Record<CareerRole["stage"], string> = { entry: "Entry role", next: "Usual next step", senior: "Senior branch" };
-/** The rung's mark on the rail: the tier for the three analyst levels, a plain node for the branches. */
-const RUNG: Record<string, string> = { l1: "L1", l2: "L2", l3: "L3" };
+const [L1, L2] = LADDER;
+const SENIOR = LADDER.filter((r) => r.stage === "senior");
+
+/** The band's object: the ladder as stairs. L1 is lit and carries the learner's duties; the three branches stand on the landing with L3. */
+function Stairs({ done, of }: { /** Undefined until the record is here. */ done?: number; of: number }) {
+  return (
+    <>
+      <Block x={6} w={92} h={54} d={96} tone={done === of ? "green" : "light"} i={0}>
+        <span className="text-center leading-none"><span className="font-display block text-[20px] font-semibold">L1</span>{done !== undefined && <span className="mt-1 block font-mono text-[11px]">{done}/{of}</span>}</span>
+      </Block>
+      <Block x={98} w={88} h={98} d={96} tone="cobalt" i={2}><span className="font-display text-[20px] font-semibold">L2</span></Block>
+      <Block x={186} w={148} h={142} d={96} tone="cobalt" i={4}><span className="font-display text-[20px] font-semibold">L3</span></Block>
+      {["Hunt", "Detect", "Respond"].map((t, i) => (
+        <Leaf key={t} x={187 + i * 49} y={142} z={20} w={48} h={30} tone="light" i={6 + i}>
+          <span className="grid h-full place-items-center text-[11px] font-semibold tracking-[-0.02em]">{t}</span>
+        </Leaf>
+      ))}
+    </>
+  );
+}
+
+/** One stair: a white face with its tread drawn in perspective on top. The next stair stands in front of the tread's end. */
+function Stair({ lit = false, last = false, children }: { lit?: boolean; last?: boolean; children: ReactNode }) {
+  return (
+    <div data-block className={`relative flex flex-1 flex-col border px-5 pb-6 pt-5 sm:px-6 ${lit ? "border-sky-200 bg-sky-50" : "border-slate-200 bg-white"}`}>
+      <span aria-hidden className={`absolute -left-px -right-px bottom-full h-3.5 origin-bottom-left -skew-x-[45deg] border border-b-0 ${lit ? "border-sky-600 bg-sky-600" : "border-slate-200 bg-slate-200"}`} />
+      <span aria-hidden className={`absolute -bottom-px left-full top-[-1px] w-3.5 origin-top-left -skew-y-[45deg] ${lit ? "bg-sky-800" : "bg-slate-300"} ${last ? "" : lit ? "lg:hidden" : "xl:hidden"}`} />
+      {children}
+    </div>
+  );
+}
+
+function Day({ role }: { role: CareerRole }) {
+  return (
+    <>
+      <h4 className="mt-4 text-[13px] text-slate-500">Day to day</h4>
+      <ul className="m-0 mt-1.5 max-w-[72ch] list-disc space-y-1 pl-4 text-[14px] leading-[1.5] text-slate-700 marker:text-slate-400">
+        {role.day.map((d) => <li key={d}>{d}</li>)}
+      </ul>
+    </>
+  );
+}
+
+function Rung({ role, code, lit }: { role: CareerRole; code: string; lit?: boolean }) {
+  return (
+    <Stair lit={lit}>
+      <div className="flex items-baseline justify-between gap-4">
+        <span aria-hidden className={`font-mono text-[34px] font-semibold leading-none tracking-[-0.04em] ${lit ? "text-sky-700" : "text-slate-400"}`}>{code}</span>
+        <span className={`text-[13px] font-medium ${lit ? "text-sky-700" : "text-slate-500"}`}>{STAGE[role.stage]}</span>
+      </div>
+      <h3 className="mt-3 text-[18px] font-semibold tracking-[-0.01em] text-slate-900">{role.title}</h3>
+      <p className="mt-0.5 text-[13px] text-slate-500">Also called: {role.aka}</p>
+      <p className="mt-3 max-w-[72ch] text-[15px] leading-[1.55] text-slate-800" style={{ textWrap: "pretty" }}>{role.does}</p>
+      <div className="flex-1 pb-4"><Day role={role} /></div>
+      <p className={`border-t pt-3 text-[14px] leading-[1.5] text-slate-600 ${lit ? "border-sky-200" : "border-slate-200"}`}>
+        <span className="block max-w-[72ch]"><span className="font-medium text-slate-900">In this programme: </span>{role.programme}</span>
+      </p>
+    </Stair>
+  );
+}
+
+/** The landing: L3 and the branches beside it, one open at a time. */
+function Landing() {
+  return (
+    <Stair last>
+      <div className="flex items-baseline justify-between gap-4">
+        <span aria-hidden className="font-mono text-[34px] font-semibold leading-none tracking-[-0.04em] text-slate-400">L3</span>
+        <span className="text-[13px] font-medium text-slate-500">{SENIOR.length} senior branches</span>
+      </div>
+      <div className="mt-3 divide-y divide-slate-200 border-t border-slate-200">
+        {SENIOR.map((r, i) => (
+          <details key={r.id} name="senior" open={i === 0} className="group">
+            <summary className="focus-ring -mx-2 cursor-pointer list-none rounded-md px-2 py-3 transition-colors duration-150 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
+              <span className="flex items-center justify-between gap-4">
+                <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-slate-900">{r.title}</h3>
+                <Icon name="chevronDown" size={18} className="shrink-0 text-slate-500 transition-transform duration-150 group-open:rotate-180" />
+              </span>
+              <span className="mt-0.5 block max-w-[72ch] text-[14px] leading-[1.5] text-slate-700">{r.does}</span>
+            </summary>
+            <div className="pb-4">
+              <p className="text-[13px] text-slate-500">Also called: {r.aka}</p>
+              <Day role={r} />
+              <p className="mt-3 max-w-[72ch] text-[14px] leading-[1.5] text-slate-600"><span className="font-medium text-slate-900">In this programme: </span>{r.programme}</p>
+            </div>
+          </details>
+        ))}
+      </div>
+    </Stair>
+  );
+}
 
 /** The SOC career ladder, and which chapters of this programme prepare which L1 duty, with the learner's task state. */
 export default function CareerPage() {
   const { rec, failed, message, retry } = useRecord();
-  // The page reads without the record. A failed load drops only the lab states, and says so.
-  const chapters = useMemo<Record<string, RecordChapter> | null>(() => (rec ? Object.fromEntries(rec.chapters.map((c) => [c.id, c])) : null), [rec]);
+  // The page reads without the record. A failed load drops only the task states, and says so.
+  const chapters = useMemo<ChapterMap>(() => (rec ? Object.fromEntries(rec.chapters.map((c) => [c.id, c])) : null), [rec]);
 
   const dutyChapters = useMemo(() => [...new Set(L1_DUTIES.flatMap((d) => d.chapters))], []);
-  const tasksPassed = chapters ? dutyChapters.filter((id) => chapters[id]?.lab.passed).length : 0;
-  const dutiesDone = chapters ? L1_DUTIES.filter((d) => d.chapters.every((id) => chapters[id]?.lab.passed)).length : 0;
+  const dutiesDone = L1_DUTIES.filter((d) => passedOf(d.chapters, chapters) === d.chapters.length).length;
 
   return (
     <div className="page-shell !pb-36">
-      <Hero title="Where a first SOC job leads">
-        Where a first SOC job sits, what the roles above it do, and which chapters prepare you for which part of the
-        L1 job. This page was written by the platform and has not been reviewed by a SOC practitioner.
-      </Hero>
-      {/* The learner's own position on the L1 duties, drawn at once: zeros show the full structure. */}
-      <div data-block className="mt-6 grid grid-cols-3 divide-x divide-slate-200 rounded-xl border border-slate-200 bg-white">
-        {[
-          ["Duties with every task passed", chapters ? dutiesDone : "-", L1_DUTIES.length],
-          ["Tasks passed across the duties", chapters ? tasksPassed : "-", dutyChapters.length],
-          ["Roles on the ladder", LADDER.length, undefined],
-        ].map(([label, value, of]) => (
-          <div key={String(label)} className="min-w-0 px-4 py-4 sm:px-5">
-            <p className="flex items-baseline gap-2"><span className="font-mono text-[22px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-slate-900">{value}</span>{of !== undefined && <span className="font-mono text-[13px] tabular-nums text-slate-500">/ {of}</span>}</p>
-            <p className="mt-1.5 text-[13px] text-slate-600">{label}</p>
+      <PageBand title="Where a first SOC job leads"
+        action={<Link href="/app/desk" className="btn-stage">Open the Working Desk</Link>}
+        object={<Stairs done={chapters ? dutiesDone : undefined} of={L1_DUTIES.length} />}
+        facts={<>
+          <BandFact label="duties with every task passed" value={chapters ? dutiesDone : "-"} of={L1_DUTIES.length} />
+          <BandFact label="tasks passed across them" value={chapters ? passedOf(dutyChapters, chapters) : "-"} of={dutyChapters.length} />
+          <BandFact label="roles on the ladder" value={LADDER.length} />
+        </>}>
+        Where a first SOC job sits and what the roles above it do. Then <a href="#duties">what an L1 does, duty by duty</a>, with the chapters that prepare you for each part.
+      </PageBand>
+
+      <div className="mt-7 space-y-12">
+        {failed && <ErrorState message={`${message} The chapter links below still work.`} onRetry={retry} />}
+
+        <section aria-labelledby="ladder">
+          {/* Three stairs on one floor: each column's stair starts higher than the one before it. */}
+          <div className="grid gap-y-10 pr-3.5 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.1fr)]">
+            <div className="flex flex-col">
+              <div className="pb-7 xl:pb-9 xl:pr-8">
+                <h2 id="ladder" className="scroll-mt-6 text-[20px] font-semibold tracking-[-0.015em] text-slate-900">The SOC ladder</h2>
+                {/* In the space the first stair leaves; one column has no such space, so there it follows the ladder. */}
+                <p className="mt-1.5 max-w-[72ch] text-[14px] leading-[1.55] text-slate-600 max-xl:hidden" style={{ textWrap: "pretty" }}>{LADDER_NOTE}</p>
+              </div>
+              <Rung role={L1} code="L1" lit />
+            </div>
+            <div className="flex flex-col lg:pt-3.5 xl:pt-[76px]"><Rung role={L2} code="L2" /></div>
+            <div className="flex flex-col lg:col-span-2 xl:col-span-1 xl:pt-3.5"><Landing /></div>
           </div>
-        ))}
-      </div>
-      <div className="mt-8 flex gap-8">
-        <SideToc items={[{ id: "ladder", title: "The SOC ladder", icon: "rocket" }, { id: "duties", title: "What an L1 does", icon: "list" }, { id: "not-covered", title: "Not covered yet", icon: "info" }]} />
-        <div className="min-w-0 flex-1 space-y-12">
-          {failed && <ErrorState message={`${message} The chapter links below still work.`} onRetry={retry} />}
+          <p className="mt-4 max-w-[72ch] text-[14px] leading-[1.55] text-slate-600 xl:hidden" style={{ textWrap: "pretty" }}>{LADDER_NOTE}</p>
+          <p className="mt-3 text-[13px] text-slate-500">This page was written by the platform and has not been reviewed by a SOC practitioner.</p>
+        </section>
 
-          <section aria-labelledby="ladder" className="scroll-mt-6">
-            <SectionHead id="ladder" title="The SOC ladder" />
-            <p className="-mt-1 max-w-[72ch] text-[13px] leading-[1.55] text-slate-600">{LADDER_NOTE}</p>
-            <ol className="mt-6">
-              {LADDER.map((r, i) => {
-                const entry = r.stage === "entry";
-                return (
-                  <li key={r.id} className="relative grid grid-cols-[32px_minmax(0,1fr)] gap-x-4 pb-9 last:pb-0">
-                    {i < LADDER.length - 1 && <span aria-hidden className="absolute bottom-0 left-[15.5px] top-8 w-px bg-slate-300" />}
-                    <span aria-hidden className={`relative grid h-8 w-8 place-items-center rounded-full border font-mono text-[12px] font-medium ${entry ? "border-sky-700 bg-sky-700 text-white" : "border-slate-300 bg-white text-slate-600"}`}>
-                      {RUNG[r.id] ?? <span className="h-2 w-2 rounded-full bg-slate-400" />}
-                    </span>
-                    <div className="grid gap-x-10 gap-y-4 xl:grid-cols-2">
-                      <div>
-                        <div className="flex min-h-8 flex-wrap items-baseline gap-x-3 pt-1">
-                          <h3 className={`font-semibold tracking-[-0.01em] text-slate-900 ${entry ? "text-[18px]" : "text-[15px]"}`}>{r.title}</h3>
-                          <span className={`text-[12px] ${entry ? "font-medium text-sky-700" : "text-slate-500"}`}>{STAGE[r.stage]}</span>
-                        </div>
-                        <p className="text-[12px] text-slate-500">Also called: {r.aka}</p>
-                        <p className={`mt-2.5 max-w-[62ch] text-slate-800 ${entry ? "text-[15px] leading-[1.65]" : "text-[14px] leading-[1.6]"}`} style={{ textWrap: "pretty" }}>{r.does}</p>
-                        <p className="mt-2.5 max-w-[62ch] text-[13px] leading-[1.55] text-slate-600">
-                          <span className="font-medium text-slate-900">In this programme: </span>{r.programme}
-                        </p>
-                      </div>
-                      <div className="xl:pt-1.5">
-                        <h4 className="text-[12px] text-slate-500">Day to day</h4>
-                        <ul className="mt-1.5 list-disc space-y-1.5 pl-4 text-[13px] leading-[1.55] text-slate-700 marker:text-slate-400">
-                          {r.day.map((d) => <li key={d}>{d}</li>)}
-                        </ul>
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
+        <section aria-labelledby="duties">
+          <SectionHead id="duties" title="What an L1 does, and the chapters that prepare you"><MarkKey /></SectionHead>
+          <p className="-mt-1 mb-3 text-[14px] text-slate-600">Each chapter shows the state of its task. A task counts once it is submitted and passed.</p>
+          <ul className={LIST}>
+            {L1_DUTIES.map((d) => {
+              const passed = passedOf(d.chapters, chapters), of = d.chapters.length;
+              return (
+              <li key={d.duty} data-block className="grid gap-x-8 gap-y-2 px-4 py-4 sm:px-5 xl:grid-cols-[112px_minmax(0,4fr)_minmax(0,7fr)]">
+                <div className="xl:pt-[3px]">
+                  <Status tone={groupTone(d.chapters, chapters)} className="!text-[13px]">{chapters ? `${passed} of ${of} passed` : `${of} ${of === 1 ? "task" : "tasks"}`}</Status>
+                </div>
+                <div>
+                  <h3 className="text-[16px] font-semibold leading-snug tracking-[-0.01em] text-slate-900">{d.duty}</h3>
+                  <p className="mt-0.5 text-[14px] leading-[1.5] text-slate-600">{d.why}</p>
+                </div>
+                <ul className="m-0 grid content-start gap-x-8 p-0 md:grid-cols-2">
+                  {d.chapters.map((id) => <li key={id}><TaskLine id={id} chapter={chapters?.[id]} /></li>)}
+                </ul>
+              </li>
+              );
+            })}
+          </ul>
+        </section>
 
-          <section aria-labelledby="duties" className="scroll-mt-6">
-            <SectionHead id="duties" title="What an L1 does, and the chapters that prepare you" />
-            <p className="-mt-1 max-w-[72ch] text-[13px] leading-[1.55] text-slate-600">Each chapter shows the state of its task. A task counts once it is submitted and passed.</p>
-            {!chapters && !failed && <Skeleton className="h-24 animate-pulse rounded-xl" />}
-            <ul className={LIST}>
-              {L1_DUTIES.map((d) => {
-                const passed = d.chapters.filter((id) => chapters?.[id]?.lab.passed).length;
-                return (
-                  <li key={d.duty} className="grid gap-x-8 gap-y-2 px-4 py-3.5 sm:px-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-                    <div>
-                      <h3 className="text-[14px] font-semibold text-slate-900">{d.duty}</h3>
-                      <p className="mt-0.5 text-[13px] leading-[1.55] text-slate-600">{d.why}</p>
-                      <p className="mt-1.5 flex items-center gap-2.5 font-mono text-[12px] tabular-nums text-slate-600">
-                        <span aria-hidden className="flex gap-[3px]">{d.chapters.map((id) => <span key={id} className={`h-2 w-2 rounded-[2px] ${chapters?.[id]?.lab.passed ? "bg-emerald-500" : "bg-slate-200"}`} />)}</span>
-                        {chapters ? `${passed} of ${d.chapters.length} ${d.chapters.length === 1 ? "task" : "tasks"} passed` : `${d.chapters.length} ${d.chapters.length === 1 ? "task" : "tasks"}`}
-                      </p>
-                    </div>
-                    <ul>
-                      {d.chapters.map((id) => <li key={id}><ChapterLink id={id} chapter={chapters?.[id]} /></li>)}
-                    </ul>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-
-          <section aria-labelledby="not-covered" className="scroll-mt-6">
-            <SectionHead id="not-covered" title="What this programme does not cover yet" />
-            <ul className={`max-w-[72ch] ${LIST}`}>{NOT_COVERED.map((n) => <li key={n} className="flex gap-3 px-4 py-3 text-[14px] leading-[1.6] text-slate-700 sm:px-5"><span aria-hidden className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300" /><span>{n}</span></li>)}</ul>
-          </section>
-        </div>
+        <section aria-labelledby="not-covered">
+          <SectionHead id="not-covered" title="What this programme does not cover yet" />
+          <ul className="m-0 gap-x-12 p-0 xl:columns-2">
+            {NOT_COVERED.map((n) => <li key={n} className="break-inside-avoid border-t border-slate-200 py-3 text-[15px] leading-[1.55] text-slate-700"><span className="block max-w-[72ch]">{n}</span></li>)}
+          </ul>
+          <p className="mt-2 text-[14px] text-slate-600">External certifications people take for this job are on the <Link href="/app/certification" className={linkCls}>Certification</Link> page.</p>
+        </section>
       </div>
     </div>
   );

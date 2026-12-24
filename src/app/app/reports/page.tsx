@@ -1,34 +1,23 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { Fragment, useId, useMemo, useState } from "react";
+import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
-import { Bar } from "@/components/ui/primitives";
 import { btnSecondary, inputCls } from "@/components/ui/forms";
-import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
-import { EmptyState, ErrorState, PageHead, SectionHead, Status } from "@/components/app/page-bits";
+import { Skeleton } from "@/components/ui/skeleton";
+import { CountUp, ErrorState, SectionHead, Status } from "@/components/app/page-bits";
+import { BandFact, PageBand } from "@/components/app/page-band";
 import { StepSquares } from "@/components/app/step-squares";
 import { ScorePill, ScoreTable } from "@/components/app/score-table";
 import { useRecord } from "@/components/app/use-record";
 import { fmtDate, type RecordChapter } from "@/lib/record";
 import { EXTRA_LABEL, coreOf, progWeek } from "@/lib/desk";
 import { SkillBars } from "./skill-bars";
-import { TIERS, labState, sealed, taskCode, taskName, type StepKind } from "@/lib/soc";
+import { AttackMatrix, KindBars, MarksByKind, WeekScores, kindScores } from "./charts";
+import { TIERS, labState, sealed, taskCode, taskName } from "@/lib/soc";
 
-const KINDS: StepKind[] = ["pick", "multi", "fill", "verdict", "write", "query"];
-const KIND_NAME: Record<StepKind, string> = { read: "Read", pick: "Choose one", multi: "Tick all", fill: "Fill in", verdict: "Verdict", write: "Write", query: "Search" }; // the desk's own names
-const th = "py-2 pr-4 font-normal";
-
-/** One figure of the summary strip. The four sit in one ruled row, not four cards. */
-function Kpi({ value, of, label }: { value: string; of?: string; label: string }) {
-  return (
-    <div className="px-4 py-3.5 sm:px-5">
-      <dd className="font-mono text-[22px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-slate-900">
-        {value}{of && <span className="ml-1.5 text-[14px] font-normal tracking-normal text-slate-500">/ {of}</span>}
-      </dd>
-      <dt className="mt-1.5 text-[13px] text-slate-600">{label}</dt>
-    </div>
-  );
-}
+/** The columns of the task list on a wide screen; its head row and every row share them. */
+const COLS = "md:grid-cols-[52px_minmax(0,1.9fr)_minmax(140px,1fr)_minmax(180px,1fr)_minmax(90px,0.6fr)_120px_16px]";
 
 function ChapterReport({ c, open, onToggle }: { c: RecordChapter; open: boolean; onToggle: () => void }) {
   const id = useId();
@@ -36,22 +25,22 @@ function ChapterReport({ c, open, onToggle }: { c: RecordChapter; open: boolean;
   const canOpen = c.steps.length > 0;
   const isSealed = sealed(c.lab);
   return (
-    <li>
+    <li id={`report-${c.id}`}>
       <button type="button" onClick={onToggle} disabled={!canOpen} aria-expanded={canOpen ? open : undefined} aria-controls={id}
-        className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3.5 text-left outline-none transition-colors duration-150 enabled:hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-600 disabled:cursor-default md:grid-cols-[48px_minmax(0,1fr)_180px_190px_16px]">
-        <span className="self-start pt-0.5 font-mono text-[12px] font-medium text-slate-500 md:self-center md:pt-0">{taskCode(c)}</span>
+        className={`grid w-full grid-cols-[44px_minmax(0,1fr)_16px] items-center gap-x-4 gap-y-1.5 px-4 py-3 text-left outline-none transition-colors duration-150 enabled:hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-600 disabled:cursor-default sm:px-5 ${COLS}`}>
+        <span className="self-start pt-0.5 font-mono text-[13px] font-medium text-slate-600 md:self-center md:pt-0">{taskCode(c)}</span>
         <span className="min-w-0">
-          <span className="block text-[14px] font-medium text-slate-900 md:truncate">{c.title}</span>
-          <span className="block text-[13px] text-slate-600">{taskName(c)}</span>
-          {c.extra && <span className="block text-[12px] text-slate-600">{EXTRA_LABEL}</span>}
-          <span className="mt-0.5 block text-[12px] text-slate-500">{TIERS[c.tier]?.name ?? c.tier}, week {progWeek(c.tier, c.week)}, {c.lab.done || c.tries ? `attempt ${c.tries + 1}` : "no attempt yet"}</span>
+          <span className="block text-[15px] font-medium text-slate-900 md:truncate">{taskName(c)}</span>
+          {taskName(c) !== c.title && <span className="block text-[13px] text-slate-600 md:truncate">{c.title}</span>}
+          {c.extra && <span className="block text-[13px] text-slate-600">{EXTRA_LABEL}</span>}
         </span>
         <span className="col-start-3 row-start-1 self-start md:hidden">{canOpen && <Icon name="chevronDown" size={16} className={`text-slate-500 transition-transform duration-150 ${open ? "rotate-180" : ""}`} />}</span>
+        <span className="text-[13px] text-slate-600 max-md:col-span-2 max-md:col-start-2">Week {progWeek(c.tier, c.week)}, {c.lab.done || c.tries ? `attempt ${c.tries + 1}` : "no attempt yet"}</span>
         <span className="hidden md:flex"><StepSquares c={c} /></span>
-        <span className="col-span-2 col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 md:col-span-1 md:col-start-auto">
-          {/* The score sits beside it in mono, so a sealed task's state is said in one word. */}
-          <Status tone={s.tone}>{isSealed && !c.lab.autofail ? s.label.split(" · ")[0] : s.label}</Status>
-          {c.lab.done > 0 && <ScorePill c={c} />}
+        {/* The score sits beside it in mono, so a sealed task's state is said in one word. */}
+        <span className="flex flex-wrap items-center justify-between gap-x-4 max-md:col-span-2 max-md:col-start-2 md:contents">
+          <span className={isSealed && c.lab.autofail ? "md:col-span-2" : undefined}><Status tone={s.tone} className="!text-[13px]">{isSealed && !c.lab.autofail ? s.label.split(" · ")[0] : s.label}</Status></span>
+          {!(isSealed && c.lab.autofail) && <span>{c.lab.done > 0 && <ScorePill c={c} />}</span>}
         </span>
         <span className="hidden md:block">{canOpen && <Icon name="chevronDown" size={16} className={`text-slate-500 transition-transform duration-150 ${open ? "rotate-180" : ""}`} />}</span>
       </button>
@@ -70,10 +59,7 @@ export default function ReportsPage() {
 
   const rows = useMemo(() => chapters.filter((c) => (!tier || c.tier === tier) && (!q.trim() || `${c.title} ${c.taskTitle ?? ""} ${c.labTitle} ${c.id}`.toLowerCase().includes(q.trim().toLowerCase()))), [chapters, q, tier]);
   const core = useMemo(() => coreOf(chapters), [chapters]);
-  const byKind = useMemo(() => KINDS.map((k) => {
-    const st = core.flatMap((c) => c.steps).filter((s) => s.kind === k);
-    return { k, n: st.length, earned: st.reduce((a, s) => a + s.score, 0), pts: st.reduce((a, s) => a + s.pts, 0) };
-  }), [core]);
+  const kinds = useMemo(() => kindScores(core), [core]);
   const techniques = useMemo(() => [...new Set(core.filter((c) => c.lab.passed).flatMap((c) => c.attack ?? []))].sort(), [core]);
   const allTechniques = useMemo(() => [...new Set(core.flatMap((c) => c.attack ?? []))].sort(), [core]);
 
@@ -93,40 +79,60 @@ export default function ReportsPage() {
   const points = core.reduce((a, c) => a + c.lab.score, 0);
   const max = core.reduce((a, c) => a + c.lab.max, 0);
 
+  /** A column of the week chart: clear the filters, open its row and take the reader to it. */
+  function show(id: string) {
+    setQ(""); setTier(""); setOpenId(id);
+    requestAnimationFrame(() => {
+      const row = document.getElementById(`report-${id}`);
+      row?.scrollIntoView({ block: "center" });
+      row?.querySelector("button")?.focus({ preventScroll: true });
+    });
+  }
+
   return (
     <div className="page-shell !pb-36">
-      <PageHead title="Reports">
-        Totals worked out from your answered steps. Pass mark {rec ? `${rec.passMark}%` : "80%"}. These are platform figures, not a reviewer&apos;s decision.
-      </PageHead>
+      <PageBand title="Reports"
+        action={<Link href="/app/desk" className="btn-stage">Open the Working Desk</Link>}
+        object={rec && <KindBars kinds={kinds} passMark={rec.passMark} />}
+        facts={rec && <>
+          <BandFact label="tasks passed" value={<CountUp value={passed} />} of={core.length} />
+          <BandFact label="tasks submitted" value={complete.length} of={core.length} />
+          <BandFact label="points earned" value={points} of={max} />
+          <BandFact label="ATT&CK techniques" value={techniques.length} of={allTechniques.length || undefined} />
+        </>}>
+        Totals worked out from your answered steps, against a pass mark of {rec ? `${rec.passMark}%` : "80%"}. These are platform figures, not a reviewer&apos;s decision.
+      </PageBand>
 
       {failed && <div className="mt-6"><ErrorState message={message} onRetry={retry} /></div>}
       {loading && (
-        <div className="mt-6 animate-pulse space-y-8" aria-busy="true">
-          <Skeleton className="h-[78px] w-full rounded-xl" />
-          <SkeletonRows rows={6} className="animate-none" />
+        <div className="mt-8 animate-pulse" aria-busy="true">
+          <div className="grid gap-8 xl:grid-cols-2"><Skeleton className="h-[380px] rounded-xl" /><Skeleton className="h-[380px] rounded-xl max-xl:hidden" /></div>
+          <Skeleton className="mt-10 h-[260px] rounded-xl" />
         </div>
       )}
 
       {rec && (
-        <>
-          <dl className="mt-6 grid grid-cols-2 divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white max-lg:[&>*:nth-child(-n+2)]:border-b max-lg:[&>*:nth-child(odd)]:border-r max-lg:[&>*]:border-slate-200 lg:grid-cols-4 lg:divide-x">
-            <Kpi value={String(passed)} of={String(core.length)} label="Tasks passed" />
-            <Kpi value={String(complete.length)} of={String(core.length)} label="Tasks submitted" />
-            <Kpi value={String(points)} of={String(max)} label="Points earned" />
-            <Kpi value={String(techniques.length)} of={allTechniques.length ? String(allTechniques.length) : undefined} label="ATT&CK techniques covered" />
-          </dl>
+        <div className="mt-8 space-y-10">
+          <div>
+            {!chapters.some((c) => c.lab.done > 0) && (
+              <p data-block className="mb-6 text-[15px] leading-[1.55] text-slate-700"><span className="font-semibold text-slate-900">Nothing on your record yet.</span> These numbers move as you work and submit tasks on the Working Desk.</p>
+            )}
+            <div className="grid grid-cols-1 gap-x-8 gap-y-10 xl:grid-cols-2">
+              <div className="flex min-w-0"><SkillBars chapters={chapters} passMark={rec.passMark} /></div>
+              <div className="flex min-w-0"><MarksByKind kinds={kinds} core={core} /></div>
+            </div>
+          </div>
 
-          {!chapters.some((c) => c.lab.done > 0) && (
-            <div className="mt-6"><EmptyState title="Nothing on your record yet">These numbers move as you work and submit tasks on the Working Desk.</EmptyState></div>
-          )}
+          <WeekScores rec={rec} onOpen={show} />
 
-          <div className="mt-10 grid grid-cols-1 items-start gap-x-8 gap-y-10 xl:grid-cols-[minmax(0,1fr)_340px]">
-            <section aria-labelledby="r-chapters" className="min-w-0">
-              <SectionHead id="r-chapters" title="By chapter">
-                <span role="status">{coreOf(rows).length} of {core.length} chapters{rows.some((c) => c.extra) ? `, plus ${rows.filter((c) => c.extra).length} extra practice` : ""}{rec.chapters.some((c) => c.lab.done) ? `. Last activity ${fmtDate(Math.max(0, ...chapters.map((c) => c.submittedAt ?? c.finishedAt ?? 0))) || "nothing submitted yet"}` : ""}</span>
-              </SectionHead>
+          <AttackMatrix core={core} covered={techniques} all={allTechniques} />
+
+          <section aria-labelledby="r-chapters" className="min-w-0">
+            <SectionHead id="r-chapters" title={<span className="text-[18px]">Task by task</span>}>
+              <span role="status">{coreOf(rows).length} of {core.length} tasks{rows.some((c) => c.extra) ? `, plus ${rows.filter((c) => c.extra).length} extra practice` : ""}{rec.chapters.some((c) => c.lab.done) ? `. Last activity ${fmtDate(Math.max(0, ...chapters.map((c) => c.submittedAt ?? c.finishedAt ?? 0))) || "nothing submitted yet"}` : ""}</span>
+            </SectionHead>
               <div className="mb-3 flex flex-wrap items-center gap-2">
-                <label className="relative min-w-[200px] flex-1">
+                <label className="relative min-w-[200px] flex-1 max-sm:basis-full">
                   <span className="sr-only">Search chapters</span>
                   <Icon name="search" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                   <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chapters and tasks" className={`${inputCls} pl-9 pr-10`} />
@@ -143,61 +149,28 @@ export default function ReportsPage() {
                 <button type="button" onClick={download} className={`${btnSecondary} max-sm:w-full`}><Icon name="download" size={15} /> Download CSV</button>
               </div>
               {rows.length ? (
-                <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
-                  {rows.map((c) => <ChapterReport key={c.id} c={c} open={openId === c.id} onToggle={() => setOpenId(openId === c.id ? null : c.id)} />)}
-                </ul>
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  <div aria-hidden className={`hidden gap-x-4 border-b border-slate-200 px-5 py-2 text-[13px] text-slate-600 md:grid ${COLS}`}><span>Task</span><span /><span>Week and attempt</span><span>Steps</span><span>State</span><span>Score</span></div>
+                  {Object.entries(TIERS).map(([k, t]) => {
+                    const own = rows.filter((c) => c.tier === k), n = coreOf(own);
+                    return own.length > 0 && (
+                      <Fragment key={k}>
+                        <h3 className="flex items-baseline justify-between gap-4 border-b border-slate-200 bg-[var(--sheet)] px-4 py-2 text-[14px] font-semibold text-slate-900 sm:px-5 [ul+&]:border-t">{t.name} · {t.volume}<span className="text-[13px] font-normal text-slate-600"><span className="font-mono tabular-nums">{n.filter((c) => c.lab.passed).length}</span> of <span className="font-mono tabular-nums">{n.length}</span> passed</span></h3>
+                        <ul className="divide-y divide-slate-100">
+                          {own.map((c) => <ChapterReport key={c.id} c={c} open={openId === c.id} onToggle={() => setOpenId(openId === c.id ? null : c.id)} />)}
+                        </ul>
+                      </Fragment>
+                    );
+                  })}
+                </div>
               ) : (
                 <div className="rounded-xl border border-dashed border-slate-300 px-5 py-6">
-                  <p className="text-[14px] font-semibold text-slate-900">No chapter matches</p>
+                  <p className="text-[14px] font-semibold text-slate-900">No task matches</p>
                   <p className="mt-1 text-[13px] text-slate-600">Try a different search or tier.</p>
                 </div>
               )}
-            </section>
-
-            <div className="space-y-10">
-              <SkillBars chapters={chapters} passMark={rec.passMark} />
-
-              <section aria-labelledby="r-kinds">
-                <h2 id="r-kinds" className="text-[16px] font-semibold tracking-[-0.01em] text-slate-900">Score by step kind</h2>
-                <p className="mt-1 text-[13px] leading-[1.55] text-slate-600">Points earned of points attempted, over the steps you have answered.</p>
-                <div className="mt-3 overflow-x-auto">
-                  <table className="w-full text-left text-[13px]">
-                    <caption className="sr-only">Points earned by step kind</caption>
-                    <thead className="border-b border-slate-200 text-[12px] text-slate-500">
-                      <tr><th scope="col" className={th}>Kind</th><th scope="col" className={th}>Steps</th><th scope="col" className={th}>Points</th><th scope="col" className="py-2 font-normal">Share</th></tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200">
-                      {byKind.map((r) => (
-                        <tr key={r.k}>
-                          <th scope="row" className="py-2.5 pr-4 font-normal text-slate-900">{KIND_NAME[r.k]}</th>
-                          <td className="pr-4 font-mono tabular-nums text-slate-900">{r.n}</td>
-                          <td className="whitespace-nowrap pr-4 font-mono tabular-nums text-slate-900">{r.n ? `${r.earned} of ${r.pts}` : "none yet"}</td>
-                          <td className="w-1/4 min-w-16">
-                            <div role="img" aria-label={`${r.pts ? Math.round((100 * r.earned) / r.pts) : 0} percent`}><Bar pct={r.pts ? (100 * r.earned) / r.pts : 0} /></div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-
-              <section aria-labelledby="r-attack">
-                <h2 id="r-attack" className="text-[16px] font-semibold tracking-[-0.01em] text-slate-900">ATT&amp;CK techniques covered</h2>
-                <p className="mt-1 text-[13px] leading-[1.55] text-slate-600">Solid once you have passed a task that uses it.</p>
-                {allTechniques.length > 0 && (
-                  <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Techniques in the programme">
-                    {allTechniques.map((t) => {
-                      const got = techniques.includes(t);
-                      return <li key={t} className={`rounded-md border px-2 py-1 font-mono text-[11px] ${got ? "border-slate-300 bg-white text-slate-900" : "border-dashed border-slate-300 text-slate-500"}`}>{t}<span className="sr-only">{got ? ", covered" : ", not covered yet"}</span></li>;
-                    })}
-                  </ul>
-                )}
-                {!techniques.length && <p className="mt-3 text-[13px] text-slate-600">Pass a task to fill one in.</p>}
-              </section>
-            </div>
-          </div>
-        </>
+          </section>
+        </div>
       )}
     </div>
   );

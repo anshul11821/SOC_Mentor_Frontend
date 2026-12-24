@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { MachineTag } from "@/components/app/page-bits";
 import { EvidenceChart } from "@/components/charts/evidence-chart";
 import { Icon } from "@/components/icon";
 import { Md } from "@/components/md";
+import { asSearch, type Filter as SiemFilter, type SiemDoc } from "@/lib/siem";
 import { VERDICTS, VERDICT_MEANS, techId, type Answer, type Block, type EvidenceChartData, type QueryMark, type QueryRun, type Result, type Step, type Verdict, type VerdictAnswer, type WriteMark } from "@/lib/soc";
+import { FloatWindow } from "./float-window";
+import { Siem } from "./siem";
 
 /**
  * The three parts of a lab step: the evidence, the answer form and what the answer key said. Evidence is the
@@ -194,6 +198,9 @@ export function AnswerSheet({ step: s, id, onSubmit, onState, run }: { step: Ste
   const [q, setQ] = useState("");
   const [ran, setRan] = useState<(QueryRun & { q: string }) | null>(null);
   const [running, setRunning] = useState(false);
+  const [siem, setSiem] = useState(false);
+  const siemButton = useRef<HTMLButtonElement>(null);
+  const closeSiem = () => { setSiem(false); siemButton.current?.focus(); };
   const typed = q.trim().replace(/\s+/g, " ");
   const current = !!ran && ran.q === typed;
   const search = async () => {
@@ -280,6 +287,7 @@ export function AnswerSheet({ step: s, id, onSubmit, onState, run }: { step: Ste
                   className="desk-input min-w-0 flex-1 resize-none rounded-md [font-variant-ligatures:none] border border-[var(--stage-hair)] bg-[var(--stage-well)] px-2.5 py-1.5 text-[13px] leading-[1.5] text-[color:var(--stage-text)] outline-none placeholder:text-[color:var(--stage-muted)] focus:border-sky-400 focus:ring-1 focus:ring-sky-400" />
                 <button type="button" data-run onClick={search} disabled={!typed || running} className="desk-btn desk-btn-secondary focus-ring font-sans disabled:opacity-60">{running ? "Running…" : "Run"}</button>
               </div>
+              <button type="button" data-open-siem ref={siemButton} onClick={() => setSiem(true)} className="focus-ring-stage inline-flex min-h-7 items-center gap-1.5 justify-self-start rounded font-sans text-[13px] font-medium text-[color:var(--stage-text)] underline decoration-[color:var(--stage-muted)] underline-offset-[3px] max-sm:min-h-11"><Icon name="search" size={13} />Open in the SIEM</button>
               <p id={`q-fields-${s.n}`} className={`m-0 text-[12px] leading-[1.6] ${dim}`}>Fields: <span className="text-[color:var(--stage-text)]">{table.h.join("  ")}</span>. Enter runs the search.</p>
               <div id={`q-out-${s.n}`} data-query-out aria-live="polite" className="grid gap-2 border-t border-[var(--stage-hair)] pt-2.5">
                 {!ran ? <p className={`m-0 text-[13px] ${dim}`}>No search run yet. {table.r.length} rows in the table.</p>
@@ -297,7 +305,7 @@ export function AnswerSheet({ step: s, id, onSubmit, onState, run }: { step: Ste
               <dl className="m-0 mt-2 grid gap-2">
                 {QUERY_HELP.map(([code, means]) => <div key={code}><dt className="font-mono text-[13px] text-slate-900 [font-variant-ligatures:none]">{code}</dt><dd className="m-0 text-slate-600">{means}</dd></div>)}
               </dl>
-              <p className="m-0 mt-2.5 border-t border-slate-200 pt-2 text-slate-600">This is a practice search over this step&rsquo;s table, not a live SIEM. It reads like the Wazuh dashboard&rsquo;s query language (DQL) from the home lab, and supports only what is listed here. Three differences from the real one: there you write <span className="font-mono">and</span> between every two terms, a star inside double quotes is not a wildcard, and <span className="font-mono">field=value</span> is not accepted.</p>
+              <p className="m-0 mt-2.5 border-t border-slate-200 pt-2 text-slate-600">This is a practice search over this step&rsquo;s table, not a live SIEM. It reads like the Wazuh dashboard&rsquo;s query language (DQL) from the home lab, and supports only what is listed here. In the real one capitals count in most fields, you write <span className="font-mono">and</span> between every two terms, a star inside double quotes is not a wildcard, and <span className="font-mono">field=value</span> is not accepted.</p>
             </details>
           </div>
         )}
@@ -310,8 +318,43 @@ export function AnswerSheet({ step: s, id, onSubmit, onState, run }: { step: Ste
           </label>
         )}
       </form>
+      {/* Outside the form: a search typed in the window must not send this step's answer. */}
+      {siem && table && <StepSiem table={table} question={s.t} q={typed} onClose={closeSiem} onUse={(x) => { setQ(x); setSiem(false); requestAnimationFrame(() => document.getElementById(`q-${s.n}`)?.focus()); }} />}
     </section>
   );
+}
+
+/**
+ * A query step's table in the SIEM screen, in a large window over the step. It is for looking round: the step is still
+ * run and marked from its own search bar, and "Use this search" only writes there. It reads searches exactly as the
+ * server does (lib/siem.ts `exact`). The table's times stay text, so a time is part of the search and never of the chart.
+ */
+function StepSiem({ table, question, q, onClose, onUse }: { table: Table; question: string; q: string; onClose: () => void; onUse: (q: string) => void }) {
+  const [docs] = useState<SiemDoc[]>(() => table.r.map((r, i) => ({ id: `row ${i + 1}`, at: null, fields: Object.fromEntries(table.h.map((h, j) => [h, r[j]])), index: "table", ticketable: false })));
+  const [seen, setSeen] = useState({ q, filters: [] as SiemFilter[] });
+  const use = asSearch(seen.q, seen.filters);
+  const [wide] = useState(() => matchMedia("(min-width: 1040px)").matches);
+  return createPortal(
+    <div className="pointer-events-none fixed inset-0 z-[66]">
+      <FloatWindow title="SIEM" eyebrow={table.title} width={1500} height={900} cover onClose={onClose}>
+        <div className="flex h-full flex-col">
+          {/* The window covers the step, so it brings the question along. */}
+          <details data-siem-question open={wide} className="group/q shrink-0 border-b border-slate-200 bg-white text-[13px] leading-[1.5] text-slate-800">
+            <summary className="focus-ring flex min-h-9 cursor-pointer list-none items-center gap-2 px-3 [outline-offset:-2px] max-sm:min-h-11 [&::-webkit-details-marker]:hidden"><Icon name="chevronRight" size={14} className="shrink-0 text-slate-500 group-open/q:rotate-90" /><span className="shrink-0 font-semibold text-slate-900">What the step asks</span><span className="min-w-0 flex-1 truncate text-slate-600 group-open/q:hidden">{question}</span></summary>
+            <p className="m-0 max-h-[40vh] max-w-[110ch] overflow-y-auto px-3 pb-2.5 pl-[34px]">{question}</p>
+          </details>
+          <div className="min-h-0 flex-1 max-[980px]:overflow-y-auto"><Siem docs={docs} indices={[{ id: "table", label: "This step\u2019s table" }]} columns={table.h} exact seed={{ q, n: 1 }} onView={setSeen} /></div>
+          <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-200 bg-white px-3 py-2">
+            <p className="m-0 min-w-0 flex-1 basis-[220px] text-[13px] leading-[1.45] text-slate-600">
+              {use === null ? "A filter here holds a double quote, which a typed search cannot. Remove it and search for a part of the value instead."
+                : use.length > 300 ? "This search is over 300 characters, the most the step accepts."
+                  : use ? <span className="block truncate font-mono text-[12.5px] text-slate-900 [font-variant-ligatures:none]" title={use}>{use}</span> : "Run a search or add a filter. The step is marked from its own search bar."}
+            </p>
+            <button type="button" data-use-search disabled={!use || use.length > 300} onClick={() => use && onUse(use)} className="desk-btn desk-btn-primary focus-ring">Use this search</button>
+          </div>
+        </div>
+      </FloatWindow>
+    </div>, document.body);
 }
 
 /** The table a typed search runs over: the step's first table block, as backend/app/soc.py `step_table` picks it. */

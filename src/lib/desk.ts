@@ -19,9 +19,9 @@ export const currentWeek = (startedAt: number, now = Date.now()) => {
 // ponytail: one check. Joined 8 Dec 18:00, asked 22 Dec 09:00 local: 14 calendar days on, so week 3 (elapsed time said 2).
 console.assert(currentWeek(new Date(2026, 11, 8, 18).getTime() / 1000, new Date(2026, 11, 22, 9).getTime()) === 3, "currentWeek counts calendar days");
 
-/** How an extra practice task is named wherever it is listed. */
-export const EXTRA_LABEL = "Extra practice: AI threats";
-/** The tasks that count: everything but the extras. Totals, "of 23" and the next step are worked out from these. */
+/** How an extra practice task is named wherever it is listed. No task is one today (docs/TASKS.md section 9). */
+export const EXTRA_LABEL = "Extra practice";
+/** The tasks that count: everything but the extras. Totals, "of 25" and the next step are worked out from these. */
 export const coreOf = <T extends { extra?: boolean }>(chapters: T[]) => chapters.filter((c) => !c.extra);
 
 /** The desk is one page; where it opens is its hash: `#V1-C01` a chapter, `#V1-C01-4` step 4 in it, `#W5` a week. */
@@ -99,12 +99,14 @@ export const krOf = (task: Task | undefined, n: number) => task?.krs.findIndex((
 export const doneWhen = (o: string) => o.replace(/^Done when:\s*/i, "");
 
 export interface Evidence { step: number; i: number; block: Block }
+/** One piece of evidence, with or without its chart: a table drawn at step 1 is the same table at step 4. */
+export const blockKey = (b: Block) => JSON.stringify({ ...b, chart: undefined });
 /** Each block once, at the first step that shows it: later steps repeat the alert they are still working. */
 export function evidenceOf(ch: Chapter): Evidence[] {
   const seen = new Set<string>();
   const out: Evidence[] = [];
   for (const s of ch.lab.steps) (s.data ?? []).forEach((block, i) => {
-    const k = JSON.stringify(block);
+    const k = blockKey(block);
     if (!seen.has(k)) { seen.add(k); out.push({ step: s.n, i, block }); }
   });
   return out;

@@ -6,10 +6,12 @@ import { Notice, PasswordChecklist, PasswordInput } from "@/components/auth/fiel
 import { ProfileForm } from "@/components/auth/profile-form";
 import { Field, PrimaryBtn, TextInput } from "@/components/ui/forms";
 import { Icon } from "@/components/ui/icon";
-import { PageHead } from "@/components/app/page-bits";
-import { Card } from "@/components/ui/primitives";
+import { CountUp } from "@/components/app/page-bits";
+import { BandFact, Block, Leaf, PageBand, btnBand } from "@/components/app/page-band";
+import { initialsOf } from "@/components/app/nav";
 import { token } from "@/lib/api";
-import { authApi, errorText, passwordRules, useAuth } from "@/lib/auth";
+import { authApi, errorText, passwordRules, useAuth, type User } from "@/lib/auth";
+import { fmtDate } from "@/lib/record";
 
 const TABS: { id: string; label: string; desc: string }[] = [
   { id: "profile", label: "My profile", desc: "Name, contact and public details" },
@@ -17,27 +19,90 @@ const TABS: { id: string; label: string; desc: string }[] = [
   { id: "data", label: "Your data", desc: "Download it or delete your account" },
 ];
 
-function SettingsCard({ title, desc, children }: { title: string; desc: string; children: React.ReactNode }) {
+/** The eight fields of the profile and what is in each. The badge on the band and the table beside the form both read this. */
+const fieldsOf = (u: User): [string, string | null][] => [
+  ["First name", u.firstName], ["Last name", u.lastName], ["Country", u.country], ["City", u.city],
+  ["Phone", u.phone], ["Time zone", u.timezone], ["Qualification", u.qualification], ["LinkedIn", u.linkedin],
+];
+const has = (v: string | null) => !!v?.trim();
+/** The fields a complete profile needs that are still empty. */
+const missingOf = (u: User) => ([["first name", u.firstName], ["last name", u.lastName], ["country", u.country]] as const).filter(([, v]) => !has(v)).map(([k]) => k);
+
+/** One settings surface. `aside` is what the learner needs to know while filling it in: beside the form where there is room, under it where there is not. */
+function SettingsCard({ title, desc, aside, children }: { title: string; desc: string; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section aria-label={title} className="rounded-xl border border-slate-200 bg-white">
-      <div className="border-b border-slate-200 px-5 py-4 sm:px-6">
-        <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-slate-900">{title}</h2>
-        <p className="mt-1 max-w-[72ch] text-[13px] leading-[1.55] text-slate-600">{desc}</p>
+    <section aria-label={title} data-block className="@container overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className={aside ? "@[860px]:grid @[860px]:grid-cols-[minmax(0,1fr)_minmax(340px,38%)]" : ""}>
+        <div className="px-4 py-5 sm:px-6 sm:py-6">
+          <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-slate-900">{title}</h2>
+          <p className="mb-5 mt-1 max-w-[72ch] text-[14px] leading-[1.55] text-slate-600">{desc}</p>
+          {children}
+        </div>
+        {aside && <div className="border-slate-200 bg-slate-50 px-4 py-5 border-t @[860px]:border-t-0 sm:px-6 sm:py-6 @[860px]:border-l">{aside}</div>}
       </div>
-      <div className="px-5 py-5 sm:px-6">{children}</div>
     </section>
+  );
+}
+
+const ASIDE_HEAD = "text-[15px] font-semibold text-slate-900";
+
+/** A plain list of facts, each with a tick or a cross that is also said in words by the list's own heading. */
+function Points({ items, icon = "check", className = "" }: { items: React.ReactNode[]; icon?: "check" | "x" | "minus"; className?: string }) {
+  return (
+    <ul className={`space-y-2 text-[14px] leading-[1.5] text-slate-700 ${className}`}>
+      {items.map((x, i) => <li key={i} className="flex gap-2.5"><Icon name={icon} size={15} strokeWidth={2.2} className="mt-[3px] shrink-0 text-slate-500" /><span className="min-w-0">{x}</span></li>)}
+    </ul>
+  );
+}
+
+/** Which details a reader of the CV or the certificate sees. From `cv()` and `verify()` in backend/app/programme.py. */
+const SHOWN: { label: string; keys: string[]; cv: boolean; cert: boolean }[] = [
+  { label: "First and last name", keys: ["First name", "Last name"], cv: true, cert: true },
+  { label: "City and country", keys: ["City", "Country"], cv: true, cert: false },
+  { label: "Qualification", keys: ["Qualification"], cv: true, cert: false },
+  { label: "LinkedIn", keys: ["LinkedIn"], cv: true, cert: false },
+  { label: "Phone", keys: ["Phone"], cv: false, cert: false },
+  { label: "Time zone", keys: ["Time zone"], cv: false, cert: false },
+  { label: "Email address", keys: [], cv: false, cert: false },
+];
+
+function WhereShown({ user }: { user: User }) {
+  const got = Object.fromEntries(fieldsOf(user));
+  const yes = (on: boolean) => <td className="py-2.5 pl-3 text-center">{on ? <><Icon name="check" size={16} strokeWidth={2.4} className="mx-auto text-sky-700" /><span className="sr-only">Shown</span></> : <span className="text-slate-500">No</span>}</td>;
+  return (
+    <>
+      <h3 id="where-shown" className={ASIDE_HEAD}>Where each detail shows</h3>
+      <table aria-labelledby="where-shown" className="mt-2 w-full border-collapse text-left text-[14px] text-slate-700">
+        <thead><tr className="text-[13px] text-slate-600"><th scope="col" className="py-2 font-normal">Detail</th><th scope="col" className="py-2 pl-3 text-center font-normal">CV</th><th scope="col" className="py-2 pl-3 text-center font-normal">Certificate</th></tr></thead>
+        <tbody>
+          {SHOWN.map((r) => {
+            const empty = r.keys.filter((k) => !has(got[k]));
+            return (
+              <tr key={r.label} className="border-t border-slate-200">
+                <th scope="row" className="py-2.5 font-normal text-slate-900">{r.label}{empty.length > 0 && <span className="block text-[13px] text-slate-500">{r.label === "Time zone" ? "Not saved yet" : r.keys.length === 1 || empty.length === r.keys.length ? "Empty" : `${empty[0]} is empty`}</span>}</th>
+                {yes(r.cv)}{yes(r.cert)}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </>
   );
 }
 
 function ProfilePanel() {
   const { user } = useAuth();
   if (!user) return null;
+  const missing = missingOf(user);
   return (
-    <SettingsCard title="Personal information" desc="Your name appears on your certificate and your CV as you enter it here. Your email and phone number are never shown on the public CV.">
+    <SettingsCard title="Personal information" desc="Your name appears on your certificate and your CV as you enter it here. Your email and phone number are never shown on the public CV." aside={<WhereShown user={user} />}>
       {!user.isProfileComplete && (
-        <Notice kind="ok" className="mb-4">Your profile is not complete yet. Add your first name, last name and country.</Notice>
+        <p role="status" className="mb-5 flex items-start gap-2.5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5 text-[14px] leading-[1.5] text-amber-900">
+          <Icon name="clock" size={16} className="mt-[3px] shrink-0" />
+          <span className="min-w-0">Your profile is not complete yet. {missing.length ? `Add your ${missing.join(", ").replace(/, ([^,]*)$/, " and $1")}, then save.` : "Check the details below, then save."}</span>
+        </p>
       )}
-      <Field label="Email address" hint={user.emailVerified ? "Confirmed" : "Not confirmed"} className="mb-4 max-w-[420px]">
+      <Field label="Email address" hint={user.emailVerified ? "Confirmed" : "Not confirmed"} className="mb-4">
         <TextInput icon="mail" type="email" value={user.email} disabled readOnly autoComplete="email" />
       </Field>
       <ProfileForm wide />
@@ -75,21 +140,28 @@ function PasswordPanel() {
   };
 
   return (
-    <SettingsCard title="Change password" desc="Use a password you do not use anywhere else. Changing it signs you out on every other device.">
-      <form onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="Current password" className="max-w-[420px] sm:col-span-2">
+    <SettingsCard title="Change password" desc="Use a password you do not use anywhere else."
+      aside={<>
+        <h3 className={ASIDE_HEAD}>What happens when you change it</h3>
+        <Points className="mt-3" items={["You stay signed in on this device."]} />
+        <Points className="mt-2" icon="x" items={["Every other device is signed out."]} />
+        <h3 className={`${ASIDE_HEAD} mt-6`}>Forgotten your current password?</h3>
+        <p className="mt-1.5 text-[14px] leading-[1.55] text-slate-700">Sign out, then reset it from the sign-in page.</p>
+      </>}>
+      <form onSubmit={submit} className="grid grid-cols-1 gap-4">
+        <Field label="Current password">
           <PasswordInput name="current-password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
         </Field>
         <Field label="New password">
           <PasswordInput name="new-password" autoComplete="new-password" required value={next} onChange={(e) => setNext(e.target.value)} />
         </Field>
+        <PasswordChecklist value={next} />
         <Field label="Confirm new password">
-          <PasswordInput name="confirm-password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          <PasswordInput name="confirm-password" autoComplete="new-password" required aria-invalid={confirm.length > 0 && !match} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </Field>
-        <div className="sm:col-span-2"><PasswordChecklist value={next} /></div>
-        {confirm.length > 0 && !match && <p role="alert" className="text-[13px] text-rose-700 sm:col-span-2">The two passwords do not match.</p>}
-        {msg && <Notice kind={msg.kind} className="sm:col-span-2">{msg.text}</Notice>}
-        <div className="sm:col-span-2">
+        {confirm.length > 0 && !match && <p role="alert" className="text-[13px] text-rose-700">The two passwords do not match.</p>}
+        {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+        <div>
           <PrimaryBtn type="submit" disabled={busy || !current || !passOk || !match} className="max-sm:w-full">{busy ? "Changing…" : "Change password"}</PrimaryBtn>
         </div>
       </form>
@@ -141,38 +213,42 @@ function DataPanel() {
     await signOut("/"); // the account is gone: forget it in this browser and leave the app
   };
 
+  const emailTyped = typed.trim().length > 0, emailOk = !!user && typed.trim().toLowerCase() === user.email.toLowerCase();
   return (
-    <div className="space-y-5">
+    <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       <SettingsCard title="Download my data" desc="A JSON file of everything we hold about you.">
-        <p className="max-w-[72ch] text-[14px] leading-[1.55] text-slate-600">
-          Your profile, your record task by task, every answer you gave, your certificates, the problems you reported
-          (without their pictures) and your questions to the study assistant. It does not include your password or any
-          answer key.
-        </p>
-        {dl && <Notice kind={dl.kind} className="mt-3">{dl.text}</Notice>}
-        <PrimaryBtn type="button" onClick={download} disabled={downloading} className="mt-4 max-sm:w-full">{downloading ? "Preparing…" : "Download my data"}</PrimaryBtn>
+        <h3 className={ASIDE_HEAD}>In the file</h3>
+        <Points className="mt-2.5" items={["Your profile", "Your record, task by task", "Every answer you gave", "Your certificates", "The problems you reported, without their pictures", "Your questions to the study assistant"]} />
+        <h3 className={`${ASIDE_HEAD} mt-5`}>Not in the file</h3>
+        <Points className="mt-2.5" icon="x" items={["Your password", "Any answer key"]} />
+        {dl && <Notice kind={dl.kind} className="mt-5">{dl.text}</Notice>}
+        <PrimaryBtn type="button" onClick={download} disabled={downloading} className="mt-5 max-sm:w-full"><Icon name="download" size={16} />{downloading ? "Preparing…" : "Download my data"}</PrimaryBtn>
       </SettingsCard>
 
-      <form onSubmit={remove} aria-labelledby="delete-account-title" className="rounded-xl border border-rose-200 bg-white">
-        <div className="border-b border-rose-200 px-5 py-4 sm:px-6">
-          <h2 id="delete-account-title" className="text-[16px] font-semibold tracking-[-0.01em] text-rose-800">Delete my account</h2>
-          <p className="mt-1 text-[13px] text-rose-700">Permanent. This cannot be undone.</p>
+      <form onSubmit={remove} aria-labelledby="delete-account-title" data-block className="overflow-hidden rounded-xl border border-rose-200 bg-white">
+        <div className="border-b border-rose-200 bg-rose-50 px-4 py-4 sm:px-6">
+          <h2 id="delete-account-title" className="text-[18px] font-semibold tracking-[-0.01em] text-rose-800">Delete my account</h2>
+          <p className="mt-1 text-[14px] text-rose-700">Permanent. This cannot be undone.</p>
         </div>
-        <div className="space-y-4 px-5 py-5 sm:px-6">
-          <p className="max-w-[72ch] text-[14px] leading-[1.55] text-slate-600">
-            Deleting your account removes everything at once: your profile, every answer you gave, your record, your
-            certificates, your public CV, your problem reports and your questions to the study assistant. A
-            certificate&apos;s verification link will then say the credential is not available. You are signed out
+        <div className="space-y-4 px-4 py-5 sm:px-6">
+          <div>
+            <h3 className={ASIDE_HEAD}>Removed at once</h3>
+            <Points className="mt-2.5 sm:grid sm:grid-cols-2 sm:gap-x-6 sm:gap-y-2 sm:space-y-0" icon="x" items={["Your profile", "Every answer you gave", "Your record", "Your certificates", "Your public CV", "Your problem reports", "Your questions to the study assistant"]} />
+          </div>
+          <p className="max-w-[76ch] text-[14px] leading-[1.55] text-slate-600">
+            A certificate&apos;s verification link will then say the credential is not available. You are signed out
             on every device, and we email you to confirm. Download your data first if you want a copy.
           </p>
-          <Notice>{error}</Notice>
-          <Field label={`Type your email (${user?.email ?? ""}) to confirm`} className="max-w-[420px]">
-            <TextInput icon="mail" type="email" name="confirm-email" autoComplete="off" required value={typed} onChange={(e) => setTyped(e.target.value)} />
-          </Field>
-          <Field label="Your password" className="max-w-[420px]">
-            <PasswordInput name="delete-password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-          </Field>
-          <p className="text-[13px] text-slate-600">Forgotten your password? Sign out, reset it from the sign-in page, then come back here.</p>
+          <div className="grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 sm:grid-cols-2">
+            {error && <Notice className="sm:col-span-2">{error}</Notice>}
+            <Field label="Type your email to confirm" hint={emailTyped ? (emailOk ? "Matches" : "Does not match yet") : undefined}>
+              <TextInput icon="mail" type="email" name="confirm-email" autoComplete="off" required placeholder={user?.email} value={typed} onChange={(e) => setTyped(e.target.value)} />
+            </Field>
+            <Field label="Your password">
+              <PasswordInput name="delete-password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+            </Field>
+          </div>
+          <p className="text-[14px] leading-[1.55] text-slate-600">Forgotten your password? Sign out, reset it from the sign-in page, then come back here.</p>
           <button type="submit" disabled={!ready || busy} className="pressable focus-ring inline-flex h-11 items-center justify-center rounded-md bg-rose-600 px-4 text-[14px] font-medium text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50 max-sm:w-full md:h-9">
             {busy ? "Deleting…" : "Delete my account permanently"}
           </button>
@@ -182,68 +258,57 @@ function DataPanel() {
   );
 }
 
-const longDate = (seconds: number) => new Date(seconds * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-
-/** What the account holds, read from the signed-in user: who it is, what is confirmed, and which profile fields are filled in. */
-function AccountSummary() {
-  const { user } = useAuth();
-  if (!user) return null;
-  const fields: [string, string | null][] = [
-    ["First name", user.firstName], ["Last name", user.lastName], ["Country", user.country], ["City", user.city],
-    ["Phone", user.phone], ["Qualification", user.qualification], ["LinkedIn", user.linkedin], ["Time zone", user.timezone],
-  ];
-  const done = fields.filter(([, v]) => !!v?.trim()).length;
+/** The band's object: the learner's own badge on its stand. Their initials and name, and a tick for each profile field filled in. */
+function BadgeCard({ user }: { user: User }) {
+  const fields = fieldsOf(user);
   return (
-    <Card className="space-y-5">
-      <div>
-        <p className="text-[16px] font-semibold tracking-[-0.01em] text-slate-900 [overflow-wrap:anywhere]">{user.name}</p>
-        <p className="mt-0.5 font-mono text-[13px] text-slate-600 [overflow-wrap:anywhere]">{user.email}</p>
-      </div>
-      <dl className="divide-y divide-slate-100 text-[13px]">
-        {([
-          ["Email", user.emailVerified ? "Confirmed" : "Not confirmed"],
-          ["Profile", user.isProfileComplete ? "Complete" : "Not complete"],
-          ["Started", longDate(user.startedAt)],
-          ...(user.termsAcceptedAt ? [["Terms accepted", longDate(user.termsAcceptedAt)]] : []),
-        ] as [string, string][]).map(([k, v]) => (
-          <div key={k} className="flex items-baseline justify-between gap-4 py-2">
-            <dt className="text-slate-600">{k}</dt>
-            <dd className="text-right font-mono tabular-nums text-slate-900">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      <div>
-        <p className="flex items-baseline justify-between text-[13px] text-slate-600">
-          <span>Profile fields filled in</span>
-          <span className="font-mono tabular-nums text-slate-900">{done} of {fields.length}</span>
-        </p>
-        <ul className="mt-2.5 flex flex-wrap gap-1.5">
-          {fields.map(([k, v]) => {
-            const on = !!v?.trim();
-            return (
-              <li key={k} className={`rounded-md border px-1.5 py-px text-[12px] ${on ? "border-slate-200 text-slate-700" : "border-dashed border-slate-300 text-slate-500"}`}>
-                <span className="sr-only">{on ? "Filled in: " : "Empty: "}</span>{k}
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </Card>
+    <>
+      <Block x={26} z={0} w={292} h={14} d={104} tone="cobalt" i={0} />
+      <Leaf x={64} y={14} z={-26} w={254} h={168} tone="blank" i={2} turn={-5} />
+      <Leaf x={36} y={14} z={18} w={268} h={176} tone="light" i={4} lean={4}>
+        <span className="flex h-full flex-col">
+          <span className="mx-auto mt-1.5 h-[7px] w-11 shrink-0 rounded-full bg-[#1b2c66]" />
+          <span className="mt-2 flex items-center gap-2.5 px-3.5">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-[var(--accent)] font-display text-[17px] font-semibold text-white">{initialsOf(user.name, user.email)}</span>
+            <span className="min-w-0 truncate font-display text-[15px] font-semibold tracking-[-0.01em]">{user.name}</span>
+          </span>
+          <span className="mt-2.5 grid flex-1 grid-cols-2 content-center gap-x-2 gap-y-[5px] border-t border-[#b4c3ec] px-3.5 text-[12px] leading-none">
+            {fields.map(([k, v]) => (
+              <span key={k} className="flex items-center gap-1.5">
+                {has(v) ? <span className="grid h-3 w-3 place-items-center rounded-full bg-[var(--accent)] text-white"><Icon name="check" size={8} strokeWidth={4} /></span> : <span className="h-3 w-3 rounded-full border border-dashed border-[#6b7fb8]" />}{k}
+              </span>
+            ))}
+          </span>
+        </span>
+      </Leaf>
+    </>
   );
 }
 
+/** A word on the band where a number would be: a size down on a phone, so it stays on one line. */
+const WORD = "whitespace-nowrap max-sm:text-[18px]";
+
 export default function SettingsPage() {
+  const { user } = useAuth();
   const [tab, setTab] = useState("profile");
+  const fields = user ? fieldsOf(user) : [];
+  const missing = user ? missingOf(user) : [];
   return (
     <div className="page-shell !pb-36">
-      <Link href="/app" className="focus-ring -ml-1 mb-2 inline-flex min-h-8 items-center gap-1 rounded-sm text-[13px] text-slate-600 no-underline hover:text-slate-900">
-        <Icon name="chevronLeft" size={14} />Back to dashboard
-      </Link>
-      <PageHead title="Account Settings">Your profile, your password and your data.</PageHead>
+      <PageBand title="Account Settings"
+        action={<Link href="/app" className={btnBand}><Icon name="chevronLeft" size={16} />Back to dashboard</Link>}
+        object={user && <BadgeCard user={user} />}
+        facts={user && <>
+          <BandFact label={missing.length ? `profile fields, ${missing.join(" and ")} missing` : "profile fields filled in"} value={<CountUp value={fields.filter(([, v]) => has(v)).length} />} of={fields.length} />
+          <BandFact label="started" value={<span className={WORD}>{fmtDate(user.startedAt)}</span>} />
+        </>}>
+        Your profile, your password and your data.
+        {user?.termsAcceptedAt ? ` You accepted the terms on ${fmtDate(user.termsAcceptedAt)}.` : ""}
+      </PageBand>
 
-      <div className="mt-6 grid grid-cols-1 items-start gap-x-10 gap-y-5 lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_320px]">
+      <div className="mt-6 grid grid-cols-1 items-start gap-x-8 gap-y-5 lg:grid-cols-[220px_minmax(0,1fr)]">
         {/* A row of three on a phone, a list down the side from `lg`. */}
-        <nav aria-label="Settings sections" className="flex gap-1 max-lg:gap-5 max-lg:overflow-x-auto max-lg:border-b max-lg:border-slate-200 lg:flex-col lg:border-l lg:border-slate-200">
+        <nav aria-label="Settings sections" className="flex gap-1 max-lg:gap-5 max-lg:overflow-x-auto max-lg:border-b max-lg:border-slate-200 lg:sticky lg:top-6 lg:flex-col lg:border-l lg:border-slate-200">
           {TABS.map((t) => {
             const on = t.id === tab;
             return (
@@ -252,10 +317,10 @@ export default function SettingsPage() {
                 type="button"
                 aria-current={on ? "page" : undefined}
                 onClick={() => setTab(t.id)}
-                className={`focus-ring min-h-11 text-left transition-colors duration-150 max-lg:shrink-0 max-lg:whitespace-nowrap max-lg:border-b-2 max-lg:py-2 lg:-ml-px lg:border-l-2 lg:py-2 lg:pl-4 lg:pr-2 ${on ? "border-sky-700" : "border-transparent hover:border-slate-300"}`}
+                className={`focus-ring min-h-11 text-left transition-colors duration-150 max-lg:shrink-0 max-lg:whitespace-nowrap max-lg:border-b-2 max-lg:py-2 lg:-ml-px lg:border-l-2 lg:py-2.5 lg:pl-4 lg:pr-2 ${on ? "border-sky-700" : "border-transparent hover:border-slate-300"}`}
               >
-                <span className={`block text-[14px] ${on ? "font-semibold text-slate-900" : "font-medium text-slate-600"}`}>{t.label}</span>
-                <span className="mt-0.5 block text-[12px] leading-snug text-slate-500 max-lg:hidden">{t.desc}</span>
+                <span className={`block text-[15px] ${on ? "font-semibold text-slate-900" : "font-medium text-slate-600"}`}>{t.label}</span>
+                <span className="mt-0.5 block text-[13px] leading-snug text-slate-600 max-lg:hidden">{t.desc}</span>
               </button>
             );
           })}
@@ -266,7 +331,6 @@ export default function SettingsPage() {
           {tab === "password" && <PasswordPanel />}
           {tab === "data" && <DataPanel />}
         </div>
-        <div data-block className="min-w-0 lg:sticky lg:top-6 lg:col-start-2 xl:col-start-3 xl:row-start-1"><AccountSummary /></div>
       </div>
     </div>
   );

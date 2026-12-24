@@ -69,12 +69,12 @@ export function UpNext() {
         aria-label={unseen ? `Up next, ${unseen} new` : "Up next"}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`stage-press focus-ring relative flex h-11 w-11 items-center justify-center rounded-md hover:bg-[var(--frame-hover)] hover:text-[var(--frame-ink)] md:h-9 md:w-9 ${open ? "bg-[var(--frame-active)] text-[var(--frame-ink)]" : "text-[var(--frame-dim)]"}`}
+        className={`stage-press focus-ring relative flex h-11 w-11 items-center justify-center rounded-lg hover:bg-[var(--frame-hover)] hover:text-[var(--frame-ink)] md:h-9 md:w-9 lg:h-12 lg:w-12 ${open ? "bg-[var(--frame-active)] text-[var(--frame-ink)]" : "text-[var(--frame-dim)]"}`}
       >
-        <Icon name="bell" size={17} />
+        <Icon name="bell" size={20} className="lg:h-6 lg:w-6" />
         {unseen > 0 && (
           <span
-            className={`absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums text-white ring-2 ring-[var(--frame)] ${late ? "bg-rose-600" : "bg-sky-700"}`}
+            className={`absolute right-0 top-0 flex h-4 lg:right-0.5 lg:top-0.5 min-w-4 items-center justify-center rounded-full px-1 text-[10px] lg:h-5 lg:min-w-5 lg:text-[12px] font-semibold tabular-nums text-white ring-2 ring-[var(--frame)] ${late ? "bg-amber-700" : "bg-sky-700"}`}
           >
             {unseen > 9 ? "9+" : unseen}
           </span>
@@ -97,12 +97,12 @@ export function UpNext() {
           <div className="max-h-[380px] divide-y divide-slate-100 overflow-y-auto">
             {items.map((n) => (
               <Link key={n.id} href={n.href} onClick={() => setOpen(false)} className="focus-ring row-link flex items-start gap-3 px-4 py-3 no-underline">
-                <span aria-hidden className={`mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full ${n.late ? "bg-rose-500" : "bg-sky-600"}`} />
+                <span aria-hidden className={`mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full ${n.late ? "bg-amber-500" : "bg-sky-600"}`} />
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 text-[13px] font-medium leading-snug text-slate-900">{n.title}</span>
                   <span className="mt-0.5 block truncate text-[12px] text-slate-500">{n.detail}</span>
                 </span>
-                <span className={`mt-px shrink-0 whitespace-nowrap text-[12px] ${n.late ? "font-medium text-rose-700" : "text-slate-500"}`}>{n.when}</span>
+                <span className={`mt-px shrink-0 whitespace-nowrap text-[12px] ${n.late ? "font-medium text-amber-800" : "text-slate-500"}`}>{n.when}</span>
               </Link>
             ))}
           </div>

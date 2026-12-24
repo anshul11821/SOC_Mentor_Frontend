@@ -6,13 +6,14 @@ import { TASK_INK } from "@/lib/desk-look";
 import { useDesk, useDeskUi } from "./desk-context";
 import { checkLab, checkName, checkState } from "./check-screen";
 import { queueFacts, queueGlyph, queueLab, queueShort, queueState } from "./queue-screen";
+import { LOOK_WEEK } from "./siem-look";
 import { Mark } from "./week-panel";
 
 /**
  * What a week asks for beside its tasks: the week's knowledge check, and on a tier's last week (programme weeks 4
  * and 14) the tier exam. Then the week's triage queue (weeks 10 and 12), the capstone (15) or the L1 triage exam (16).
  * Each row opens its item in the sheet's place (check-screen.tsx, queue-screen.tsx). Weeks 15 and 16 have no task, so
- * there the row is the whole week.
+ * there the row is the whole week. SOC 100's last week also offers the guided look at the SIEM (siem-look.tsx), last and optional.
  *
  * Mounted three times (week-panel.tsx), with the same props:
  *   placement "rail"      in the left week panel, under the Tasks list: rows shaped like the task rows there.
@@ -34,7 +35,8 @@ export function WeekExtras({ week, tier, placement }: WeekExtrasProps) {
   const { checkId, openCheck, queueId, openQueue } = useDeskUi();
   const mine = checks.filter((c) => (c.kind === "check" ? c.week === week : c.tier === tier && week === (tier === "soc100" ? 4 : 14)));
   const qs = queues.filter((q) => q.week === week);
-  if (!mine.length && !qs.length) return null;
+  const look = week === LOOK_WEEK && tier === "soc100", lookHere = checkId === "SIEM";
+  if (!mine.length && !qs.length && !look) return null;
 
   if (placement === "fold")
     return (
@@ -60,6 +62,13 @@ export function WeekExtras({ week, tier, placement }: WeekExtrasProps) {
             </button>
           );
         })}
+        {look && (
+          <button type="button" onClick={() => openCheck("SIEM")} aria-label="First look at the SIEM: optional, not marked" title="First look at the SIEM. Optional, not marked" aria-current={lookHere ? "page" : undefined}
+            className={`focus-ring grid w-full place-items-center gap-1 py-2.5 transition-colors duration-150 [outline-offset:-2px] ${lookHere ? "bg-white shadow-[inset_0_1px_0_var(--frame-hair),inset_0_-1px_0_var(--frame-hair)]" : hover}`}>
+            <Icon name="search" size={16} className="text-sky-700" />
+            <span className={`font-mono text-[11px] font-medium ${lookHere ? "text-sky-800" : dim}`}>SIEM</span>
+          </button>
+        )}
       </>
     );
 
@@ -108,6 +117,18 @@ export function WeekExtras({ week, tier, placement }: WeekExtrasProps) {
               </li>
             );
           })}
+          {look && (
+            <li>
+              <button type="button" data-look-item onClick={() => openCheck("SIEM")} aria-current={lookHere ? "page" : undefined}
+                className={`focus-ring grid w-full grid-cols-[20px_minmax(0,1fr)] gap-2.5 rounded-lg border px-2 py-2.5 text-left transition-colors duration-150 ${lookHere ? "border-[#9db6f3] bg-white shadow-[0_1px_2px_rgba(20,31,66,0.06)]" : `border-transparent ${hover}`}`}>
+                <span className="grid h-5 w-5 place-items-center text-sky-700"><Icon name="search" size={15} /></span>
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-medium leading-[1.4] text-[var(--frame-ink)]">First look at the SIEM</span>
+                  <span className={`mt-1 block text-[12px] ${dim}`}>Optional, not marked</span>
+                </span>
+              </button>
+            </li>
+          )}
         </ul>
       </section>
     );
@@ -148,6 +169,19 @@ export function WeekExtras({ week, tier, placement }: WeekExtrasProps) {
             </li>
           );
         })}
+        {look && (
+          <li>
+            <button type="button" data-look-item onClick={() => openCheck("SIEM")} className={`focus-ring flex w-full flex-wrap items-center gap-x-4 gap-y-2 bg-white px-3 py-3 text-left transition-colors duration-150 [outline-offset:-2px] ${fine}:hover:bg-[#f5f7fc]`}>
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-[#dfe8fd] text-sky-800"><Icon name="search" size={17} /></span>
+              <span className="min-w-0 flex-1 basis-[240px]">
+                <span className="block text-[14px] font-medium leading-snug text-slate-900">First look at the SIEM</span>
+                <span className="mt-0.5 block text-[13px] leading-snug text-slate-600">Five short tries on the search screen you work with in SOC 101. It is not marked.</span>
+              </span>
+              <span className="text-[13px] font-medium text-slate-600">Optional</span>
+              <span className="flex items-center gap-1 text-[13px] font-medium text-sky-800">Open<Icon name="arrowRight" size={14} /></span>
+            </button>
+          </li>
+        )}
       </ul>
     </section>
   );

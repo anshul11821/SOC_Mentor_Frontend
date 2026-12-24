@@ -36,15 +36,16 @@ export function Drawer({
 }) {
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
+    // First in line for Escape, and marked as handled: a window or a sheet behind the drawer stays open.
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); onClose(); } };
+    document.addEventListener("keydown", onKey, true);
     // The app's scroll container is <main>, not <body> - lock it so its scrollbars don't show
     // behind the drawer and the background can't scroll under it.
     const main = document.querySelector("main");
     document.body.style.overflow = "hidden";
     if (main) main.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
       document.body.style.overflow = "";
       if (main) main.style.overflow = "";
     };
@@ -58,7 +59,7 @@ export function Drawer({
   if (!hydrated) return null;
 
   return createPortal(
-    <div className={`fixed inset-0 z-[60] ${open ? "" : "pointer-events-none"}`} aria-hidden={!open}>
+    <div className={`fixed inset-0 z-[72] ${open ? "" : "pointer-events-none"}`} aria-hidden={!open}>
       {/* overlay */}
       <div
         onClick={onClose}
@@ -76,7 +77,7 @@ export function Drawer({
             {title && <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-slate-900">{title}</h2>}
             {eyebrow && <p className="mt-0.5 text-[12px] text-slate-500">{eyebrow}</p>}
           </div>
-          <button onClick={onClose} aria-label="Close" className="pressable focus-ring flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900">
+          <button onClick={onClose} aria-label="Close" className="pressable focus-ring flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-600 max-sm:h-11 max-sm:w-11 hover:bg-slate-100 hover:text-slate-900">
             <Icon name="x" size={17} />
           </button>
         </div>

@@ -20,7 +20,7 @@ const BIG_SIX: [string, string][] = [
   ["V1-C06", "Phishing"], ["V1-C07", "Malware"], ["V1-C08", "Credential attacks"],
   ["V1-C09", "Web and edge"], ["V1-C10", "Insider"], ["V1-C11", "Cloud"],
 ];
-/** The two extra practice tasks. They count towards this badge and towards no tier. */
+/** The two tasks on AI threats: T9.3 and T12.2. */
 const AI_THREATS: [string, string][] = [["V1-C06A", "Impersonation call"], ["V1-C11A", "Prompt injection"]];
 
 /** When a task was sealed: its submit time, or the finish time of a lab completed before tasks. */
@@ -82,7 +82,7 @@ export function deriveBadges(r: LearnerRecord): Badge[] {
     fromLabs(r, "full", "Craft", "Full marks", "Score every point on a task.", (c) => c.lab.passed && c.lab.score === c.lab.max, 1),
     fromLabs(r, "nocrit", "Craft", "Nothing slipped past", "Submit 5 tasks without missing a critical alert (a missed one fails the task).", (c) => sealed(c.lab) && !c.lab.autofail, 5),
     named(r, "big6", "Big Six playbooks", "Pass the six playbook tasks: phishing, malware, credential attacks, web and edge, insider, cloud.", BIG_SIX),
-    named(r, "ai", "AI Threat Responder", "Pass both extra practice tasks on AI threats. They count towards no certificate.", AI_THREATS),
+    named(r, "ai", "AI Threat Responder", "Pass both tasks on AI threats: the impersonation call and the prompt injection.", AI_THREATS),
     attack("attack10", "ATT&CK 10", 10),
     attack("attack20", "ATT&CK 20", 20),
   ];
@@ -90,11 +90,11 @@ export function deriveBadges(r: LearnerRecord): Badge[] {
 
 // ponytail: no test runner here, so a runnable check (as lib/desk.ts): `demo()` from the console.
 export function demo(): void {
-  const c = (id: string, at: number, extra?: boolean) => ({ id, tier: "soc101", extra, tries: 0, submittedAt: at, attack: null, lab: { passed: true, submitted: true, score: 1, max: 2 } }) as unknown as RecordChapter;
+  const c = (id: string, at: number) => ({ id, tier: "soc101", tries: 0, submittedAt: at, attack: null, lab: { passed: true, submitted: true, score: 1, max: 2 } }) as unknown as RecordChapter;
   const get = (chapters: RecordChapter[], id: string, queues?: unknown) => deriveBadges({ chapters, queues } as LearnerRecord).find((b) => b.id === id)!;
-  const open = { ...c("V1-C11A", 3, true), lab: { passed: false } } as RecordChapter;
-  console.assert(get([c("V1-C01", 1), open], "soc101-done").earned, "an extra never holds up a tier");
-  console.assert(!get([c("V1-C06A", 2, true), open], "ai").earned && get([c("V1-C11A", 3, true), c("V1-C06A", 2, true)], "ai").at === 3, "both extras, dated by the later one");
+  const open = { ...c("V1-C11A", 3), lab: { passed: false } } as RecordChapter;
+  console.assert(!get([c("V1-C01", 1), open], "soc101-done").earned && get([c("V1-C01", 1), { ...open, extra: true }], "soc101-done").earned, "every task of the tier is needed, a made-up extra is not");
+  console.assert(!get([c("V1-C06A", 2), open], "ai").earned && get([c("V1-C11A", 3), c("V1-C06A", 2)], "ai").at === 3, "both AI tasks, dated by the later one");
   const q = [{ kind: "exam", attempts: [{ passed: false, at: 5 }, { passed: true, at: 6 }] }, { kind: "capstone", attempts: [] }];
   console.assert(get([], "exam", q).at === 6 && !get([], "capstone", q).earned && !get([], "exam").earned, "a passed attempt earns it, an old API does not break it");
 }

@@ -72,6 +72,7 @@
 @media screen and (min-width: 64rem) {
   :root {
     --app-zoom: 0.81;
+    --hdr-h: 72px; /* taller where the page is drawn smaller */
     zoom: 0.81;
   }
 }
@@ -128,7 +129,7 @@
    left a dead margin either side of the content. One class, so the gutter is the same everywhere. */
 @utility page-shell {
   width: 100%;
-  max-width: 1440px;
+  max-width: 1600px;
   margin-inline: auto;
   padding: 1.25rem 1rem 7rem; /* the foot is 7rem: the corner AI button (44px, 20px up) and the desk dock never cover a page's last line */
   @media (width >= 40rem) {

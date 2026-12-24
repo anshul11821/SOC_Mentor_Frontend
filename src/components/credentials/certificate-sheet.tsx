@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import { TIERS } from "@/lib/soc";
 import { fmtDate } from "@/lib/record";
+import { Frame, Rosette, Seal } from "./seal";
 
 const SERIF = "var(--font-cormorant), 'Cormorant Garamond', Georgia, serif";
 const MONO = "var(--font-plex-mono), ui-monospace, monospace";
@@ -35,47 +36,72 @@ export function VerifyQR({ url, size = 96 }: { url: string; size?: number }) {
   return src ? <img src={src} alt={`QR code that opens ${url}`} width={size} height={size} /> : <div style={{ width: size, height: size }} className="rounded border border-dashed border-sky-200" />;
 }
 
-export interface CertSheetProps extends CertFacts { name: string; tier: string; id: string; verifyUrl: string }
+export interface CertSheetProps extends Omit<CertFacts, "expired"> {
+  name: string; tier: string; id: string | null; verifyUrl: string | null; expired?: boolean;
+  /** Not issued: how many of the tier's tasks are passed so far. The sheet is then marked as a preview and its facts are blank. */ passed?: number;
+}
+
+const Blank = ({ w }: { w: string }) => <span className="mt-2 block h-2.5 rounded-[2px] bg-[#dbe4f8]" style={{ width: w }} />;
 
 /** Fixed 1000 x 707 (A4 landscape). Derived output: no signature band, no reviewer block. */
-export function CertificateSheet(p: CertSheetProps) {
-  const dates = certStats(p).filter(([k]) => ["Started", "Issued", "Expires", "Expired"].includes(k));
+export function CertificateSheet({ passed, ...p }: CertSheetProps) {
+  const preview = passed !== undefined;
+  const facts: [string, string][] = [
+    ...(preview ? ["Started", "Issued", "Expires"].map((k): [string, string] => [k, k === "Started" ? fmtDate(p.startedAt) : ""]) : certStats({ ...p, expired: !!p.expired }).filter(([k]) => ["Started", "Issued", "Expires", "Expired"].includes(k))),
+    ["Certificate id", p.id ?? ""],
+  ];
+  // A long name steps down rather than pushing the statement off the sheet.
+  const size = p.name.length > 34 ? 46 : p.name.length > 22 ? 54 : 68;
   return (
-    <div className="cert-sheet relative flex flex-col bg-[#FCFBF6]" style={{ width: 1000, height: 707, padding: 26, color: "#1f346c" }}>
-      <div className="flex flex-1 flex-col items-center border-2 border-sky-800/70 px-14 py-9 text-center" style={{ outline: "1px solid rgba(38,68,168,0.35)", outlineOffset: -9 }}>
-        <p style={{ fontFamily: MONO, fontSize: 12, letterSpacing: "0.22em" }} className="uppercase text-sky-800">socmentor · certificate of completion</p>
-        {p.expired && <p className="mt-2 rounded border border-amber-600 px-3 py-0.5 text-[12px] font-semibold uppercase tracking-widest text-amber-800">Expired</p>}
-        {/* The statement sits in the middle of the sheet, between the title line and the facts. */}
-        <div className="flex flex-1 flex-col items-center justify-center pb-4">
-        <p className="text-[15px] text-slate-600">This certifies that</p>
-        <h2 style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 56, lineHeight: 1.05 }} className="mt-2 text-slate-900">{p.name}</h2>
-        <p className="mt-5 max-w-[620px] text-[15px] leading-relaxed text-slate-700">
-          passed every task in <strong style={{ fontFamily: SERIF, fontSize: 24 }}>{tierLabel(p.tier)}</strong>, {p.chapters} tasks, each checked automatically with a pass mark of 80%.
-        </p>
-        {p.distinction && <p style={{ fontFamily: SERIF, fontSize: 22, fontWeight: 600 }} className="mt-3 text-sky-800">With distinction</p>}
+    <div className="cert-sheet relative overflow-hidden bg-white [print-color-adjust:exact]" style={{ width: 1000, height: 707, color: "#1b2c66", backgroundImage: "radial-gradient(ellipse at 78% 42%, #edf2ff, #fbfcff 62%)" }}>
+      <Frame />
+      {preview && <p className="font-display absolute left-0 top-[272px] w-full -rotate-[24deg] text-center text-[176px] font-semibold leading-none tracking-[0.04em] text-[#3d63d9] opacity-[0.09]">PREVIEW</p>}
+      {/* Inside the woven rule: the rosette runs under it and is cut there. */}
+      <div className="absolute inset-[37px] flex flex-col overflow-hidden px-[35px] pb-[19px] pt-[25px]">
+        <div className="flex items-center justify-between">
+          <p className="relative flex items-baseline text-[24px] font-semibold tracking-[-0.02em] text-slate-900">soc<span className="text-[#2747ab]">mentor</span><span className="ml-1 h-2 w-2 self-center rounded-full bg-[#2747ab]" /></p>
+          <p className="font-display w-[270px] text-center text-[17px] font-semibold">Certificate of completion</p>
         </div>
-        <dl className={`grid w-full gap-4 text-left ${p.startedAt ? "grid-cols-5" : "grid-cols-4"}`} style={{ fontFamily: MONO, fontSize: 11 }}>
-          {dates.concat([["Certificate id", p.id]]).map(([k, v]) => (
-            <div key={k} className={k === "Certificate id" ? "col-span-2 break-all" : ""}><dt className="uppercase tracking-wider text-slate-500">{k}</dt><dd className="mt-0.5 text-slate-800">{v}</dd></div>
-          ))}
-        </dl>
-        <div className="mt-5 flex w-full items-end justify-between gap-6 text-left">
-          <p className="max-w-[640px] text-[11px] leading-snug text-slate-600">{CERT_DISCLAIMER} Check it at <span style={{ fontFamily: MONO }} className="break-all text-slate-700">{p.verifyUrl}</span></p>
-          <VerifyQR url={p.verifyUrl} size={92} />
+        <div className="flex flex-1 items-center gap-8">
+          <div className="relative min-w-0 flex-1">
+            <p className="text-[18px] text-[#46557d]">This certifies that</p>
+            <h2 style={{ fontFamily: SERIF, fontWeight: 700, fontSize: size, lineHeight: 0.98 }} className="mt-2 text-slate-900 [overflow-wrap:anywhere]">{p.name}</h2>
+            <p className="mt-6 text-[18px] text-[#46557d]">passed every task in</p>
+            <p className="font-display mt-1.5 text-[36px] font-semibold leading-tight tracking-[-0.02em] text-[#2747ab]">{tierLabel(p.tier)}</p>
+            <p className="mt-2 max-w-[460px] text-[16px] leading-[1.5] text-[#46557d]">{p.chapters} tasks, each checked automatically with a pass mark of 80%.</p>
+            {p.distinction && <p className="font-display mt-3 text-[19px] font-semibold text-[#1b2c66]">With distinction</p>}
+          </div>
+          <div className="relative grid w-[270px] shrink-0 place-items-center">
+            <Rosette className="absolute left-1/2 top-1/2 h-[430px] w-[430px] max-w-none -translate-x-1/2 -translate-y-1/2 opacity-50" />
+            <Seal tier={p.tier} total={p.chapters} passed={passed ?? p.chapters} size={252} />
+            {preview && <p className="absolute top-full mt-3.5 whitespace-nowrap rounded-md bg-[#1b2c66] px-4 py-2 text-[16px] font-semibold text-white">Preview, not issued</p>}
+            {p.expired && <p className="absolute top-full mt-3.5 rounded-md border-2 border-amber-600 bg-white px-4 py-1.5 text-[16px] font-semibold text-amber-800">Expired</p>}
+          </div>
+        </div>
+        <div className="relative flex items-end gap-8 border-t border-[#b9c8ee] pt-5">
+          <div className="min-w-0 flex-1">
+            <dl className="flex gap-9">
+              {facts.map(([k, v]) => <div key={k} className="min-w-[92px] last:min-w-0 last:flex-1"><dt className="text-[13px] text-[#46557d]">{k}</dt><dd style={{ fontFamily: MONO }} className="mt-0.5 whitespace-nowrap text-[14px] font-medium text-slate-900">{v || <Blank w={k === "Certificate id" ? "190px" : "88px"} />}</dd></div>)}
+            </dl>
+            <p className="mt-4 text-[12px] leading-[1.45] text-[#46557d]">{CERT_DISCLAIMER}{p.verifyUrl && <> Check it at <span style={{ fontFamily: MONO }} className="inline-block text-slate-900 [overflow-wrap:anywhere]">{p.verifyUrl}</span></>}</p>
+          </div>
+          <div className="grid w-[270px] shrink-0 place-items-center">
+            {p.verifyUrl ? <VerifyQR url={p.verifyUrl} size={104} /> : <span className="grid h-[104px] w-[104px] place-items-center rounded border-2 border-dashed border-[#b9c8ee] text-center text-[13px] leading-tight text-[#46557d]">QR code when issued</span>}
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-/** Scales a fixed 1000px sheet down to its container. The print CSS removes the transform. */
+/** Scales the fixed 1000px sheet to the width of its container. The print CSS removes the transform. */
 export function CertStage({ children }: { children: ReactNode }) {
   const stage = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const fit = () => {
       if (!stage.current || !sheet.current) return;
-      const k = Math.min(1, stage.current.clientWidth / 1000);
+      const k = stage.current.clientWidth / 1000;
       sheet.current.style.transform = `scale(${k})`;
       sheet.current.style.transformOrigin = "top left";
       stage.current.style.height = `${sheet.current.offsetHeight * k}px`;
@@ -87,7 +113,7 @@ export function CertStage({ children }: { children: ReactNode }) {
   }, []);
   return (
     // A soft lift: a resting shadow and, on a hover-capable pointer, 2px up. Transform only; print removes both.
-    <div ref={stage} className="cert-stage relative w-full overflow-hidden rounded-xl border border-slate-200 shadow-[0_10px_28px_-14px_rgba(15,23,42,0.35)] transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none print:shadow-none [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-0.5 motion-reduce:[@media(hover:hover)_and_(pointer:fine)]:hover:translate-y-0">
+    <div ref={stage} className="cert-stage relative w-full overflow-hidden rounded-md border border-slate-200 shadow-[0_18px_36px_-20px_rgba(20,31,66,0.5)] transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none print:shadow-none [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-0.5 motion-reduce:[@media(hover:hover)_and_(pointer:fine)]:hover:translate-y-0">
       <div ref={sheet} className="print-area w-[1000px]">{children}</div>
     </div>
   );

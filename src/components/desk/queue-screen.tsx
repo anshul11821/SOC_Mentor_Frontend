@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CountUp } from "@/components/app/count-up";
 import { Icon } from "@/components/icon";
 import { MachineTag } from "@/components/app/page-bits";
 import { AttackStory } from "@/components/charts/attack-story";
@@ -8,8 +9,13 @@ import { QueueStrip } from "@/components/charts/queue-strip";
 import { OrgBadge } from "@/components/org-badge";
 import { ApiError } from "@/lib/api";
 import { VERDICTS, VERDICT_MEANS, draftQueue, getQueue, getQueueAttempt, startQueue, submitQueue, type LabSummary, type QAnswer, type Verdict, type QueueAlert, type QueueClient, type QueueCondition, type QueueNote, type QueuePaper, type QueueReview, type QueueReviewAlert, type QueueSend, type QueueSet, type QueueSummary, type WazuhAlert } from "@/lib/soc";
+import { PIVOT_LABEL, dayName, dayOf, fieldsOf, hms, hostOf, leaves, pivotsOf, utc, type PivotKind } from "@/lib/alerts";
 import { fmtDate } from "@/lib/record";
+import type { Ticket, Tickets } from "@/lib/tickets";
+import { CaseFile, Fact, StageBand } from "./case-file";
 import { useDesk } from "./desk-context";
+import depth from "./desk-depth.module.css";
+import { QueueTools, TicketRecord } from "./queue-tools";
 
 /*
  * An alert triage queue in the sheet's place: TQ1 and TQ2 (graded practice), CAP (the capstone, three days with a
@@ -18,9 +24,12 @@ import { useDesk } from "./desk-context";
  * The alerts are AI-written training data, stored (nothing is generated when a learner triages). The server marks
  * against an answer key: no word here may suggest a person or a model marks it. No result changes a task mark. The
  * practice queues gate nothing; the SOC 101 certificate needs CAP and L1 passed (QUEUE_SPEC.md J, rules of 22 Dec 2026).
+ * The rules, the days between and the result open with the desk's band (DESK_DEPTH.md); the working screen has none.
  * Colours (APP_PATTERN.md section 8): cobalt is the action or your pick, green is right or passed, amber is marks
- * lost. Red is not used on this screen. A level is a number on a chip and never a row colour: it is not the verdict.
+ * lost, red is not passed: on an attempt's own result, and in the list of them once none is left. A level is a number on a chip and never a row colour: it is not the verdict.
  * The server keeps the draft (POST …/draft), so nothing of a sitting lives in the browser's storage.
+ * An open attempt has four tabs (queue-tools.tsx): the SIEM, the tickets, the lookup, and the queue view, which is
+ * `Triage` below. A decision made in a ticket and one made here are the same `answers`.
  */
 
 /** `#TQ1`, `#TQ2`, `#CAP` or `#L1` in the desk's address, else null. */
@@ -54,7 +63,7 @@ export const queueGlyph = (q: QueueSummary) => (q.kind === "practice" ? "list" :
 export const queueShort = (q: QueueSummary) => (q.kind === "practice" ? `Triage queue ${q.id.slice(2)}` : q.kind === "capstone" ? "Capstone shift" : q.title);
 
 /** The four priorities as the answer keys were written to them (QUEUE_SPEC.md H4). Platform-written; logged in WRITTEN.md. */
-const PRIORITY_MEANS: Record<string, string> = {
+export const PRIORITY_MEANS: Record<string, string> = {
   P1: "Hostile, and succeeding now on something important.",
   P2: "Hostile and credible, but contained, early, or on a lesser system.",
   P3: "Needs a look within the shift.",
@@ -71,65 +80,26 @@ const CAUSES: [string, string][] = [
 /** The one cause that goes with Indeterminate. Only a fresh practice set offers the pair (backend queues.UNSETTLED), so it is not among the ten. */
 const UNSETTLED: [string, string] = ["unsettled", "Nothing on this screen settles it: escalate"];
 /** As VERDICT_MEANS, but a practice queue is untimed: "in the time allowed" would not be true here. */
-const meansOf = (k: Verdict) => (k === "IND" ? "Nothing on this screen settles it: someone else has the missing fact." : VERDICT_MEANS[k]);
+export const meansOf = (k: Verdict) => (k === "IND" ? "Nothing on this screen settles it: someone else has the missing fact." : VERDICT_MEANS[k]);
 const verdictName = (v: string | null) => VERDICTS.find(([k]) => k === v)?.[1] ?? "Not decided";
 const causeName = (c: string | null, list = [...CAUSES, UNSETTLED]) => list.find(([k]) => k === c)?.[1] ?? "Not decided";
 
-// ── Reading an alert ─────────────────────────────────────────────────────────────────────────────────────────────────
-/** Wazuh writes "+0000"; a date needs "+00:00". The alert's time in UTC, or the text as it came when it is not a date. */
-const utc = (ts: string) => { const d = new Date(ts.replace(/([+-]\d{2})(\d{2})$/, "$1:$2")); return Number.isNaN(+d) ? null : d.toISOString(); };
-const hms = (ts: string) => utc(ts)?.slice(11, 19) ?? ts;
-const dayOf = (ts: string) => utc(ts)?.slice(0, 10) ?? "";
-const dayName = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const clock = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}` : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`);
 const words = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0);
-
-/** Every leaf under a value as a dotted name and its text. A list of plain values is one leaf. */
-export function leaves(v: unknown, path = ""): [string, string][] {
-  if (v === null || v === undefined) return [];
-  if (Array.isArray(v)) return v.every((x) => typeof x !== "object") ? [[path, v.join(", ")]] : v.flatMap((x, i) => leaves(x, `${path}[${i}]`));
-  if (typeof v === "object") return Object.entries(v).flatMap(([k, x]) => leaves(x, path ? `${path}.${k}` : k));
-  return [[path, String(v)]];
-}
-const fieldsOf = (a: WazuhAlert) => [...leaves(a.data, "data"), ...leaves(a.syscheck, "syscheck"), ...leaves(a.predecoder, "predecoder")];
-
-export type PivotKind = "host" | "user" | "address";
-const PIVOT_LABEL: Record<PivotKind, string> = { host: "Same host", user: "Same user", address: "Same address" };
-const IPV4 = /^(?:\d{1,3}\.){3}\d{1,3}$/;
-/**
- * What an alert can be tied to another by: its host, any user and any address it names. Keys are "kind:value".
- * ponytail: a leaf-name heuristic over at most 40 alerts (a field whose name ends in "user" or "username" is a user,
- * a value shaped like IPv4 is an address). A per-decoder field map is the upgrade if a vendor's user field is missed.
- */
-const USER_FIELD = /(user|username|userprincipalname|user_?name|user_?login|user_?email|userid|alternateid|identities)$/;
-export function pivotsOf(a: WazuhAlert): string[] {
-  const out = new Set<string>();
-  const add = (kind: PivotKind, raw: string) => { const v = raw.trim().toLowerCase(); if (v.length > 1) out.add(`${kind}:${v}`); };
-  if (a.agent?.name) add("host", a.agent.name);
-  if (a.predecoder?.hostname) add("host", a.predecoder.hostname);
-  for (const [k, v] of leaves(a.data)) {
-    const name = (k.split(".").pop() ?? "").replace(/\[\d+\]$/, "").toLowerCase();
-    if (IPV4.test(v.trim())) add("address", v);
-    else if (USER_FIELD.test(name) && !/^(\d+|[0-9a-f-]{20,})$/i.test(v.trim())) add("user", v.replace(/^.*\\/, "").replace(/@.*$/, "")); // CORP\j.doe and j.doe@corp are j.doe
-  }
-  return [...out];
-}
 
 interface Entry { ref: string; alert: WazuhAlert; set: QueueSet; review?: QueueReviewAlert }
 type RowMark = "empty" | "half" | "full" | "right" | "wrong";
 type Pane = "list" | "alert" | "note";
 
 const chip = "rounded px-1.5 py-0.5 font-mono text-[12px] font-medium leading-none bg-[#e1e9fc] text-sky-800";
-const fact = "min-w-0 bg-white px-4 py-2.5";
-const factLabel = "flex items-center gap-1.5 text-[12px] text-slate-500";
-const factValue = "m-0 mt-0.5 text-[14px] font-medium text-slate-900";
 const focusLabel = "has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--accent)]";
+const PAD = "px-4 @[640px]:px-6"; // the week page's own, so the band and what is under it line up
 const sideLabel = "m-0 text-[12px] font-semibold text-[#586688]";
 // Tailwind reads class names as written, so the two long prefixes are spelt out wherever they are used: `@[1040px]:` is the
 // wide desk (three columns) and `pb-[calc(128px+env(safe-area-inset-bottom,0px))]` is the room for the desk's floating toolbar under a column's last line.
 
 /** The level as Wazuh gives it: a mono number on a chip. 12 and up in amber ink, otherwise neutral. Never a verdict. */
-function Level({ n }: { n: number }) {
+export function Level({ n }: { n: number }) {
   return <span title={`Rule level ${n} of 15, as the rule's author set it. It is not the verdict.`} className={`inline-grid h-[18px] min-w-[26px] place-items-center rounded px-1 font-mono text-[12px] font-semibold leading-none tabular-nums ${n >= 12 ? "bg-amber-100 text-amber-900 shadow-[inset_0_0_0_1px_#fcd34d]" : "bg-slate-100 text-slate-700 shadow-[inset_0_0_0_1px_#cbd5e1]"}`}><span className="sr-only">level </span>{n}</span>;
 }
 /** A row's leading mark. Working: empty, half (one or two decisions), full cobalt (all three). Reviewed: green tick (verdict right) or amber. */
@@ -139,7 +109,7 @@ function Dot({ m }: { m: RowMark }) {
 }
 
 /** What the client's own systems say was planned, beside the alert it may or may not explain. Fresh practice sets only. */
-function ClientRecords({ r, id }: { r: NonNullable<QueueClient["records"]>; id: string }) {
+export function ClientRecords({ r, id }: { r: NonNullable<QueueClient["records"]>; id: string }) {
   const lists: [string, { id: string; when: string; who: string; what?: string }[]][] = [
     ["Change calendar (UTC)", r.changes.map((x) => ({ id: x.ref, when: x.windowUtc, who: x.who, what: x.what }))],
     ["Travel notices", r.travel.map((x) => ({ id: x.ref, when: x.dates, who: x.who, what: x.where }))],
@@ -213,11 +183,8 @@ export function ClientCard({ c, open = false, bare = false }: { c: QueueClient; 
  * and its related alerts, and a side column the caller fills (the decisions, or the key beside your answer).
  * Under 1040px of sheet it is one column and three states: the list, an alert, the handover note.
  */
-function Triage({ id, sets, markOf, top, stickyTop, below, side, noteSide, listHead, noteLabel, foot }: {
+function Triage({ id, sets, markOf, side, noteSide, listHead, noteLabel, foot }: {
   id: string; sets: QueueSet<QueueAlert | QueueReviewAlert>[]; markOf: (ref: string) => RowMark;
-  /** Above the columns. `stickyTop`: it stays in view on a narrow desk (a sitting's progress and clock). */
-  top: React.ReactNode; stickyTop?: boolean;
-  /** A review: its result can be longer than the screen, so the page scrolls to the columns, which then fill it. */ below?: boolean;
   side: (e: Entry, go: { prev?: () => void; next?: () => void; open: (ref: string) => void; note?: () => void }) => React.ReactNode;
   /** The handover note, in the side column's place. */
   noteSide?: (go: { open: (ref: string) => void; back: () => void }) => React.ReactNode; noteLabel?: string;
@@ -277,18 +244,17 @@ function Triage({ id, sets, markOf, top, stickyTop, below, side, noteSide, listH
   const meta = "text-[12px] text-slate-500";
 
   return (
-    <div data-q-root className="flex flex-col @[1040px]:h-full">
-      <div className={stickyTop || pane !== "list" ? "sticky top-0 z-10 @[1040px]:static" : ""}>
-        <div className={stickyTop || pane === "list" ? "" : `hidden @[1040px]:block`}>{top}</div>
-        {pane !== "list" && (
-          <div className={`flex items-center gap-2 border-b border-[var(--frame-hair)] bg-[var(--sheet)] px-2 py-1.5 @[1040px]:hidden`}>
-            <button type="button" data-q-back onClick={() => { setPane("list"); toTop(); }} className="desk-btn desk-btn-secondary focus-ring !h-9 !px-2.5"><Icon name="arrowLeft" size={14} />Alerts</button>
-            <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--frame-dim)]">{pane === "note" ? noteLabel : <><span className="font-mono font-medium text-[var(--frame-ink)]">{e.ref}</span>, {at + 1} of {shown.length}</>}</span>
-          </div>
-        )}
-      </div>
+    // The three columns are `relative`: the words for a screen reader in them are placed absolutely, and would otherwise lengthen the page.
+    // `data-q-pane`: on a narrow desk an alert or a note has the page to itself, and a review hides its result by this mark.
+    <div data-q-root data-q-pane={pane === "list" ? undefined : pane} className="flex flex-col @[1040px]:h-full">
+      {pane !== "list" && (
+        <div className="sticky top-[var(--q-bar,0px)] z-10 flex items-center gap-2 border-b border-[var(--frame-hair)] bg-[var(--sheet)] px-2 py-1.5 @[1040px]:hidden">
+          <button type="button" data-q-back onClick={() => { setPane("list"); toTop(); }} className="desk-btn desk-btn-secondary focus-ring !h-9 !px-2.5"><Icon name="arrowLeft" size={14} />Alerts</button>
+          <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--frame-dim)]">{pane === "note" ? noteLabel : <><span className="font-mono font-medium text-[var(--frame-ink)]">{e.ref}</span>, {at + 1} of {shown.length}</>}</span>
+        </div>
+      )}
 
-      <div data-q-work className={`flex min-w-0 flex-col ${below ? "@[1040px]:h-full @[1040px]:shrink-0" : "@[1040px]:min-h-0 @[1040px]:flex-1"}`}>
+      <div data-q-work className="flex min-w-0 flex-col @[1040px]:min-h-0 @[1040px]:flex-1">
       <div className={pane === "list" ? "" : "hidden @[1040px]:block"}>
         <QueueStrip dots={dots.map((d) => ({ ...d, done: !!e.review || markOf(d.ref) === "full" }))} cur={cur} link={link} sitting={!e.review} onPick={pick} onOpen={(ref) => open(ref)} />
       </div>
@@ -306,7 +272,7 @@ function Triage({ id, sets, markOf, top, stickyTop, below, side, noteSide, listH
             <span className={`ml-auto hidden text-[12px] text-[#586688] @[1040px]:inline`} title="With the list in focus: j or the down arrow for the next alert, k or the up arrow for the one before">j / k to move</span>
           </div>
           <div role="listbox" tabIndex={0} aria-label={`Alerts, ${shown.length} shown, in the order they fired`} aria-activedescendant={`${id}-row-${cur}`} onKeyDown={onKey} data-q-list
-            className={`desk-scroll focus-ring min-h-0 flex-1 [outline-offset:-2px] @[1040px]:overflow-y-auto @[1040px]:pb-[calc(128px+env(safe-area-inset-bottom,0px))]`}>
+            className={`desk-scroll focus-ring relative min-h-0 flex-1 [outline-offset:-2px] @[1040px]:overflow-y-auto @[1040px]:pb-[calc(128px+env(safe-area-inset-bottom,0px))]`}>
             {shown.length === 0 && <p className="m-0 px-3 py-4 text-[13px] text-slate-600">Every alert has its three decisions. Choose All to look again.</p>}
             {shown.map((x, i) => {
               const al = x.alert, here = x.ref === cur, prev = shown[i - 1];
@@ -338,7 +304,7 @@ function Triage({ id, sets, markOf, top, stickyTop, below, side, noteSide, listH
         </section>
 
         {/* ── The alert in view ── */}
-        <section id={`${id}-detail`} tabIndex={-1} aria-label={`Alert ${e.ref}`} data-q-detail={e.ref} className={`${pane === "alert" ? "" : `hidden @[1040px]:block`} desk-scroll min-w-0 px-4 pt-4 outline-none @[1040px]:overflow-y-auto @[1040px]:px-5 @[1040px]:pb-[calc(128px+env(safe-area-inset-bottom,0px))]`}>
+        <section id={`${id}-detail`} tabIndex={-1} aria-label={`Alert ${e.ref}`} data-q-detail={e.ref} className={`${pane === "alert" ? "" : `hidden @[1040px]:block`} desk-scroll relative min-w-0 px-4 pt-4 outline-none @[1040px]:overflow-y-auto @[1040px]:px-5 @[1040px]:pb-[calc(128px+env(safe-area-inset-bottom,0px))]`}>
           <header>
             <p className="m-0 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-slate-600">
               <span className={chip}>{e.ref}</span><Level n={a.rule.level} /><span>Rule <span className="font-mono text-[#0d1526]">{a.rule.id}</span></span>
@@ -411,7 +377,7 @@ function Triage({ id, sets, markOf, top, stickyTop, below, side, noteSide, listH
         </section>
 
         {/* ── The side column: the decisions (or the key), or the handover note ── */}
-        <aside aria-label={pane === "note" ? noteLabel : `Alert ${e.ref}`} id={`${id}-side`} className={`${pane === "list" ? `hidden @[1040px]:block` : ""} desk-scroll mt-5 min-w-0 border-t border-[var(--frame-hair)] bg-[var(--sheet)] px-4 pb-[calc(128px+env(safe-area-inset-bottom,0px))] pt-4 @[1040px]:mt-0 @[1040px]:overflow-y-auto @[1040px]:border-l @[1040px]:border-t-0 @[1040px]:px-3.5`}>
+        <aside aria-label={pane === "note" ? noteLabel : `Alert ${e.ref}`} id={`${id}-side`} className={`${pane === "list" ? `hidden @[1040px]:block` : ""} desk-scroll relative mt-5 min-w-0 border-t border-[var(--frame-hair)] bg-[var(--sheet)] px-4 pb-[calc(128px+env(safe-area-inset-bottom,0px))] pt-4 @[1040px]:mt-0 @[1040px]:overflow-y-auto @[1040px]:border-l @[1040px]:border-t-0 @[1040px]:px-3.5`}>
           {pane === "note" && noteSide ? noteSide({ open: go.open, back: () => setPane("alert") }) : side(e, go)}
           <div className={`mt-4 hidden @[1040px]:block`}><ClientCard key={e.set.id} c={e.set.client} /></div>
         </aside>
@@ -430,23 +396,24 @@ function Triage({ id, sets, markOf, top, stickyTop, below, side, noteSide, listH
   );
 }
 
-/** What the learner is told before starting. Every line is a rule the server holds (backend/app/queues.py). */
+/** What the learner is told before starting, less what the band above it says (the alerts, the pass rule, the attempts left, the time). Every line is a rule the server holds (backend/app/queues.py). */
 function rules(q: QueueSummary): [string, React.ReactNode][] {
   const exam = q.kind === "exam", cap = q.kind === "capstone";
   return [
-    ["list", cap ? `One shift of ${q.parts} days at one client, ${q.alerts / q.parts} alerts a day, in the order they fired. A day opens when the one before it is submitted.` : exam ? `${q.alerts} alerts from two clients' queues, in the order they fired. Nothing is shuffled.` : `${q.alerts} alerts from one client's queue, in the order they fired. Nothing is shuffled.`],
+    ["list", cap ? `One shift of ${q.parts} days at one client, ${q.alerts / q.parts} alerts a day, in the order they fired. A day opens when the one before it is submitted. It is a separate shift: nothing from the triage queues carries over.` : exam ? "The alerts come from two clients' queues, in the order they fired. Nothing is shuffled. It is a separate shift: nothing from the triage queues or the capstone carries over." : "The alerts come from one client's queue, in the order they fired. Nothing is shuffled."],
     ["checkSquare", `Each alert asks for three decisions: the verdict, the priority, and what settles it. The verdict is worth 60 of an alert's 100 points, the other two 20 each.${exam ? " On this exam the points make a score that you are shown. They do not decide the pass." : ""}`],
     ...(cap ? [["edit", "Each day ends with a handover note of at least 40 words for the next shift. Name each alert you escalated by its reference, the host or user affected, and what to watch. It is checked for those facts being named, not for the writing."] as [string, string]] : []),
     ...(exam ? [
-      ["clock", `${q.minutes} minutes. The clock starts when you press Start and does not pause, also when you close the page. At zero the sitting is submitted as it stands. If the page is closed at that moment, it is marked from your last saved decisions and still counts.`] as [string, string],
+      ["clock", "The clock starts with the sitting and does not pause, also when you close the page. At zero the sitting is submitted as it stands. If the page is closed at that moment, it is marked from your last saved decisions and still counts."] as [string, string],
       ["bot", "The AI mentor is off while a sitting is running. Your notes, the glossary and the playbooks stay open on the toolbar."] as [string, string],
     ] : []),
+    ["search", `You work the alerts in a SIEM, where you search them and pin what you find to a ticket. Tickets hold your evidence, notes, messages to the client and decisions. Lookup holds the client's own records. If you prefer one screen, Queue view shows each alert with its decisions beside it. A decision is the same one wherever you make it, and only the three decisions are marked.${exam ? " During a sitting no client answers." : ""}`],
     ["alertTriangle", "True positives are seeded far more often here than a real shift would show, on purpose, so that a short queue can be graded. Most alerts are still not attacks."],
     ["sparkle", <>The alerts are AI-written training data, not a real organisation&rsquo;s logs. <MachineTag>AI-written training data</MachineTag></>],
-    ["target", `Passed at ${q.passRule}${exam ? " You are right on hostile or not when you call an alert a true positive exactly when the key does. Choosing benign true positive where the key says false positive, or the other way round, does not count against you there." : ""}${exam || cap ? " A high-severity true positive is one the key marks P1 or P2." : ""}`],
-    ...(q.kind === "practice" ? [["clipboard", "Some sets come with the client's records: planned changes, travel, service accounts and approved scanners. They are under each alert. A record explains an alert only if the time, the host and the person all match."] as [string, React.ReactNode]] : []),
-    ["refresh", q.attemptsAllowed === null ? "No time limit, and you can take it as often as you like. A retake may bring a different set of alerts: each client has two, served in turn. Your best is kept." : `At most ${sittings(q.attemptsAllowed, q)}, the same alerts each time. Your best is kept.`],
-    ["save", `Your decisions are saved as you make them, so you can close the page and come back${exam ? ". The clock keeps running." : "."}`],
+    ...(exam || cap ? [["target", `${exam ? "You are right on hostile or not when you call an alert a true positive exactly when the key does. Choosing benign true positive where the key says false positive, or the other way round, does not count against you there. " : ""}A high-severity true positive is one the key marks P1 or P2.`] as [string, string]] : []),
+    ...(q.kind === "practice" ? [["clipboard", "Some sets come with the client's records: planned changes, travel, service accounts and approved scanners. They are in Lookup, and under each alert in Queue view. A record explains an alert only if the time, the host and the person all match."] as [string, React.ReactNode]] : []),
+    ["refresh", q.attemptsAllowed === null ? "You can take it as often as you like. A retake may bring a different set of alerts: each client has two, served in turn. Your best is kept." : `Every ${exam ? "sitting" : "attempt"} brings the same alerts. Your best is kept.`],
+    ["save", `Your decisions and tickets are saved as you make them, so you can close the page and come back${exam ? ". The clock keeps running." : "."}`],
     ["checkCircle", `Marked against an answer key the moment you submit. ${exam ? "The answers stay hidden until you pass or use your last sitting." : cap ? "You see each day's score at once. The answers for all three days stay hidden until you pass or use your last attempt, because every attempt brings the same alerts." : "You then see the key's answer and its reason for every alert."}`],
     ["chart", exam || cap
       ? `The result shows in My scores and does not change your task marks. The SOC 101 certificate needs ${cap ? "the capstone" : "this exam"} passed, as well as every SOC 101 task and ${cap ? "the L1 triage exam" : "the capstone"}. If it is not passed and no ${exam ? "sitting" : "attempt"} is left, that certificate is not issued.`
@@ -523,25 +490,68 @@ function NoteReview({ n, day }: { n: QueueNote; day: string }) {
 }
 
 /**
- * A capstone that did not pass, with attempts left: the answers stay closed, as on the exam, so this says what to do
- * with the time instead. It names no alert and no key: the day that scored least is in the figures above it already.
+ * A capstone or an exam that did not pass, with a try left: the answers stay closed, so this says what to do with the
+ * time instead. It names no alert and no key: the day that scored least is in the figures above it already.
  */
-function CapstoneNext({ review }: { review: QueueReview }) {
+function NextTry({ review, exam }: { review: QueueReview; exam: boolean }) {
   const low = review.parts.reduce((a, b) => (b.score < a.score ? b : a));
   const even = review.parts.every((p) => p.score === low.score);
   const lines = [
-    even ? null : `Day ${low.n} cost you the most: ${low.score}%, with ${low.right} of its ${low.total} verdicts right. Give it the most time.`,
-    review.missedCount ? "Before you close an alert, open its related alerts and read what the same user and address did before and after it. A real attack looks ordinary one alert at a time." : null,
+    exam || even ? null : `Day ${low.n} cost you the most: ${low.score}%, with ${low.right} of its ${low.total} verdicts right. Give it the most time.`,
+    review.missedCount || review.conditions?.some((x) => x.key === "hostile" && !x.ok) ? "Before you close an alert, open its related alerts and read what the same user and address did before and after it. A real attack looks ordinary one alert at a time." : null,
     review.parts.some((p) => p.note && p.note.notePoints < 500) ? "In each handover note, name every alert you escalated by its reference, the host or user affected, and what the next shift must watch." : null,
     "Triage queues 1 and 2 have no time limit and no limit on attempts, and they show the key's reason for every alert. Practise there first.",
   ].filter((x): x is string => !!x);
   return (
-    <section data-q-next aria-labelledby="q-next" className="max-w-[78ch] px-4 pt-5 sm:px-6 lg:px-8">
-      <h2 id="q-next" className="m-0 text-[16px] font-semibold tracking-[-0.01em] text-slate-900">Before your next attempt</h2>
-      <ul className="m-0 mt-2 grid list-disc gap-1.5 pl-5 text-[14px] leading-[1.55] text-slate-700">{lines.map((x) => <li key={x}>{x}</li>)}</ul>
+    <section data-q-next aria-labelledby="q-next" className={`pt-4 ${PAD}`}>
+      <h2 id="q-next" className="m-0 text-[16px] font-semibold tracking-[-0.01em] text-slate-900">Before your next {exam ? "sitting" : "attempt"}</h2>
+      <ul className="m-0 mt-2 grid list-disc gap-x-14 gap-y-1.5 pl-5 text-[14px] leading-[1.55] text-slate-700 @[900px]:grid-cols-2">{lines.map((x) => <li key={x}>{x}</li>)}</ul>
     </section>
   );
 }
+
+/** A second button on the band: the primary is `btn-stage`. */
+const ghost = "stage-press focus-ring-stage inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--stage-edge)] px-4 text-[14px] font-medium text-[var(--stage-text)] disabled:opacity-60 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--stage-active)] @max-[639px]:h-11 @max-[639px]:flex-1";
+
+/**
+ * The desk's band over a queue: what it is, its facts, then the one thing to press and why, as on the week's page. The
+ * file holds a sheet for each day of the capstone, and one for the alerts of any other queue.
+ */
+function QueueBand({ q, top, facts, rule, sheet, submitted = 0, stamp, now, children }: {
+  q: QueueSummary; top: React.Ref<HTMLHeadingElement>; facts: React.ReactNode; rule?: string;
+  /** The sheets of what is handed in: a mark once there is one, else blank but for the capstone days already submitted. */ sheet: "green" | "rose" | "mute"; submitted?: number;
+  stamp?: boolean; now?: boolean; /** The last line: the button, its sentence, the other ways on. */ children: React.ReactNode;
+}) {
+  const sheets = q.kind === "capstone" ? Array.from({ length: q.parts }, (_, i) => ({ code: `Day ${i + 1}`, tone: sheet === "mute" && i < submitted ? "steel" as const : sheet })) : [{ code: `${q.alerts} alerts`, tone: sheet }];
+  return (
+    <StageBand className={`py-4 ${PAD}`} file={<CaseFile label={q.id} sheets={sheets} now={now} stamp={stamp ? { text: sheet === "green" ? "Passed" : "Not passed", passed: sheet === "green" } : undefined} />}>
+      <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5">
+        <h1 ref={top} tabIndex={-1} className="font-display m-0 min-w-0 text-[20px] font-semibold leading-[1.2] tracking-[-0.02em] text-white outline-none [text-wrap:balance] @[620px]:text-[24px]">
+          <span className="mr-2.5 inline-block rounded-md bg-white px-1.5 py-1 align-[3px] font-mono text-[12px] font-semibold leading-none tracking-normal text-[var(--stage)]">{q.id}</span>{q.title}
+        </h1>
+        <p className="m-0 text-[13px] text-[var(--stage-dim)]">{q.kind === "exam" ? "SOC 101, week 16: alert triage against the clock" : q.kind === "capstone" ? "SOC 101, week 15: three days, one client, one handover note a day" : `Alert triage, before week ${q.week} closes`}</p>
+      </header>
+      <dl data-q-facts className="m-0 mt-2.5 flex flex-wrap gap-x-4 gap-y-1 @[620px]:gap-x-9 @[620px]:gap-y-2">{facts}</dl>
+      {rule && <p className="m-0 mt-2.5 text-[13px] leading-[1.45] text-[var(--stage-dim)] [text-wrap:pretty]">You pass with {rule}</p>}
+      <section data-q-band aria-label="Where this stands" className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2.5 border-t border-[var(--stage-hair)] pt-2.5">{children}</section>
+    </StageBand>
+  );
+}
+/** The band's sentence, after its button where there is room and before it on a phone. */
+const says = "m-0 min-w-0 flex-1 basis-[260px] text-[14px] leading-[1.45] text-[var(--stage-dim)] @max-[639px]:basis-full @[620px]:text-[15px]";
+const press = "btn-stage h-10 min-w-[128px] px-5 text-[14px] disabled:opacity-60 @[640px]:order-first @max-[639px]:h-11 @max-[639px]:w-full";
+
+const TICKETS_HELD = "Your decisions are saved. Your last ticket changes are not: the tickets are over the size limit, or hold something that is not allowed. Remove some notes or evidence.";
+/** Refused as it stands: the same copy would be refused again. 413 is a body over the server's size limit. */
+const refused = (e: unknown) => e instanceof ApiError && (e.status === 422 || e.status === 413);
+/** Tickets are never marked, so they never hold the decisions back: a part refused with them is sent once more without, and the server keeps the last ones it took. */
+export async function sendPart<T>(send: (b: QueueSend) => Promise<T>, body: QueueSend): Promise<{ r: T; held: boolean }> {
+  try { return { r: await send(body), held: false }; }
+  catch (e) { if (!refused(e)) throw e; return { r: await send({ ...body, tickets: undefined }), held: true }; }
+}
+
+// Read as the file loads: the desk rewrites its address, without the "?", before a queue is on screen.
+const QCHECK = typeof location !== "undefined" && location.search.includes("qcheck");
 
 export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) {
   const { refresh, queues, combined } = useDesk();
@@ -550,30 +560,32 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
   const [paper, setPaper] = useState<QueuePaper | null>(null);
   const [review, setReview] = useState<QueueReview | null>(null);
   const [day, setDay] = useState(1); // the capstone day a review shows
+  const [now, setNow] = useState(false); // marked by this press, with the learner looking: the score counts up and the stamp comes down
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [answers, setAnswers] = useState<Record<string, QAnswer>>({});
   const [note, setNote] = useState("");
+  const [tickets, setTickets] = useState<Tickets>({});
   const [confirm, setConfirm] = useState(false);
   const [ask, setAsk] = useState(false); // "Start now?" on the capstone and the exam
   const [left, setLeft] = useState<number | null>(null);
-  const [saved, setSaved] = useState<{ at: string | null; ok: boolean }>({ at: null, ok: true });
+  const [saved, setSaved] = useState<{ at: string | null; how: "ok" | /** Sent again by itself. */ "retry" | /** Refused: the next change sends it again. */ "refused" | /** The decisions are in, the tickets are not. */ "tickets" }>({ at: null, how: "ok" });
   const top = useRef<HTMLHeadingElement>(null);
   // The self-check below, run on demand: /app/desk?qcheck#TQ1 (a failed assertion is a console error).
-  useEffect(() => { if (location.search.includes("qcheck")) demo(); }, []);
-  const live = useRef({ answers, note, paper, sent: false, dirty: false, timer: 0 });
-  useEffect(() => { live.current.answers = answers; live.current.note = note; live.current.paper = paper; });
+  useEffect(() => { if (QCHECK) demo(); }, []);
+  const live = useRef({ answers, note, tickets, paper, sent: false, dirty: false, timer: 0, sending: 0 });
+  useEffect(() => { live.current.answers = answers; live.current.note = note; live.current.tickets = tickets; live.current.paper = paper; });
   const exam = queue.kind === "exam", cap = queue.kind === "capstone";
   const week = queue.week;
 
   const sit = useCallback((p: QueuePaper | null) => {
     clearTimeout(live.current.timer);
-    live.current = { ...live.current, sent: false, dirty: false, paper: p };
+    live.current = { ...live.current, sent: false, dirty: false, sending: 0, paper: p };
     setPaper(p); setConfirm(false); setAsk(false);
     setLeft(p?.secondsLeft ?? null);
-    setAnswers(p?.draft.answers ?? {}); setNote(p?.draft.note ?? "");
-    setSaved({ at: null, ok: true });
+    setAnswers(p?.draft.answers ?? {}); setNote(p?.draft.note ?? ""); setTickets(p?.draft.tickets ?? {});
+    setSaved({ at: null, how: "ok" });
   }, []);
 
   useEffect(() => {
@@ -606,7 +618,7 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
 
   const body = (): QueueSend => {
     const p = live.current.paper!;
-    return { attempt: p.attempt, part: p.part, answers: p.sets.flatMap((s) => s.alerts).map(({ ref }) => { const [verdict, priority, cause] = live.current.answers[ref] ?? [null, null, null]; return { ref, verdict, priority, cause }; }), ...(p.note ? { note: live.current.note } : {}) };
+    return { attempt: p.attempt, part: p.part, answers: p.sets.flatMap((s) => s.alerts).map(({ ref }) => { const [verdict, priority, cause] = live.current.answers[ref] ?? [null, null, null]; return { ref, verdict, priority, cause }; }), ...(p.note ? { note: live.current.note } : {}), tickets: live.current.tickets };
   };
 
   /** The server closed the sitting (time ran out, or it was sent from another tab): show where the queue stands now. */
@@ -615,28 +627,40 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
   const save = useCallback(async function run(): Promise<void> {
     const l = live.current;
     clearTimeout(l.timer);
-    if (!l.paper || l.sent || !l.dirty) return;
+    // One at a time, so that an older copy never lands on a newer one: the save under way looks again when it ends.
+    // ponytail: one that has hung for 20 seconds no longer holds the next change back.
+    if (!l.paper || l.sent || !l.dirty || (l.sending && performance.now() - l.sending < 20_000)) return;
+    const mine = (l.sending = performance.now());
     l.dirty = false;
     try {
-      await draftQueue(id, body());
-      setSaved({ at: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), ok: true });
+      const { held } = await sendPart((b) => draftQueue(id, b), body());
+      if (l.sending === mine) l.sending = 0;
+      if (live.current !== l) return;
+      setSaved({ at: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), how: held ? "tickets" : "ok" });
+      setError(held ? TICKETS_HELD : "");
+      if (l.dirty) void run();
     } catch (e) {
+      if (l.sending === mine) l.sending = 0;
       if (live.current !== l) return; // that part has been submitted since: this copy no longer matters
       if (e instanceof ApiError && e.status === 409 && !l.sent) { setError(e.message); await resync(); return; }
+      const newer = l.dirty; // changed while it was on its way
       l.dirty = true;
-      setSaved((s) => ({ ...s, ok: false }));
+      setSaved((s) => ({ ...s, how: refused(e) ? "refused" : "retry" }));
+      if (refused(e)) { setError((e as ApiError).message); if (newer) void run(); return; }
+      clearTimeout(l.timer);
       l.timer = window.setTimeout(() => void run(), 5000);
     }
   }, [id, resync]);
   /** Every change is saved 800ms after the last one, and at once when the page is hidden. */
-  const touch = () => { const l = live.current; l.dirty = true; clearTimeout(l.timer); l.timer = window.setTimeout(() => void save(), 800); };
+  const touch = useCallback(() => { const l = live.current; l.dirty = true; clearTimeout(l.timer); l.timer = window.setTimeout(() => void save(), 800); }, [save]);
   useEffect(() => {
     const hide = () => { if (document.visibilityState === "hidden") void save(); };
     document.addEventListener("visibilitychange", hide);
     return () => { document.removeEventListener("visibilitychange", hide); void save(); }; // leaving the queue for another page of the desk
   }, [save]);
 
-  const decide = (ref: string, i: 0 | 1 | 2, v: string | null) => { setAnswers((m) => { const a: QAnswer = [...(m[ref] ?? [null, null, null])]; a[i] = v; return { ...m, [ref]: a }; }); touch(); };
+  const decide = useCallback((ref: string, i: 0 | 1 | 2, v: string | null) => { setAnswers((m) => { const a: QAnswer = [...(m[ref] ?? [null, null, null])]; a[i] = v; return { ...m, [ref]: a }; }); touch(); }, [touch]);
+  const putTicket = useCallback((ref: string, t: Ticket) => { setTickets((m) => ({ ...m, [ref]: t })); touch(); }, [touch]);
 
   const start = async () => {
     setBusy(true); setError("");
@@ -651,8 +675,8 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
     l.sent = true; clearTimeout(l.timer);
     setBusy(true); setError("");
     try {
-      const r = await submitQueue(id, body());
-      setQueue(r.queue); setDay(l.paper.part); sit(null); setReview(r.review);
+      const { r } = await sendPart((b) => submitQueue(id, b), body());
+      setQueue(r.queue); setDay(l.paper.part); setNow(true); sit(null); setReview(r.review);
     } catch (e) {
       l.sent = false;
       setConfirm(false);
@@ -672,29 +696,30 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
 
   const openReview = async (n: number) => {
     setBusy(true); setError("");
-    try { const r = (await getQueueAttempt(id, n)).review; setDay(r.parts[0]?.n ?? 1); setReview(r); }
+    try { const r = (await getQueueAttempt(id, n)).review; setDay(r.parts[0]?.n ?? 1); setNow(false); setReview(r); }
     catch (e) { setError(e instanceof Error ? e.message : "The review did not load."); }
     finally { setBusy(false); }
   };
 
   const tag = exam ? "L1" : id;
-  const head = (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
-      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-[var(--accent)] text-white"><Icon name={queueGlyph(queue)} size={22} /></span>
-      <div className="min-w-0 flex-1 basis-[280px]">
-        <h1 ref={top} tabIndex={-1} className="m-0 text-[22px] font-semibold leading-[1.25] tracking-[-0.02em] text-[#0d1526] outline-none [text-wrap:balance]">{queue.title}</h1>
-        <p className="m-0 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-600">
-          <span className={chip}>{tag}</span>
-          <span>{exam ? "SOC 101, week 16: alert triage against the clock" : cap ? "SOC 101, week 15: three days, one client, one handover note a day" : `Alert triage, before week ${week} closes`}</span>
-        </p>
-      </div>
-      <button type="button" onClick={onBack} className="desk-btn desk-btn-secondary focus-ring"><Icon name="arrowLeft" size={14} />Week {week}</button>
-    </header>
-  );
+  const tryWord = exam ? "Sitting" : "Attempt";
   const alert = error && <p role="alert" className="m-0 mt-4 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-[14px] leading-[1.5] text-amber-900">{error}</p>;
-  const page = "desk-rise w-full max-w-[1480px] px-4 pb-[calc(128px+env(safe-area-inset-bottom,0px))] pt-6 sm:px-6 lg:px-8";
+  const back = (main: boolean) => <button type="button" onClick={onBack} className={main ? press : ghost}><Icon name="arrowLeft" size={14} />{main ? "Back to week" : "Week"} {week}</button>;
+  const leftFact = <Fact label={queue.attemptsAllowed === null ? `${tryWord}s` : `${tryWord}s left`} icon="refresh">{queue.attemptsAllowed === null ? "Unlimited" : `${queue.attemptsLeft}/${queue.attemptsAllowed}`}</Fact>;
+  const best = queueBest(queue), over = queue.attemptsLeft === 0 && !queue.live;
+  const introBand = (line: React.ReactNode) => (
+    <QueueBand q={queue} top={top} rule={queue.passRule} sheet={queue.live ? "mute" : queue.passed ? "green" : over && best !== null ? "rose" : "mute"} submitted={(queue.live?.part ?? 1) - 1} stamp={!queue.live && (!!queue.passed || (over && best !== null))}
+      facts={<>
+        <Fact label="Alerts" icon="list">{queue.alerts}</Fact>
+        <Fact label="Best so far" icon="target">{best === null ? "None yet" : `${best}%`}</Fact>
+        {leftFact}
+        <Fact label="Time" icon="clock">{queue.minutes ? `${queue.minutes} minutes, on the clock` : "No limit"}</Fact>
+      </>}>{line}</QueueBand>
+  );
+  const pagePad = "pb-[calc(128px+env(safe-area-inset-bottom,0px))]";
 
-  if (!loaded) return <div className={page} aria-busy="true">{head}<p className="mt-6 text-[14px] text-slate-600">Opening…</p></div>;
+  // An open sitting goes straight to its tools, so no band is drawn on the way there.
+  if (!loaded) return <div className="@container w-full" aria-busy="true">{known.live ? <p className={`m-0 py-6 text-[14px] text-slate-600 ${PAD}`}>Opening…</p> : introBand(<p className={says}>Opening…</p>)}</div>;
 
   // ── The queue ──────────────────────────────────────────────────────────────────────────────────────────────────────
   if (paper) {
@@ -711,8 +736,8 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
         {confirm ? (
           <>
             <p role="alert" className="m-0 text-[13px] leading-[1.5] text-slate-800">
-              <strong className="font-semibold text-[#0d1526]">Submit {refs.length} decisions{cap ? ` and the ${dayLabel.toLowerCase().replace(/ of \d+/, "")} note` : ""}?</strong>{" "}
-              {open.length ? `${open.length} ${open.length === 1 ? "alert is" : "alerts are"} undecided, and anything left empty is marked wrong:` : "Every alert has its three decisions."}
+              <strong className="font-semibold text-[#0d1526]">Submit {exam ? "the exam" : cap ? `${dayLabel.toLowerCase().replace(/ of \d+/, "")} and its note` : "the queue"}? {decided} of {refs.length} {decided === 1 ? "is" : "are"} decided.</strong>{" "}
+              {open.length > 0 && "Anything left empty is marked wrong. Still open:"}
             </p>
             {open.length > 0 && <p className="m-0 mt-1.5 flex flex-wrap gap-1">{open.map((r) => <button key={r} type="button" data-q-open={r} onClick={() => { setConfirm(false); go.open(r); }} className="focus-ring rounded bg-white px-1.5 py-1 font-mono text-[12px] font-medium text-amber-900 shadow-[inset_0_0_0_1px_#fcd34d] max-md:min-h-9">{r}</button>)}</p>}
             <p className="m-0 mt-1.5 text-[13px] leading-[1.5] text-slate-800">{exam ? "This uses one of your sittings and cannot be undone." : cap ? "A day cannot be reopened once it is submitted." : "You can take it again afterwards."}</p>
@@ -736,20 +761,32 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
       </button>
     );
 
-    const bar = (
+    const noteEditor = (
+      <>
+        <p className={sideLabel}>{dayLabel} handover note</p>
+        <label className="mt-2 block">
+          <span className="block text-[13px] leading-[1.5] text-slate-700">Write to the analyst who takes the next shift. Name each alert you escalated by its reference, for example {(paper.sets[0].alerts[6] ?? paper.sets[0].alerts[0]).ref}, the host or user affected, and what the next shift must watch.</span>
+          <textarea data-q-note-text value={note} maxLength={6000} onChange={(ev) => { setNote(ev.target.value); touch(); }} rows={13} className="desk-input focus-ring mt-2 block w-full resize-y rounded-lg border border-[#d5dcec] bg-white px-3 py-2.5 text-[14px] leading-[1.55] text-[#0d1526]" />
+        </label>
+        <p aria-live="polite" className={`m-0 mt-1 text-[12px] tabular-nums ${nw >= min ? "text-emerald-700" : "text-amber-800"}`}>{nw} {nw === 1 ? "word" : "words"}, at least {min}. {nw >= min ? "" : "A shorter note earns nothing."}</p>
+        <p className="m-0 mt-1 text-[12px] leading-[1.5] text-slate-500">Worth 500 of the day&rsquo;s 4,500 points. It is checked for those facts being named, not for the writing.</p>
+      </>
+    );
+    const bar = (tabs: React.ReactNode) => (
       <div data-q-bar className="border-b border-[var(--frame-hair)] bg-[var(--sheet)] px-4 sm:px-5">
-        <div className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-0.5 py-1.5 max-sm:min-h-0 max-sm:gap-x-3 max-sm:py-1">
+        <div className="flex min-h-12 flex-wrap items-center gap-x-4 max-sm:min-h-0 max-sm:gap-x-3 max-sm:gap-y-1.5 max-sm:pt-1.5">
           <h1 ref={top} tabIndex={-1} className="m-0 flex min-w-0 items-center gap-2 text-[14px] font-semibold max-sm:flex-1 text-[var(--frame-ink)] outline-none">
             <span className={chip}>{tag}</span>
             <span className="truncate">{exam ? "L1 triage exam" : cap ? `Capstone shift, ${dayLabel.toLowerCase()}` : `Triage queue ${id.slice(2)}`}, {exam ? "sitting" : "attempt"} {paper.attempt}</span>
           </h1>
+          {tabs}
           <p className="m-0 ml-auto flex items-center gap-2 text-[13px] tabular-nums text-[var(--frame-dim)] max-sm:ml-0">
             <span className="h-1.5 w-20 overflow-hidden rounded-full bg-[#d2dbee] max-sm:hidden"><span className="block h-full origin-left rounded-full bg-[var(--accent)]" style={{ transform: `scaleX(${decided / refs.length})` }} /></span>
             <span data-q-progress className="max-sm:sr-only">{decided} of {refs.length} decided</span><span aria-hidden className="sm:hidden">{decided}/{refs.length}</span>
           </p>
-          <p data-q-saved aria-live="polite" className={`m-0 flex items-center gap-1 text-[12px] tabular-nums max-sm:ml-0 ${saved.ok ? "text-[#586688]" : "text-amber-800"}`}>
+          <p data-q-saved aria-live="polite" className={`m-0 flex items-center gap-1 text-[12px] tabular-nums max-sm:ml-0 ${saved.how === "ok" ? "text-[#586688]" : "text-amber-800"}`}>
             {/* ponytail: on a phone the idle line goes and the time is words for a screen reader only: the tick says it, and the bar stays one line. */}
-            {!saved.ok ? <><Icon name="alertTriangle" size={12} />Not saved, retrying</> : saved.at ? <><Icon name="check" size={12} /><span className="max-sm:sr-only">Saved {saved.at}</span></> : <span className="max-sm:sr-only">Saved as you go</span>}
+            {saved.how !== "ok" ? <><Icon name="alertTriangle" size={12} />{saved.how === "retry" ? "Not saved, retrying" : saved.how === "refused" ? "Not saved" : "Tickets not saved"}</> : saved.at ? <><Icon name="check" size={12} /><span className="max-sm:sr-only">Saved {saved.at}</span></> : <span className="max-sm:sr-only">Saved as you go</span>}
           </p>
           {left !== null && (
             <p data-q-clock className={`m-0 flex items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-[14px] font-semibold tabular-nums ${low ? "border-amber-300 bg-amber-50 text-amber-800" : "border-[var(--frame-hair)] bg-white text-[var(--frame-ink)]"}`} title="Time left in this sitting, counted by the server from when you started">
@@ -764,7 +801,10 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
 
     return (
       <article ref={art} data-q-paper={id} className="@container h-full w-full">
-        <Triage key={`${paper.attempt}-${paper.part}`} id={id} sets={paper.sets} stickyTop top={bar} noteLabel={`${dayLabel} handover note`}
+        <QueueTools key={`${paper.attempt}-${paper.part}`} paper={paper} capstone={cap} exam={exam} answers={answers} tickets={tickets} onTicket={putTicket} onDecide={decide} bar={bar}
+          note={cap ? noteEditor : undefined}
+          submit={(open) => <>{submitBox({ open })}{cap && nw === 0 && <p className="m-0 mt-1.5 text-[12px] leading-[1.5] text-slate-600">Write the handover note first. It is in the list above.</p>}</>}>
+        <Triage id={id} sets={paper.sets} noteLabel={`${dayLabel} handover note`}
           markOf={(r) => (count(r) === 3 ? "full" : count(r) ? "half" : "empty")}
           listHead={paper.sets.map((s) => <div key={s.id} className="border-b border-[var(--frame-hair)] p-2 max-sm:p-1.5"><ClientCard c={s.client} /></div>)}
           foot={(go) => <div className="px-3">{noteButton(go.note)}{!cap && submitBox(go)}{cap && <p className="m-0 mt-3 text-[12px] leading-[1.5] text-slate-600">The day is submitted from its handover note.</p>}</div>}
@@ -811,30 +851,51 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
           }}
           noteSide={cap ? (go) => (
             <div data-q-note>
-              <p className={sideLabel}>{dayLabel} handover note</p>
-              <label className="mt-2 block">
-                <span className="block text-[13px] leading-[1.5] text-slate-700">Write to the analyst who takes the next shift. Name each alert you escalated by its reference, for example {paper.sets[0].id}-07, the host or user affected, and what the next shift must watch.</span>
-                <textarea data-q-note-text value={note} maxLength={6000} onChange={(ev) => { setNote(ev.target.value); touch(); }} rows={13} className="desk-input focus-ring mt-2 block w-full resize-y rounded-lg border border-[#d5dcec] bg-white px-3 py-2.5 text-[14px] leading-[1.55] text-[#0d1526]" />
-              </label>
-              <p aria-live="polite" className={`m-0 mt-1 text-[12px] tabular-nums ${nw >= min ? "text-emerald-700" : "text-amber-800"}`}>{nw} {nw === 1 ? "word" : "words"}, at least {min}. {nw >= min ? "" : "A shorter note earns nothing."}</p>
-              <p className="m-0 mt-1 text-[12px] leading-[1.5] text-slate-500">Worth 500 of the day&rsquo;s 4,500 points. It is checked for those facts being named, not for the writing.</p>
+              {noteEditor}
               <button type="button" onClick={go.back} className={`desk-btn desk-btn-secondary focus-ring mt-3 hidden w-full @[1040px]:inline-flex`}><Icon name="arrowLeft" size={14} />Back to the decisions</button>
               {submitBox(go)}
             </div>
           ) : undefined}
         />
+        </QueueTools>
       </article>
     );
   }
 
+  const st = queueState(queue);
+  const tried = queue.attempts.length > 0 || (cap && (queue.live?.part ?? 1) > 1);
+  const attempts = (
+    <section aria-labelledby="q-tries">
+      <h2 id="q-tries" className={`m-0 pt-4 text-[16px] font-semibold tracking-[-0.01em] text-slate-900 ${PAD}`}>Your {exam ? "sittings" : "attempts"}</h2>
+      {id.startsWith("TQ") && combined && <p data-q-combined className={`m-0 mt-1 text-[13px] text-slate-600 ${PAD}`}>Both graded queues together, best attempt of each: <span className="font-mono text-slate-900">{combined.right} of {combined.decisions}</span> verdicts right ({combined.accuracy}%), <span className="font-mono text-slate-900">{combined.tpsFound} of {combined.tps}</span> seeded true positives found.</p>}
+      {!tried ? <p className={`m-0 mt-1.5 text-[14px] text-slate-600 ${PAD}`}>None yet. {st.locked ? "" : "Each one is kept here with its review."}</p> : (
+        <ul data-q-attempts className="m-0 mt-2.5 list-none border-y border-slate-200 p-0">
+          {queue.attempts.map((a) => (
+            <li key={a.n} className={`flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 py-2 text-[14px] last:border-b-0 ${PAD}`}>
+              <span className="w-24 font-medium text-slate-900">{exam ? "Sitting" : "Attempt"} {a.n}</span>
+              <span className="w-28 text-[13px] tabular-nums text-slate-600">{fmtDate(a.at)}</span>
+              <span className={`${exam ? "w-60" : "w-44"} tabular-nums text-slate-900`}>{cap ? a.score : exam && a.hostile !== null ? a.hostile : a.accuracy}%<span className="ml-2 text-[13px] text-slate-500">{exam && a.hostile !== null ? `hostile or not, ${a.cause}% on the cause` : `${a.right} of ${a.total} verdicts`}</span></span>
+              <span className={`min-w-0 flex-1 basis-[180px] text-[13px] font-medium ${a.passed ? "text-emerald-700" : over && !queue.passed ? "text-rose-700" : "text-amber-800"}`}>{a.timedOut ? "Time ran out, " : ""}{a.passed ? "Passed" : "Not passed"}{a.missedCount ? `, ${a.missedCount} high-severity missed` : ""}</span>
+              {review?.attempt === a.n ? <span className="text-[13px] text-slate-600">Shown above</span> : <button type="button" data-q-review-open={a.n} onClick={() => void openReview(a.n)} disabled={busy} className="desk-btn desk-btn-secondary focus-ring">Review</button>}
+            </li>
+          ))}
+          {queue.live && cap && queue.live.part > 1 && (
+            <li className={`flex flex-wrap items-center gap-x-4 gap-y-1 bg-sky-50/70 py-2 text-[14px] shadow-[inset_3px_0_0_#2644a8] ${PAD}`}>
+              <span className="w-24 font-medium text-slate-900">Attempt {queue.live.attempt}</span>
+              <span className="min-w-0 flex-1 text-[13px] font-medium text-sky-700">In progress: {queue.live.part - 1} of {queue.parts} days submitted</span>
+              <button type="button" onClick={() => void openReview(queue.live!.attempt)} disabled={busy} className="desk-btn desk-btn-secondary focus-ring">Days so far</button>
+            </li>
+          )}
+        </ul>
+      )}
+    </section>
+  );
+
   // ── The review of a marked attempt, or of the capstone days marked so far ───────────────────────────────────────────
   const again = queue.open && queue.attemptsLeft !== 0 && !queue.live;
   if (review) {
-    const good = review.passed === true, going = review.passed === null;
+    const good = review.passed === true, going = review.passed === null, done = good || !!queue.passed;
     const part = review.parts.find((p) => p.n === day) ?? review.parts[0];
-    const tone = going ? "text-[#0d1526]" : good ? "text-emerald-700" : "text-amber-800";
-    const cell = "min-w-0 bg-white px-4 py-3";
-    const fig = "m-0 mt-0.5 font-mono text-[22px] font-semibold leading-none tabular-nums";
     const jump = (r: string) => {
       document.querySelector<HTMLElement>(`[data-q-row="${r}"]`)?.click();
       if ((document.querySelector("[data-q-root]")?.clientWidth ?? 0) >= 1040) document.querySelector("[data-q-work]")?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -845,94 +906,121 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
     // The L1 rule of 22 Dec 2026: the sitting is judged on hostile or not and on what settles it, so those lead and the score steps back.
     const byShare = exam && review.rules >= 2 && review.hostile !== null && review.cause !== null;
     const pc = (n: number | null) => Math.floor((100 * (n ?? 0)) / Math.max(1, review.total)); // rounded down, as conditionText and the server's own figures are
-    const outOf = (n: number | null, what = "") => <span className="text-[13px] font-normal text-slate-500"> {n} of {review.total}{what}</span>;
+    // The one figure the attempt is judged on (as queueBest), and what it must reach.
+    // The capstone's is worked out from its points, rounded down, once they are judged: the server rounds to the nearest, and 79.6% must not read 80% beside "not passed".
+    const pts = cap ? review.conditions?.find((x) => x.key === "points") : undefined;
+    const figure = byShare ? pc(review.hostile) : pts?.of ? Math.floor((100 * pts.got) / pts.of) : cap ? review.score ?? Math.round(review.parts.reduce((n, p) => n + p.score, 0) / Math.max(1, review.parts.length)) : review.accuracy;
+    const needs = review.conditions?.find((x) => x.key !== "missed" && x.key !== "cause")?.needs ?? (cap ? 80 : 85);
+    const ink = going ? "text-[#0d1526]" : good ? "text-emerald-700" : "text-rose-700", fill = going ? "bg-[var(--accent)]" : good ? "bg-emerald-600" : "bg-rose-600";
+    const rightOf = `${review.right} of ${review.total} verdicts right`;
+    const fatal = review.conditions?.some((x) => x.key === "missed" && !x.ok);
+    const last = review.at ?? review.parts[review.parts.length - 1]?.at;
     const top2 = (
-      <div className="px-4 pt-6 sm:px-6 lg:px-8">
-        {head}
-        {alert}
-        <dl data-q-result className="m-0 mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 sm:grid-cols-4">
-          {byShare ? (
-            <>
-              <div className={cell}><dt className={factLabel}>Hostile or not</dt><dd className={`${fig} ${tone}`}>{pc(review.hostile)}%{outOf(review.hostile)}</dd></div>
-              <div className={cell}><dt className={factLabel}>What settles it</dt><dd className={`${fig} text-[#0d1526]`}>{pc(review.cause)}%{outOf(review.cause)}</dd></div>
-              <div className={cell}><dt className={factLabel}>Score, not counted</dt><dd data-q-score className={`${fig} text-[#0d1526]`}>{review.score}%{outOf(review.right, " verdicts")}</dd></div>
-            </>
-          ) : (
-            <>
-              <div className={cell}><dt className={factLabel}>{going ? "Score so far" : "Score"}</dt><dd data-q-score className={`${fig} ${cap ? tone : "text-[#0d1526]"}`}>{review.score ?? Math.round(review.parts.reduce((n, p) => n + p.score, 0) / Math.max(1, review.parts.length))}%</dd></div>
-              <div className={cell}><dt className={factLabel}>Verdict accuracy</dt><dd className={`${fig} ${cap ? "text-[#0d1526]" : tone}`}>{review.accuracy}%</dd></div>
-              <div className={cell}><dt className={factLabel}>Verdicts right</dt><dd className={`${fig} text-[#0d1526]`}>{review.right}<span className="text-[13px] font-normal text-slate-500"> of {review.total}</span></dd></div>
-            </>
-          )}
-          <div className={cell}><dt className={factLabel}>Result</dt><dd className={`m-0 mt-1 flex items-center gap-1.5 text-[15px] font-semibold ${tone}`}>{!going && <span className={`grid h-4 w-4 place-items-center rounded-full text-white ${good ? "bg-emerald-600" : "bg-amber-500"}`}><Icon name={good ? "check" : "minus"} size={10} strokeWidth={3.5} /></span>}{going ? `Day ${review.parts.length} of ${queue.parts} marked` : good ? "Passed" : "Not passed"}</dd></div>
-        </dl>
-        <div className="mt-3 flex flex-wrap items-start gap-x-4 gap-y-2">
-          <div className="min-w-0 flex-1 basis-[320px] text-[14px] leading-[1.55] text-slate-700">
-            {review.timedOut && <p className="m-0"><strong className="font-semibold text-[#0d1526]">The time ran out.</strong> The sitting was marked from your last saved decisions.</p>}
-            {review.conditions && queue.kind !== "practice" && (
-              <ul data-q-why aria-label={good ? "Why it passed" : "Why it did not pass"} className="m-0 mb-2 grid list-none gap-1 p-0">
-                {review.conditions.map((x) => (
-                  <li key={x.key} className="grid grid-cols-[16px_minmax(0,1fr)] gap-x-2">
-                    <span aria-hidden className={`mt-[3px] grid h-4 w-4 place-items-center rounded-full text-white ${x.ok ? "bg-emerald-600" : "bg-amber-500"}`}><Icon name={x.ok ? "check" : "minus"} size={10} strokeWidth={3.5} /></span>
-                    <span className={x.ok ? "" : "font-medium text-amber-900"}>{conditionText(x)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p data-q-missed className="m-0">
-              {review.missedCount === 0 ? "No high-severity true positive was missed." : <>
-                <strong className="font-semibold text-amber-800">You missed {review.missedCount} high-severity true {review.missedCount === 1 ? "positive" : "positives"}{review.missed ? ":" : "."}</strong>{" "}
-                {review.missed?.map((r) => <button key={r} type="button" onClick={() => goTo(r)} className="focus-ring mr-1 rounded bg-amber-50 px-1.5 py-0.5 font-mono text-[12px] font-medium text-amber-900 shadow-[inset_0_0_0_1px_#fcd34d]">{r}</button>)}
-                {exam ? " On this exam one miss fails the sitting, whatever else is right." : cap && review.rules >= 2 ? " On the capstone one miss on any day fails the attempt, whatever the points." : " It does not fail this queue by itself, but it is the mistake that matters most on a shift."}
-              </>}
-            </p>
-            <p className="m-0 mt-1 text-[13px] text-slate-600">Passed at {review.passRule ?? queue.passRule}{byShare ? " The score and the verdicts right are shown for your information. They do not decide the pass." : ""}{review.rules < 2 && queue.kind !== "practice" ? " This attempt was started before the rules changed on 22 December 2026, so it was marked by the rules it started under." : ""}</p>
-            {review.rekeyed && <p data-q-rekeyed className="m-0 mt-2 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] leading-[1.5] text-amber-900"><Icon name="info" size={14} className="mt-0.5 shrink-0" />The answer key was corrected after this attempt was marked. Your score is as marked at the time.</p>}
-            {review.held && <p data-q-held className="m-0 mt-2 flex items-start gap-2 rounded-lg border border-[var(--frame-hair)] bg-[var(--sheet)] px-3 py-2 text-[13px] text-[var(--frame-dim)]"><Icon name="lock" size={14} className="mt-0.5 shrink-0" />{review.held}</p>}
-            {id.startsWith("TQ") && combined && <p data-q-combined className="m-0 mt-2 text-[13px] text-slate-600">Both graded queues together, best attempt of each: <span className="font-mono text-[#0d1526]">{combined.right} of {combined.decisions}</span> verdicts right ({combined.accuracy}%), <span className="font-mono text-[#0d1526]">{combined.tpsFound} of {combined.tps}</span> seeded true positives found.</p>}
+      <div className="@[1040px]:!block group-has-[[data-q-pane]]/review:hidden">
+        <QueueBand q={queue} top={top} now={now} stamp={!going} sheet={going ? "mute" : good ? "green" : "rose"} submitted={review.parts.length}
+          facts={<>
+            <Fact label={tryWord} icon="clipboard">{review.attempt}</Fact>
+            {!!last && <Fact label={going ? `Day ${review.parts.length} submitted` : "Submitted"} icon="calendar">{fmtDate(last)}</Fact>}
+            <Fact label="Alerts marked" icon="list">{review.total}{going && ` of ${queue.alerts}`}</Fact>
+            {leftFact}
+          </>}>
+          <p className={says}>
+            {going && queue.live ? <><strong className="font-semibold text-white">Day {queue.live.part} is open.</strong> Start it when you are ready. </> : !review.held && <><strong className="font-semibold text-white">The answers are open.</strong> Open any alert below to see the key and its reason.</>}
+            {review.held && <span data-q-held><Icon name="lock" size={14} className="mr-1.5 inline-block align-[-2px]" />{review.held}</span>}
+          </p>
+          {queue.live ? <button type="button" data-q-continue onClick={() => void start()} disabled={busy} className={press}>{cap ? `Start day ${queue.live.part}` : "Continue"}<Icon name="arrowRight" size={14} /></button>
+            : again && !done ? <button type="button" data-q-again onClick={() => (queue.kind === "practice" ? void start() : setReview(null))} disabled={busy} className={press}><Icon name="refresh" size={14} />{exam ? "Sit it again" : "Try again"}</button> : back(true)}
+          <span className="flex flex-wrap gap-2.5 @max-[639px]:w-full">
+            {again && done && <button type="button" data-q-again onClick={() => (queue.kind === "practice" ? void start() : setReview(null))} disabled={busy} className={ghost}><Icon name="refresh" size={14} />{exam ? "Sit it again" : "Try again"}</button>}
+            <button type="button" onClick={() => setReview(null)} className={ghost}>All {exam ? "sittings" : "attempts"}</button>
+            {(queue.live || (again && !done)) && back(false)}
+          </span>
+        </QueueBand>
+
+        <section aria-label="Result" className={`pb-5 pt-4 ${PAD}`}>
+          {alert && <div className="mb-4 [&>p]:!mt-0">{alert}</div>}
+          {/* The verdict, as a task's own (task-submit.tsx, Sealed): the score, the tick, and the score against the pass line. */}
+          <div data-q-result className="flex flex-wrap items-center gap-x-3 gap-y-2 @[640px]:gap-x-5">
+            <p aria-hidden className="m-0 flex shrink-0 items-baseline gap-1.5 text-[14px] text-slate-600"><span data-now={now || undefined} data-q-score={cap || undefined} style={{ minWidth: `calc(${String(figure).length + 1} * (1ch - 0.04em))` }} className={`${depth.score} text-right font-mono text-[40px] font-semibold leading-none tracking-[-0.04em] tabular-nums text-slate-900 @max-[639px]:text-[32px]`}>{now ? <CountUp value={figure} /> : figure}%</span>{byShare ? "right on hostile or not" : cap ? `of the points${going ? " so far" : ""}` : "of verdicts right"}</p>
+            <div className="min-w-0 flex-1 basis-[200px] @[640px]:flex-none">
+              <h2 data-q-outcome className={`m-0 flex items-center gap-x-2.5 text-[18px] font-semibold tracking-[-0.01em] ${ink}`}>
+                {!going && <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-white ${fill}`}><Icon name={good ? "check" : "x"} size={12} strokeWidth={3.5} /></span>}
+                <span>{going ? `Day ${review.parts.length} of ${queue.parts} marked` : `${exam ? "Exam" : cap ? "Capstone" : "Queue"} ${good ? "passed" : "not passed"}`}<span className="sr-only">, {figure}%</span>{fatal && `, ${review.missedCount} high-severity missed`}</span>
+              </h2>
+              <p className="m-0 mt-1 text-[13px] leading-[1.5] text-slate-600">{cap ? `${rightOf} (${review.accuracy}%)` : <>{byShare ? `${review.hostile} of ${review.total}. ` : `${rightOf}. `}Score with priority and cause: <span data-q-score>{review.score}%</span>{byShare && `, ${rightOf}, not counted`}</>}</p>
+            </div>
+            <div data-pass-bar className="relative h-8 min-w-0 flex-1 basis-[240px] text-[12px] leading-none text-slate-600">
+              <span className="absolute top-0 -translate-x-1/2 whitespace-nowrap tabular-nums" style={{ left: `${needs}%` }}>Pass {needs}%</span>
+              <span aria-hidden className="absolute inset-x-0 bottom-1 h-2 overflow-hidden rounded-full bg-slate-200"><span className={`block h-full origin-left ${now ? "draw-once" : ""} ${fill}`} style={{ transform: `scaleX(${figure / 100})` }} /></span>
+              <span aria-hidden className="absolute bottom-0 h-4 w-0.5 -translate-x-1/2 bg-slate-900" style={{ left: `${needs}%` }} />
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {queue.live && <button type="button" data-q-continue onClick={() => void start()} disabled={busy} className="desk-btn desk-btn-primary focus-ring">{cap ? `Start day ${queue.live.part}` : "Continue"}<Icon name="arrowRight" size={14} /></button>}
-            {again && <button type="button" data-q-again onClick={() => (queue.kind === "practice" ? void start() : setReview(null))} disabled={busy} className={`desk-btn focus-ring ${good ? "desk-btn-secondary" : "desk-btn-primary"}`}><Icon name="refresh" size={14} />{exam ? "Sit it again" : "Try again"}</button>}
-            <button type="button" onClick={() => setReview(null)} className="desk-btn desk-btn-secondary focus-ring">All attempts</button>
+          <div className="mt-4 grid gap-x-10 gap-y-3 text-[14px] leading-[1.55] text-slate-700 @[900px]:grid-cols-2">
+            <div className="grid content-start gap-2">
+              {review.timedOut && <p className="m-0"><strong className="font-semibold text-[#0d1526]">The time ran out.</strong> The sitting was marked from your last saved decisions.</p>}
+              {review.conditions && queue.kind !== "practice" && (
+                <ul data-q-why aria-label={good ? "Why it passed" : "Why it did not pass"} className="m-0 grid list-none gap-1 p-0">
+                  {review.conditions.map((x) => (
+                    <li key={x.key} className="grid grid-cols-[16px_minmax(0,1fr)] gap-x-2">
+                      <span aria-hidden className={`mt-[3px] grid h-4 w-4 place-items-center rounded-full text-white ${x.ok ? "bg-emerald-600" : "bg-amber-500"}`}><Icon name={x.ok ? "check" : "minus"} size={10} strokeWidth={3.5} /></span>
+                      <span className={x.ok ? "" : "font-medium text-amber-900"}>{conditionText(x)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {/* The list above has said "0 missed": the sentence is for a miss, or where no line of the list is about one. */}
+              {(review.missedCount > 0 || !review.conditions?.some((x) => x.key === "missed")) && <p data-q-missed className="m-0">
+                {review.missedCount === 0 ? "No high-severity true positive was missed." : <>
+                  <strong className="font-semibold text-amber-800">You missed {review.missedCount} high-severity true {review.missedCount === 1 ? "positive" : "positives"}{review.missed ? ":" : "."}</strong>{" "}
+                  {review.missed?.map((r) => <button key={r} type="button" onClick={() => goTo(r)} className="focus-ring mr-1 rounded bg-amber-50 px-1.5 py-0.5 font-mono text-[12px] font-medium text-amber-900 shadow-[inset_0_0_0_1px_#fcd34d]">{r}</button>)}
+                  {exam ? " On this exam one miss fails the sitting, whatever else is right." : cap && review.rules >= 2 ? " On the capstone one miss on any day fails the attempt, whatever the points." : " It does not fail this queue by itself, but it is the mistake that matters most on a shift."}
+                </>}
+              </p>}
+              {review.rekeyed && <p data-q-rekeyed className="m-0 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] leading-[1.5] text-amber-900"><Icon name="info" size={14} className="mt-0.5 shrink-0" />The answer key was corrected after this attempt was marked. Your score is as marked at the time.</p>}
+            </div>
+            <div className="grid content-start gap-2 text-[13px] leading-[1.5] text-slate-600">
+              <p className="m-0">You pass with {review.passRule ?? queue.passRule}{byShare ? " The score and the verdicts right are shown for your information. They do not decide the pass." : ""}{review.rules < 2 && queue.kind !== "practice" ? " This attempt was started before the rules changed on 22 December 2026, so it was marked by the rules it started under." : ""} For a duplicate alert or a known noisy rule, benign true positive and false positive are both marked right.</p>
+              {id.startsWith("TQ") && combined && <p data-q-combined className="m-0">Both graded queues together, best attempt of each: <span className="font-mono text-[#0d1526]">{combined.right} of {combined.decisions}</span> verdicts right ({combined.accuracy}%), <span className="font-mono text-[#0d1526]">{combined.tpsFound} of {combined.tps}</span> seeded true positives found.</p>}
+              <p className="m-0"><MachineTag>Marked against the answer key · no person and no AI marks it</MachineTag></p>
+            </div>
           </div>
-        </div>
-        <p className="m-0 mt-3"><MachineTag>Marked against the answer key · no person and no AI marks it</MachineTag></p>
-        <p className="m-0 mt-2 text-[12px] leading-[1.5] text-slate-600">For a duplicate alert or a known noisy rule, benign true positive and false positive are both marked right.</p>
-        {cap && !review.held && !!review.story?.length && <AttackStory story={review.story} right={verdictOf} onOpen={goTo} />}
+          {cap && !review.held && !!review.story?.length && <AttackStory story={review.story} right={verdictOf} onOpen={goTo} />}
+        </section>
         {cap && (
-          <ul data-q-days className="m-0 mt-4 grid list-none gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 p-0 sm:grid-cols-3">
+          <ul data-q-days className="m-0 grid list-none gap-px border-y border-slate-200 bg-slate-200 p-0 @[640px]:grid-cols-3">
             {Array.from({ length: queue.parts }, (_, i) => i + 1).map((n) => { const p = review.parts.find((x) => x.n === n); const on = p && part?.n === n; return (
               <li key={n} className="bg-white">
                 {p ? (
-                  <button type="button" aria-pressed={!!on} onClick={() => setDay(n)} className={`focus-ring block w-full px-3.5 py-2.5 text-left [outline-offset:-2px] ${on ? "bg-[#e9effd] shadow-[inset_0_-2px_0_var(--accent)]" : `[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[#f5f7fc]`}`}>
-                    <span className="flex items-baseline justify-between text-[13px] font-semibold text-[#0d1526]">Day {n}<span className="font-mono tabular-nums">{p.score}%</span></span>
-                    <span className="mt-0.5 block text-[12px] tabular-nums text-slate-600">{p.right} of {p.total} verdicts, note {p.note?.notePoints ?? 0} of 500{p.missedCount ? `, ${p.missedCount} missed` : ""}</span>
+                  <button type="button" aria-pressed={!!on} onClick={() => setDay(n)} className={`focus-ring block h-full w-full py-2.5 text-left [outline-offset:-2px] ${PAD} ${on ? "bg-[#e9effd] shadow-[inset_0_-2px_0_var(--accent)]" : `[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[#f5f7fc]`}`}>
+                    <span className="flex items-baseline justify-between text-[14px] font-semibold text-[#0d1526]">Day {n}<span className="font-mono tabular-nums">{p.score}%</span></span>
+                    <span className="mt-0.5 block text-[13px] tabular-nums text-slate-600">{p.right} of {p.total} verdicts, note {p.note?.notePoints ?? 0} of 500{p.missedCount ? `, ${p.missedCount} missed` : ""}</span>
                   </button>
-                ) : <p className="m-0 px-3.5 py-2.5 text-[13px] text-slate-500"><span className="block font-semibold">Day {n}</span><span className="mt-0.5 block text-[12px]">{queue.live ? "Not submitted yet" : "Not reached"}</span></p>}
+                ) : <p className={`m-0 py-2.5 text-[14px] text-slate-500 ${PAD}`}><span className="block font-semibold">Day {n}</span><span className="mt-0.5 block text-[13px]">{queue.live ? "Not submitted yet" : "Not reached"}</span></p>}
               </li>
             ); })}
           </ul>
         )}
-        <div className="mt-4 border-b border-slate-200" />
       </div>
     );
     if (!part?.sets)
       return (
-        <article data-q-review={id} className="@container w-full pb-[calc(128px+env(safe-area-inset-bottom,0px))]">
+        <article data-q-review={id} className={`@container group/review w-full ${pagePad}`}>
           {top2}
-          {cap && review.held && !going && <CapstoneNext review={review} />}
-          {part?.note && <div className="max-w-[720px] px-4 pt-4 sm:px-6 lg:px-8"><NoteReview n={part.note} day={`Day ${part.n}`} /></div>}
+          {review.held && !going && <NextTry review={review} exam={exam} />}
+          {review.held && exam && attempts}
+          {part?.note && <div className={`max-w-[760px] pt-5 ${PAD}`}><NoteReview n={part.note} day={`Day ${part.n}`} /></div>}
         </article>
       );
     const byRef = new Map(part.sets.flatMap((s) => s.alerts).map((x) => [x.ref, x]));
     return (
-      <article ref={art} data-q-review={id} className="@container h-full w-full">
-        <Triage key={`r${review.attempt}-${part.n}`} id={id} sets={part.sets} top={top2} below noteLabel={`Day ${part.n} handover note`}
+      <article ref={art} data-q-review={id} className="@container group/review h-full w-full">
+        {top2}
+        <Triage key={`r${review.attempt}-${part.n}`} id={id} sets={part.sets} noteLabel={`Day ${part.n} handover note`}
           markOf={(r) => (byRef.get(r)?.right[0] ? "right" : "wrong")}
           side={(e, go) => (
             <>
               <Compare r={e.review!} />
+              {part.tickets?.[e.ref] && <TicketRecord t={part.tickets[e.ref]} alerts={review.parts.flatMap((p) => p.sets ?? []).flatMap((x) => x.alerts)} />}
               <div className={`mt-3.5 hidden grid-cols-2 gap-2 @[1040px]:grid`}>
                 <button type="button" onClick={go.prev} disabled={!go.prev} className="desk-btn desk-btn-secondary focus-ring"><Icon name="chevronLeft" size={14} />Previous</button>
                 <button type="button" onClick={go.next} disabled={!go.next} className="desk-btn desk-btn-secondary focus-ring">Next<Icon name="chevronRight" size={14} /></button>
@@ -948,46 +1036,39 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
   }
 
   // ── Before a sitting: the rules and the attempts so far ────────────────────────────────────────────────────────────
-  const st = queueState(queue), best = queueBest(queue);
   const startWord = queue.live ? (cap ? `Continue day ${queue.live.part}` : "Continue") : queue.attemptsUsed ? (exam ? "Sit it again" : "Try again") : exam ? "Start the exam" : cap ? "Start day 1" : "Start";
-  const band = !queue.open ? { box: "border-[var(--frame-hair)] bg-[var(--sheet)]", icon: "bg-[#e3e8f3] text-[#586688]", glyph: "lock", head: "Not open yet.", text: queue.whyClosed ?? "" }
-    : queue.live ? { box: "border-[#c9d7f8] bg-[#e9effd]", icon: "bg-[var(--accent)] text-white", glyph: "arrowRight", head: `${st.label}.`, text: exam ? "The clock is running. Your saved decisions are waiting." : "Your saved decisions are waiting." }
-    : queue.attemptsLeft === 0 ? { box: "border-[var(--frame-hair)] bg-[var(--sheet)]", icon: "bg-[#e3e8f3] text-[#586688]", glyph: "check", head: `No ${exam ? "sitting" : "attempt"} is left.`, text: `Your best is ${best}%. Each review stays open below.` }
-    : queue.passed ? { box: "border-emerald-200 bg-emerald-50", icon: "bg-emerald-600 text-white", glyph: "check", head: `Passed, best ${best}%.`, text: "You can take it again; your best is kept." }
-    : { box: "border-[#c9d7f8] bg-[#e9effd]", icon: "bg-[var(--accent)] text-white", glyph: "arrowRight", head: best !== null ? `Best so far ${best}%.` : "Ready when you are.", text: exam ? `Pressing Start begins the ${queue.minutes} minute clock.` : cap ? "Nothing in it is timed. Plan for about an hour a day." : "Nothing in it is timed." };
+  const band = !queue.open ? { ink: "text-white", glyph: "lock", head: "Not open yet.", text: queue.whyClosed ?? "" }
+    : queue.live ? { ink: "text-white", glyph: "", head: `${st.label}.`, text: exam ? "The clock is running. Your saved decisions are waiting." : "Your saved decisions are waiting." }
+    : queue.passed ? { ink: "text-emerald-300", glyph: "check", head: "Passed.", text: over ? `No ${exam ? "sitting" : "attempt"} is left. Each review stays open below.` : "You can take it again; your best is kept." }
+    : over ? { ink: "text-rose-300", glyph: "x", head: "Not passed.", text: `No ${exam ? "sitting" : "attempt"} is left. Each review stays open below.` }
+    : { ink: "text-white", glyph: "", head: best !== null ? "Not passed yet." : "Ready when you are.", text: `${best !== null ? "Read your last review below first." : "Read the rules below first."}${exam ? ` The ${queue.minutes} minute clock begins as soon as you start.` : cap ? " Plan for about an hour a day." : ""}` };
   const canStart = queue.open && (!!queue.live || queue.attemptsLeft !== 0);
   const needsAsk = queue.kind !== "practice" && !queue.live;
+  const startMain = canStart && (!queue.passed || !!queue.live);
+  const startBtn = canStart && <button type="button" data-q-start onClick={() => (needsAsk ? setAsk(true) : void start())} disabled={busy} className={startMain ? press : ghost}>{busy ? "Starting…" : startWord}<Icon name="arrowRight" size={14} /></button>;
   return (
-    <article data-q-intro={id} className={`@container ${page}`}>
-      {head}
-      {alert}
-      <section aria-label="Where this stands" className={`mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border px-3.5 py-3 ${ask ? "border-amber-300 bg-amber-50" : band.box}`}>
-        {ask ? (
-          <>
-            <p role="alert" className="m-0 min-w-0 flex-1 basis-[260px] text-[14px] leading-[1.5] text-slate-800">
-              <strong className="font-semibold text-[#0d1526]">{exam ? "Start the sitting now?" : "Start the capstone now?"}</strong>{" "}
-              {exam ? `The ${queue.minutes} minute clock begins at once and does not pause. This uses one of your ${sittings(queue.attemptsLeft ?? 0, queue)} left.` : `This uses one of your ${sittings(queue.attemptsLeft ?? 0, queue)} left. It cannot be dropped for a fresh one: an attempt ends when day 3 is submitted.`}
-            </p>
-            <button type="button" onClick={() => setAsk(false)} disabled={busy} className="desk-btn desk-btn-secondary focus-ring">Not yet</button>
-            <button type="button" data-q-start-now onClick={() => void start()} disabled={busy} className="desk-btn desk-btn-primary focus-ring">{busy ? "Starting…" : "Start now"}</button>
-          </>
-        ) : (
-          <>
-            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${band.icon}`}><Icon name={band.glyph} size={16} strokeWidth={2.4} /></span>
-            <p className="m-0 min-w-0 flex-1 basis-[260px] text-[14px] leading-[1.5] text-slate-700"><strong className="font-semibold text-[#0d1526]">{band.head}</strong> {band.text}</p>
-            {canStart && <button type="button" data-q-start onClick={() => (needsAsk ? setAsk(true) : void start())} disabled={busy} className={`desk-btn focus-ring ${queue.passed && !queue.live ? "desk-btn-secondary" : "desk-btn-primary"}`}>{busy ? "Starting…" : startWord}<Icon name="arrowRight" size={14} /></button>}
-          </>
-        )}
-      </section>
+    <article data-q-intro={id} className={`desk-rise @container w-full ${pagePad}`}>
+      {introBand(ask ? (
+        // The two answers stand at the line's other end, so a second press where Start was starts nothing.
+        <>
+          <p role="alert" className={says}>
+            <strong className="font-semibold text-amber-300">{exam ? "Start the sitting now?" : "Start the capstone now?"}</strong>{" "}
+            {exam ? `The ${queue.minutes} minute clock begins at once and does not pause. This uses one of your ${sittings(queue.attemptsLeft ?? 0, queue)} left.` : `This uses one of your ${sittings(queue.attemptsLeft ?? 0, queue)} left. It cannot be dropped for a fresh one: an attempt ends when day 3 is submitted.`}
+          </p>
+          <button type="button" autoFocus onClick={() => { setAsk(false); requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-q-start]")?.focus()); }} disabled={busy} className={ghost}>Not yet</button>
+          <button type="button" data-q-start-now onClick={() => void start()} disabled={busy} className={press.replace(" @[640px]:order-first", "")}>{busy ? "Starting…" : "Start now"}</button>
+        </>
+      ) : (
+        <>
+          <p className={says}>{band.glyph && <Icon name={band.glyph} size={15} strokeWidth={2.4} className={`mr-1.5 inline-block align-[-2px] ${band.ink}`} />}<strong className={`font-semibold ${band.ink}`}>{band.head}</strong> {band.text}</p>
+          {startMain ? <>{startBtn}{back(false)}</> : <>{back(true)}{startBtn}</>}
+        </>
+      ))}
+      {alert && <div className={PAD}>{alert}</div>}
+      {/* Back to look at a review: what you have done comes before the rules you have read. */}
+      {tried && attempts}
 
-      <dl className="m-0 mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200 sm:grid-cols-4">
-        <div className={fact}><dt className={factLabel}><Icon name="list" size={13} />Alerts</dt><dd className={`${factValue} tabular-nums`}>{queue.alerts}{cap ? `, ${queue.alerts / queue.parts} a day` : ""}</dd></div>
-        <div className={fact}><dt className={factLabel}><Icon name="target" size={13} />Passed at</dt><dd className={factValue}>{cap ? "80% of the points, no high-severity miss" : exam ? "95% on hostile or not, 80% on the cause, no high-severity miss" : "85% of verdicts right"}</dd></div>
-        <div className={fact}><dt className={factLabel}><Icon name="refresh" size={13} />{exam ? "Sittings" : "Attempts"}</dt><dd className={factValue}>{queue.attemptsAllowed === null ? "Unlimited" : `${queue.attemptsLeft} of ${queue.attemptsAllowed} left`}</dd></div>
-        <div className={fact}><dt className={factLabel}><Icon name="clock" size={13} />Time</dt><dd className={factValue}>{queue.minutes ? `${queue.minutes} minutes` : "No limit"}</dd></div>
-      </dl>
-
-      <div className="mt-6 grid grid-cols-1 gap-x-10 gap-y-6 @[900px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div className={`grid grid-cols-1 gap-x-10 gap-y-6 pt-4 @[900px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] ${PAD}`}>
         <section>
           <h2 className="m-0 text-[16px] font-semibold tracking-[-0.01em] text-slate-900">How it works</h2>
           <ul className="m-0 mt-3 grid max-w-[78ch] list-none gap-2.5 p-0">
@@ -1001,7 +1082,7 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
         </section>
         <section data-q-decisions-key>
           <h2 className="m-0 text-[16px] font-semibold tracking-[-0.01em] text-slate-900">The three decisions</h2>
-          <p className="m-0 mt-1 text-[13px] text-slate-600">The same three for every alert. They stay beside the alert while you work.</p>
+          <p className="m-0 mt-1 text-[13px] text-slate-600">The same three for every alert. You make them in its ticket or in Queue view.</p>
           <dl className="m-0 mt-3 overflow-hidden rounded-lg border border-slate-200 text-[13px] leading-[1.5]">
             <div className="border-b border-slate-200 bg-white px-3 py-2.5">
               <dt className="font-semibold text-slate-900">1. Verdict</dt>
@@ -1019,28 +1100,7 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
         </section>
       </div>
 
-      <h2 className="m-0 mt-7 text-[16px] font-semibold tracking-[-0.01em] text-slate-900">Your {exam ? "sittings" : "attempts"}</h2>
-      {id.startsWith("TQ") && combined && <p data-q-combined className="m-0 mt-1 text-[13px] text-slate-600">Both graded queues together, best attempt of each: <span className="font-mono text-slate-900">{combined.right} of {combined.decisions}</span> verdicts right ({combined.accuracy}%), <span className="font-mono text-slate-900">{combined.tpsFound} of {combined.tps}</span> seeded true positives found.</p>}
-      {queue.attempts.length === 0 && !(cap && (queue.live?.part ?? 1) > 1) ? <p className="m-0 mt-2 text-[14px] text-slate-600">None yet. {st.locked ? "" : "Each one is kept here with its review."}</p> : (
-        <ul data-q-attempts className="m-0 mt-3 list-none overflow-hidden rounded-lg border border-slate-200 p-0">
-          {queue.attempts.map((a) => (
-            <li key={a.n} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 bg-white px-3 py-2 text-[14px] last:border-b-0">
-              <span className="w-24 font-medium text-slate-900">{exam ? "Sitting" : "Attempt"} {a.n}</span>
-              <span className="w-28 text-[13px] tabular-nums text-slate-600">{fmtDate(a.at)}</span>
-              <span className={`${exam ? "w-60" : "w-44"} tabular-nums text-slate-900`}>{cap ? a.score : exam && a.hostile !== null ? a.hostile : a.accuracy}%<span className="ml-2 text-[13px] text-slate-500">{exam && a.hostile !== null ? `hostile or not, ${a.cause}% on the cause` : `${a.right} of ${a.total} verdicts`}</span></span>
-              <span className={`min-w-0 flex-1 text-[13px] font-medium ${a.passed ? "text-emerald-700" : "text-amber-800"}`}>{a.timedOut ? "Time ran out, " : ""}{a.passed ? "Passed" : "Not passed"}{a.missedCount ? `, ${a.missedCount} high-severity missed` : ""}</span>
-              <button type="button" data-q-review-open={a.n} onClick={() => void openReview(a.n)} disabled={busy} className="desk-btn desk-btn-secondary focus-ring">Review</button>
-            </li>
-          ))}
-          {queue.live && cap && queue.live.part > 1 && (
-            <li className="flex flex-wrap items-center gap-x-4 gap-y-1 bg-white px-3 py-2 text-[14px]">
-              <span className="w-24 font-medium text-slate-900">Attempt {queue.live.attempt}</span>
-              <span className="min-w-0 flex-1 text-[13px] font-medium text-sky-700">In progress: {queue.live.part - 1} of {queue.parts} days submitted</span>
-              <button type="button" onClick={() => void openReview(queue.live!.attempt)} disabled={busy} className="desk-btn desk-btn-secondary focus-ring">Days so far</button>
-            </li>
-          )}
-        </ul>
-      )}
+      {!tried && attempts}
     </article>
   );
 }
@@ -1052,7 +1112,8 @@ export function demo(): void {
   const a = { timestamp: "2027-01-11T23:59:58.217+0100", id: "1", rule: { level: 5, id: "5716", description: "x" }, agent: { name: "BER-col-01" }, predecoder: { hostname: "ber-app-01" }, data: { srcip: "10.1.5.23", dstuser: "CORP\\svc_backup", win: { eventdata: { targetUserName: "svc_backup@corp.example", ports: [22, 443] } }, status: "Failed" } } as WazuhAlert;
   console.assert(hms(a.timestamp) === "22:59:58" && dayOf(a.timestamp) === "2027-01-11" && hms("not a date") === "not a date", "times are UTC");
   console.assert(leaves(a.data).map(([k]) => k).join() === "srcip,dstuser,win.eventdata.targetUserName,win.eventdata.ports,status" && fieldsOf(a).length === 6, "leaves");
-  console.assert(pivotsOf(a).sort().join() === "address:10.1.5.23,host:ber-app-01,host:ber-col-01,user:svc_backup", `pivots ${pivotsOf(a).sort().join()}`);
+  console.assert(pivotsOf(a).sort().join() === "address:10.1.5.23,host:ber-app-01,user:svc_backup", `pivots ${pivotsOf(a).sort().join()}`);
+  console.assert(hostOf(a) === "ber-app-01" && hostOf({ ...a, predecoder: undefined }) === null && hostOf({ ...a, predecoder: undefined, agent: { name: "ber-ws-01" } }) === "ber-ws-01", "a collector is never the host");
   const q = { kind: "exam", open: true, live: null, passed: false, bestAccuracy: 70, bestScore: 60, attemptsLeft: 0, attemptsUsed: 3, parts: 1 } as QueueSummary;
   console.assert(queueState(q).tone === "rose" && queueState({ ...q, attemptsLeft: 1 }).tone === "amber" && queueState({ ...q, passed: true }).tone === "green" && queueState({ ...q, open: false, whyClosed: "w" }).locked, "queue state");
   console.assert(clock(10800) === "3:00:00" && clock(5400) === "1:30:00" && clock(299) === "4:59" && words("  a b  c ") === 3 && words(" ") === 0, "clock, words");
@@ -1060,5 +1121,12 @@ export function demo(): void {
   console.assert(queueBest({ ...q, bestHostile: 95 }) === 95 && queueBest({ ...q, bestHostile: null }) === 70 && queueBest({ ...q, kind: "capstone" }) === 60, "queue best");
   console.assert(conditionText({ key: "points", ok: false, got: 1919, of: 2400, needs: 80 }) === "Points: 1,919 of 2,400 (79%). Needs 80%. Not met." && conditionText({ key: "missed", ok: true, got: 0, of: null, needs: 0 }) === "High-severity true positives missed: 0. Needs none. Met.", "condition lines");
   console.assert(causeName("unsettled") === UNSETTLED[1] && verdictName("IND") === "Indeterminate" && causeName(null) === "Not decided", "the fourth verdict");
-  console.info("queue-screen demo: ran");
+  // A part whose tickets are refused is sent once more without them; any other failure is passed on.
+  const part = { attempt: 1, part: 1, answers: [], tickets: {} } as QueueSend, sent: boolean[] = [];
+  const server = (status: number) => async (b: QueueSend) => { sent.push(!!b.tickets); if (b.tickets) throw new ApiError(status, "no"); return "saved"; };
+  void (async () => {
+    const a413 = await sendPart(server(413), part), a422 = await sendPart(server(422), part), a500 = await sendPart(server(500), part).catch((e) => e);
+    console.assert(a413.held && a413.r === "saved" && a422.held && a500 instanceof ApiError && sent.join() === "true,false,true,false,true", "tickets never hold the decisions back");
+    console.info("queue-screen demo: ran");
+  })();
 }

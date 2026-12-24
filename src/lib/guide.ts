@@ -13,8 +13,8 @@ export const MENU_HELP: Record<string, string> = {
   dashboard: "Your next step, your progress and your score by alert type.",
   desk: "Where you do the work: every chapter's reading and task. You will spend most of your time here.",
   calendar: "Sixteen weeks from the day you signed up, as a suggested pace. It never locks anything. A task opens when the earlier tasks of its tier are submitted.",
-  submissions: "Every task you have started, with its steps and, once submitted, its score.",
-  library: "Sigma detection rules named in the chapters. They are experimental and not tuned for any real environment.",
+  submissions: "Every task, by state, with its steps and, once submitted, its score.",
+  library: "Sigma detection rules named in the chapters. Nearly all are marked experimental, and none is tuned for a real environment.",
   badges: "Badges worked out from your task record each time you open the page. No person awards them.",
   certificate: "One certificate per tier, once every task in the tier is passed, with a link anyone can check. SOC 101 also needs its capstone and its L1 triage exam passed.",
   cv: "A CV section compiled from the tasks, the capstone shift and the L1 triage exam you have passed.",
@@ -31,14 +31,12 @@ export const SECTIONS: GuideSection[] = [
   {
     id: "what",
     title: "What SOC Mentor is",
-    md: `SOC Mentor teaches alert triage, the work of a first-level (L1) SOC analyst. It has 23 chapters in two tiers:
+    md: `SOC Mentor teaches alert triage, the work of a first-level (L1) SOC analyst. It has 25 chapters in two tiers:
 
 - **SOC 100 · Bridge**, 8 chapters: what you need before a first shift. Logs, Windows, Linux, networking, identity, the tools, and getting the first job.
-- **SOC 101 · Triage**, 15 chapters: the L1 job itself. The first ninety seconds, the seven-step triage loop, verdict language, why alerts lie, evidence capture, the Big Six playbooks, SIEM mechanics, ticket writing, MSSP triage and surviving the floor.
+- **SOC 101 · Triage**, 17 chapters: the L1 job itself. The first ninety seconds, the seven-step triage loop, verdict language, why alerts lie, evidence capture, the Big Six playbooks, two chapters on AI threats, SIEM mechanics, ticket writing, MSSP triage and surviving the floor.
 
 Every chapter has a reading and a task. Each step of the task is checked automatically, the moment you answer, against an answer key. Each task has an id such as T5.1 and a title.
-
-There are also two **extra practice** tasks on AI threats, in weeks 5 and 8. They are optional. They never count towards a certificate or your task totals, and never lock a later task.
 
 Three things to know before you start:
 
@@ -61,7 +59,7 @@ Three things to know before you start:
 
 On every step, **Show me how** walks you through it: what to do, where the facts are (it waits while you open each place yourself), one practice question that is not marked and can be tried again, then where to finish. It never opens anything for you and never touches your answer. It runs when you press its button, and as often as you like. Beside it, **Step help** gives what to do, a **Why** note and up to two **Hints**, one at a time. A hint never gives the answer and costs no points. The toolbar at the foot holds the evidence you have reached so far, sorted by where it comes from, and the **Glossary** for SOC terms. Use them before you answer. **Desk guide**, the last cell of the toolbar, opens this guide beside your work and can show the first-visit tour again.
 
-Inside a task the order is fixed: you cannot answer step 4 before steps 1 to 3. Between tasks, a task opens when every earlier task of its tier is submitted, whether or not it was passed. SOC 100 and SOC 101 are separate: SOC 101 does not need SOC 100. An extra practice task opens when the ordinary tasks before it in its tier are submitted. The Calendar gives a suggested pace and never locks anything.`,
+Inside a task the order is fixed: you cannot answer step 4 before steps 1 to 3. Between tasks, a task opens when every earlier task of its tier is submitted, whether or not it was passed. SOC 100 and SOC 101 are separate: SOC 101 does not need SOC 100. The Calendar gives a suggested pace and never locks anything.`,
   },
   {
     id: "steps",
@@ -87,7 +85,7 @@ Inside a task the order is fixed: you cannot answer step 4 before steps 1 to 3. 
   {
     id: "marking",
     title: "How a task is marked",
-    md: `- **A task is worth 110 points**: 100 shared between its steps, and 10 for your reply to the Inbox message. Tasks you finished before tasks were introduced stay out of 100.
+    md: `- **A task is worth 110 points**: 100 shared between its steps, and 10 for your reply to the Inbox message. Tasks you submitted before Inbox replies were scored stay out of 100.
 - **The pass mark is 80% of the task's total**, which is 88 of 110. You pass when every step is answered, you replied to the message, you submitted the task, your total reaches the pass mark and you got no critical step wrong.
 - **Your score is released when you submit.** Until then each step shows its own result, but the task shows no total.
 - **Your first answer to a step stands.** Once you press Check my answer, the answer is recorded and cannot be changed. Read the evidence before you answer.
@@ -112,8 +110,8 @@ Scores are platform figures worked out from your answers. They are not a reviewe
     title: "Certificates",
     md: `There is one certificate per tier: one for SOC 100 and one for SOC 101.
 
-- You earn it when **every task in the tier is passed**: 8 tasks for SOC 100, 15 for SOC 101.
-- The two extra practice tasks are not counted.
+- You earn it when **every task in the tier is passed**: 8 tasks for SOC 100, 17 for SOC 101.
+- The two tasks on AI threats, T9.3 and T12.2, were added later and count like any other. A SOC 101 certificate issued before they counted stays valid.
 - SOC 101 also needs a **passed capstone shift** (week 15) and a **passed L1 triage exam** (week 16). The capstone allows three attempts and the exam three sittings. The Certificate page lists what is still missing. A certificate issued before 22 December 2026, when these two started to count, stays valid.
 - Once it is issued it stays. Until then, starting a task in the tier again holds it back until that task is passed again.
 - Each certificate has a **public verify link**. Anyone with the link can check it without signing in. The link shows your name, the tier, the number of chapters, the date you started and the date it was issued. It never shows your email or your answers.
@@ -158,11 +156,11 @@ export const FAQ: Faq[] = [
   { q: "Do I have to do the chapters in order?", a: "Yes, within a tier. A task opens when every earlier task of its tier is submitted. It does not have to be passed. SOC 100 and SOC 101 are separate, so SOC 101 does not need SOC 100. The Calendar is only a suggested pace and locks nothing. Inside a task, steps must be answered in order." },
   { q: "Does anyone review my work?", a: "No. No person marks or reads your answers. Every score except a written answer comes from an automatic check against an answer key. A written answer may be marked by an AI model, labelled as such, or by a keyword check when the model is off." },
   { q: "Are the alerts and logs real?", a: "No. They were written for this platform, with made-up hosts, users and domains. That is why you should describe this as training-platform work when you show it to an employer." },
-  { q: "Can I put this on my CV?", a: "Yes, as practice on data written for a training platform, and say so. The My CV page compiles it from your passed tasks, and chapter V0-C08 covers how to present it. Do not claim experience with a SIEM or EDR product from these tasks: you did not operate one here." },
+  { q: "Can I put this on my CV?", a: "Yes, as practice on data written for a training platform, and say so. The My CV page compiles it from your passed tasks, and task T4.2 covers how to present it. Do not claim experience with a SIEM or EDR product from these tasks: you did not operate one here." },
   { q: "Will I lose my certificate?", a: "Not once it is issued, unless you delete your account: then it is gone for good. Before it is issued, starting a task in that tier again holds it back until you pass that task again." },
   { q: "I forgot my password.", a: "On the sign-in page choose Forgot?, enter your email address and we send you a reset code. Your new password needs at least 10 characters, with an upper-case letter, a lower-case letter, a digit and a symbol." },
   { q: "Why was I signed out?", a: "A sign-in lasts 7 days. Sign in again and your record is as you left it." },
   { q: "Does SOC Mentor prepare me for Security+, BTL1 or another exam?", a: "Not specifically. Some chapters cover the same subjects, and the Certification page shows which. SOC Mentor is not affiliated with any exam body." },
   { q: "Are the jobs on Matching Jobs real openings?", a: "There are no openings on that page. It shows role profiles, and links that run a live search on a job site. The listings you then see belong to that site." },
-  { q: "Can I say I have used a SIEM after this?", a: "Not from the tasks: you do not operate a SIEM product on the desk. The optional Home Lab has you install Wazuh on your own computer, load the practice alerts and search them. If you finish it, describe it as exactly that, a home lab on training data. It is not work experience." },
+  { q: "Can I say I have used a SIEM after this?", a: "Not as a product. The SIEM screen on the desk works like the search page of the Wazuh dashboard, but it is our own practice screen over training data, and you should say so. The optional Home Lab has you install Wazuh on your own computer, load the practice alerts and search them. If you finish it, describe it as exactly that, a home lab on training data. It is not work experience." },
 ];

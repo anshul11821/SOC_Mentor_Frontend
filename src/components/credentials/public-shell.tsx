@@ -7,8 +7,8 @@ import { LEGAL_LINKS } from "@/lib/legal";
 /** The signed-out frame for /verify and /cv: the stage-coloured brand bar, a light sheet, and the legal links. */
 export function PublicShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
-    <div className={`${display.variable} flex min-h-dvh flex-col bg-[#f5f6f9]`}>
-      <header className="cert-noprint border-b border-[#1e2a44] bg-[#070c18] px-4 py-3 sm:px-6"><div className={`mx-auto ${wide ? "max-w-[860px]" : "max-w-2xl"}`}><Logo light /></div></header>
+    <div className={`${display.variable} flex min-h-dvh flex-col bg-[var(--sheet)]`}>
+      <header className="stage cert-noprint border-b border-[var(--stage-hair)] px-4 py-3 sm:px-6"><div className={`mx-auto ${wide ? "max-w-[860px]" : "max-w-2xl"}`}><Logo light /></div></header>
       <main className={`mx-auto w-full flex-1 px-4 py-8 sm:px-6 sm:py-12 ${wide ? "max-w-[calc(860px+3rem)]" : "max-w-[calc(42rem+3rem)]"}`}>{children}</main>
       <footer className="cert-noprint border-t border-slate-200 bg-white px-4 py-4 sm:px-6">
         <nav aria-label="Legal" className={`mx-auto flex flex-wrap items-center gap-x-5 text-[12px] text-slate-500 ${wide ? "max-w-[860px]" : "max-w-2xl"}`}>
@@ -48,7 +48,7 @@ export const PRINT_CSS = (page: string) => `
   @page { ${page} }
   body * { visibility: hidden !important; }
   .print-area, .print-area * { visibility: visible !important; }
-  .print-area { position: absolute !important; left: 0; top: 0; width: 100% !important; box-shadow: none !important; border: 0 !important; }
+  .print-area { position: absolute !important; left: 0; top: 0; width: 100% !important; transform: none !important; box-shadow: none !important; border: 0 !important; }
   .cert-stage { height: auto !important; overflow: visible !important; }
   .cert-sheet { transform: none !important; }
 }`;

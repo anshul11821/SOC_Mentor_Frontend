@@ -12,7 +12,7 @@ import { getGlossary, glossMatcher, type GEntry, type GPart } from "@/lib/glossa
  * reading and the lab steps). One copy, so the tree and the page can never disagree about which step is open.
  * Beside them: the programme rows (which task is locked, and behind which), the Inbox and the glossary. Those three
  * are allowed to fail: the desk then shows no locks, no messages and no underlines, and still works.
- * ponytail: chapters are kept for as long as the desk is mounted and never evicted; 23 chapters is the ceiling.
+ * ponytail: chapters are kept for as long as the desk is mounted and never evicted; 25 chapters is the ceiling.
  */
 interface Desk {
   rec: LearnerRecord | null;
@@ -114,7 +114,7 @@ export interface DeskUi {
   closeWin: (key: string) => void;
   openStep: (n: number) => void;
   openChapter: (id: string, n?: number) => void;
-  /** The knowledge check or exam on screen in the sheet's place ("KC-03", "SOC100"), or null. */
+  /** The knowledge check or exam on screen in the sheet's place ("KC-03", "SOC100"), or "SIEM", the guided look (siem-look.tsx), or null. */
   checkId: string | null;
   openCheck: (id: string) => void;
   /** The triage queue on screen in the sheet's place ("TQ1", "CAP", "L1"), or null. */

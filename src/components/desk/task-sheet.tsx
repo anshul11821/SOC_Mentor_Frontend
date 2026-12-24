@@ -9,15 +9,13 @@ import { useChapter, useDesk, useDeskUi } from "./desk-context";
 import { GlossText } from "./gloss";
 import { hasHelp, sourcesOf } from "./step-help";
 import { Submit, autoFail } from "./task-submit";
-import { useAuth } from "@/lib/auth";
-import { lookalike } from "@/lib/desk-helpers";
-import { STATE_INK } from "./week-panel";
 import { taskTone } from "@/lib/desk-look";
 import { OrgBadge } from "@/components/org-badge";
+import { CaseFile, Fact, StageBand, StepTiles } from "./case-file";
 
 const KIND: Record<StepKind, string> = { read: "Read", pick: "Choose one", multi: "Tick all", fill: "Fill in", verdict: "Verdict", write: "Write", query: "Search" };
 /** The fact label of a task shown at one of the learner's own two clients, in the words the app header uses. */
-const YOURS = { A: "Your enterprise client", B: "Your education client" } as const;
+const YOURS = { A: "Your enterprise client", B: "Your education client", AB: "Both your clients" } as const;
 const SAYS: Record<StepState, string> = { done: "Done", missed: "Not met", current: "You are here", open: "Open", locked: "Locked" };
 const PIN: Record<StepState, string> = {
   done: "bg-emerald-50 text-emerald-700", missed: "bg-amber-50 text-amber-700", current: "bg-sky-700 text-white", open: "bg-slate-100 text-slate-700", locked: "text-slate-400",
@@ -31,7 +29,7 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
 }
 
 /**
- * What stays in view once the task's own heading has scrolled away: the code, the task and its objective (the line the
+ * What stays in view once the task's own band has scrolled away: the code, the task and its objective (the line the
  * whole task answers to), the key-results icon, and the way back to the top. Sticky with a negative bottom margin equal
  * to its height, so it takes no room shown or hidden. The next action is not repeated here: it is the open row's button.
  */
@@ -42,7 +40,7 @@ function StepBar({ code, title, objective, watch, onShow, action }: { code: stri
   useEffect(() => {
     const el = watch.current;
     if (!el) return;
-    // Only upwards counts: a heading below the fold of a short window is not a reason to repeat it.
+    // Only upwards counts: a band below the fold of a short window is not a reason to repeat it.
     const io = new IntersectionObserver(([e]) => { const v = !e.isIntersecting && e.boundingClientRect.top < (e.rootBounds?.top ?? 0); setOn(v); tell.current(v); }, { root: scrollParent(el) });
     io.observe(el);
     return () => io.disconnect();
@@ -65,18 +63,8 @@ function StepBar({ code, title, objective, watch, onShow, action }: { code: stri
   );
 }
 
-/** One fact under the title: a cell of the facts strip. */
-function Fact({ label, icon, children, tone = "plain", wide }: { label: string; /** Drawn beside the label once each fact has its own cell. */ icon?: string; children: React.ReactNode; tone?: "plain" | "amber" | "green"; /** Holds a bar: takes what is left of its line on a phone. */ wide?: boolean }) {
-  // From 620px of sheet a cell each; the rules between cells are each cell's own outline, meeting in the 1px gap, so a
-  // strip that wraps leaves white, not a grey cell. Folded, the facts run on as "label value" in a line or two, so the
-  // first step is on a phone's first screen.
-  return (
-    <div className={`flex min-w-0 items-baseline gap-x-1.5 bg-white @[620px]:block @[620px]:px-4 @[620px]:py-2.5 @[620px]:outline @[620px]:outline-1 @[620px]:outline-slate-200 ${wide ? "flex-1 basis-32" : ""}`}>
-      <dt className="shrink-0 text-[12px] text-slate-500">{icon && <Icon name={icon} size={13} className="mr-1.5 hidden align-[-2px] text-[#7f8fb5] @[620px]:inline-block" />}{label}</dt>
-      <dd className={`m-0 min-w-0 text-[13px] font-medium @[620px]:mt-0.5 @[620px]:text-[14px] ${wide ? "flex-1" : ""} ${tone === "amber" ? "text-amber-800" : tone === "green" ? "text-emerald-700" : "text-slate-900"}`}>{children}</dd>
-    </div>
-  );
-}
+/** The task's state on the band: the desk's four tones, light enough for the stage. */
+const BAND_INK = { mute: "text-[var(--stage-dim)]", steel: "text-white", green: "text-emerald-300", rose: "text-rose-300" } as const;
 
 export function SheetSkeleton() {
   return (
@@ -86,18 +74,56 @@ export function SheetSkeleton() {
   );
 }
 
-/** A task opened before its turn: a dashed edge, mute, its release condition stated on it, and the way to the task that opens it. */
-function TaskLocked({ code, title, tier, first, firstId, onOpen }: { code: string; title: string; tier: string; /** The first required task not submitted yet. */ first: string; firstId?: string; onOpen: (id: string) => void }) {
+const PAD = "px-4 @[640px]:px-6";
+const CHIP = "inline-block max-w-full truncate rounded border border-slate-300 bg-white px-1.5 py-0.5 align-top text-[12px] leading-[1.35] text-slate-700";
+/** The task's code and title, on the band. */
+function BandTitle({ code, title }: { code: string; title: string }) {
   return (
-    <div data-task-locked={code} className="mx-auto mt-10 w-full max-w-[520px] px-4 pb-28">
-      <div className="rounded-xl border border-dashed border-slate-300 px-6 py-7 text-center">
-        <Icon name="lock" size={20} className="mx-auto text-slate-400" />
-        <h1 className="m-0 mt-3 text-[16px] font-semibold tracking-[-0.01em] text-slate-900"><span className="font-mono text-[14px]">{code}</span> is not open yet</h1>
-        <p className="m-0 mt-1 text-[13px] text-slate-600 [text-wrap:pretty]">{title}</p>
-        <p className="m-0 mt-3 text-[14px] leading-[1.55] text-slate-700 [text-wrap:pretty]">Tasks open in order. This one opens when every earlier required {tier} task is submitted. Next to submit: <strong className="font-semibold text-slate-900">{first}</strong>. You do not have to pass them.</p>
-        {firstId && <button type="button" onClick={() => onOpen(firstId)} className="desk-btn desk-btn-primary focus-ring mt-4">Go to {first}</button>}
-      </div>
-    </div>
+    <h1 className="font-display m-0 min-w-0 text-[20px] font-semibold leading-[1.2] tracking-[-0.02em] text-white [text-wrap:balance] @[620px]:text-[24px]">
+      <span data-task-code className="mr-2.5 inline-block rounded-md bg-white px-1.5 py-1 align-[3px] font-mono text-[12px] font-semibold leading-none tracking-normal text-[var(--stage)]">{code}</span>{title}
+    </h1>
+  );
+}
+
+/** A task opened before its turn: the same band, saying when it opens and the way to the task that opens it, over the steps it will ask for (a locked task is served with its brief and step titles, and no evidence). */
+function TaskLocked({ ch, lab, code, title, tier, first, firstId, onOpen }: { ch: ChapterOut["chapter"]; lab: LabSummary; code: string; title: string; tier: string; /** The first required task not submitted yet. */ first: string; firstId?: string; onOpen: (id: string) => void }) {
+  const task = ch.task;
+  const cols = "grid grid-cols-[24px_minmax(0,1fr)] gap-x-2 @[640px]:grid-cols-[32px_minmax(0,1fr)_96px_56px] @[640px]:gap-x-3";
+  return (
+    <article data-task-locked={code} className="desk-rise @container w-full pb-[104px]">
+      <StageBand className={`py-4 ${PAD}`} file={<CaseFile label={code} sheets={(task?.subs ?? []).map((x) => ({ code: x.code, tone: "mute" }))} />}>
+        <header className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <BandTitle code={code} title={title} />
+          <span data-task-state className="flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-[var(--stage-text)]"><Icon name="lock" size={13} strokeWidth={2.2} />Not open yet</span>
+        </header>
+        <dl data-facts className="m-0 mt-2.5 flex flex-wrap gap-x-4 gap-y-1 @[620px]:gap-x-9 @[620px]:gap-y-2">
+          {ch.tenant && <Fact label="Client organisation" icon="briefcase"><span className="inline-flex max-w-full items-center gap-1.5 align-bottom"><OrgBadge name={ch.tenant} size={18} /><span className="min-w-0">{ch.tenant}</span></span></Fact>}
+          {task && <Fact label="Assigned by" icon="user">{task.owner}</Fact>}
+          {task && <Fact label="Time" icon="clock">{task.hrs} h</Fact>}
+        </dl>
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2.5 border-t border-[var(--stage-hair)] pt-2.5">
+          <p className="m-0 min-w-0 flex-1 basis-[260px] text-[14px] leading-[1.45] text-[var(--stage-dim)] [text-wrap:pretty] @[620px]:text-[15px]">Tasks open in order. This one opens when every earlier required {tier} task is submitted. Next to submit: <strong className="font-semibold text-white">{first}</strong>. You do not have to pass them.</p>
+          {firstId && <button type="button" onClick={() => onOpen(firstId)} className="btn-stage h-10 min-w-[128px] px-5 text-[14px] @[640px]:order-first @max-[639px]:h-11 @max-[639px]:w-full">Go to {first}<Icon name="arrowRight" size={14} /></button>}
+        </div>
+      </StageBand>
+      <section aria-labelledby="locked-steps">
+        <div className={`flex flex-wrap items-baseline gap-x-2.5 pb-2 pt-3.5 ${PAD}`}>
+          <h2 id="locked-steps" className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-slate-900">What it will ask for</h2>
+          <span className="text-[13px] tabular-nums text-slate-600">the reading, then {lab.steps} steps. Pass at {Math.ceil((lab.passMark * lab.max) / 100)} of {lab.max} points.</span>
+        </div>
+        <div aria-hidden className={`${cols} hidden border-y border-slate-200 bg-slate-50 py-1.5 text-[12px] font-medium text-slate-500 @[640px]:grid ${PAD}`}><span>#</span><span>Step</span><span>Type</span><span className="text-right">Points</span></div>
+        <ol className="m-0 list-none border-b border-slate-200 p-0 @max-[639px]:border-t">
+          {ch.lab.steps.map((s) => (
+            <li key={s.n} className={`${cols} ${PAD} items-baseline border-t border-slate-200 py-2.5 text-[14px] leading-[1.5] text-slate-700 first:border-t-0`}>
+              <span className="text-center font-mono text-[12px] tabular-nums text-slate-500">{s.n}</span>
+              <span className="min-w-0 [text-wrap:pretty]">{s.t}<span className="block text-[12px] text-slate-500 @[640px]:hidden">{KIND[s.kind]}, {s.pts} pts</span></span>
+              <span className="hidden @[640px]:block"><span className={CHIP}>{KIND[s.kind]}</span></span>
+              <span className="hidden text-right font-mono text-[12px] tabular-nums text-slate-500 @[640px]:block">{s.pts}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </article>
   );
 }
 
@@ -173,11 +199,11 @@ function KrStrip({ task, results, lab, here, onRow, onClose }: { task: Task; res
  * opened from its row and worked in the step window; nothing is answered on this sheet. A chapter whose task block has
  * not landed yet falls back to its lab's own title.
  */
-export function TaskSheet({ id, onStep, onChapter }: { id: string; onStep: (n: number) => void; onChapter: (id: string) => void }) {
+export function TaskSheet({ id, covered, onStep, onChapter }: { id: string; /** The step window is over the sheet: its tiles wait, and turn when the learner is back to see them. */ covered?: boolean; onStep: (n: number) => void; onChapter: (id: string) => void }) {
   const { data, error } = useChapter(id);
   if (error) return <p role="alert" className="px-4 py-6 text-[14px] text-amber-800 sm:px-6 lg:px-8">{error} Reload the page to try again.</p>;
   if (!data) return <SheetSkeleton />;
-  return <Sheet data={data} onStep={onStep} onChapter={onChapter} />;
+  return <Sheet data={data} covered={covered} onStep={onStep} onChapter={onChapter} />;
 }
 
 const wideKr = () => matchMedia("(min-width: 90rem)").matches;
@@ -186,12 +212,11 @@ const wideKr = () => matchMedia("(min-width: 90rem)").matches;
  * with the week panel open); a 1024px window never is (912px at most). */
 const KR_ROOM = 1000;
 
-function Sheet({ data, onStep, onChapter }: { data: ChapterOut; onStep: (n: number) => void; onChapter: (id: string) => void }) {
-  const heading = useRef<HTMLElement>(null);
+function Sheet({ data, covered, onStep, onChapter }: { data: ChapterOut; covered?: boolean; onStep: (n: number) => void; onChapter: (id: string) => void }) {
+  const band = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const { rec, rows } = useDesk();
   const { openWin, setRow } = useDeskUi();
-  const clients = useAuth().user?.clients;
   const { chapter: ch, results, lab } = data;
   // The one step to do next: the reading until the task has an answer, then the first unanswered step.
   const next = stepsDone(lab) ? null : lab.done ? lab.done + 1 : 0;
@@ -200,6 +225,13 @@ function Sheet({ data, onStep, onChapter }: { data: ChapterOut; onStep: (n: numb
   const [openRow, setOpenRow] = useState<number | null>(next);
   const [doneSeen, setDoneSeen] = useState(lab.done);
   if (doneSeen !== lab.done) { setDoneSeen(lab.done); setOpenRow(next); }
+  // What the tiles last showed, kept while the step window covers them, so a tile turns in front of the learner.
+  const [seen, setSeen] = useState(results);
+  if (!covered && seen !== results) setSeen(results);
+  // Sealed while this sheet was open: only then does the stamp come down. A sealed task opened again is already stamped.
+  const [openedSealed, setOpenedSealed] = useState(sealed(lab));
+  if (openedSealed && !sealed(lab)) setOpenedSealed(false); // started again: the next submit is a new one
+  const justSealed = sealed(lab) && !openedSealed;
   // The key-results strip: shown with the scroll bar. null = not chosen yet, which reads as open on a wide screen and
   // closed below it, where the strip would cover most of a phone. Not remembered between tasks.
   const [krOpen, setKrOpen] = useState<boolean | null>(null);
@@ -210,7 +242,6 @@ function Sheet({ data, onStep, onChapter }: { data: ChapterOut; onStep: (n: numb
   const title = task?.title ?? ch.title;
   const tier = TIERS[ch.tier];
   const locked = data.open === false;
-  const twin = ch.tenant && !data.yours ? lookalike(ch.tenant, (clients ?? []).map((c) => c.name)) : undefined;
 
   // The desk's step in hand follows the open row, so the toolbar's dot and the Where chip name the same place.
   useEffect(() => { setRow(locked ? null : openRow); return () => setRow(null); }, [openRow, locked, setRow]);
@@ -248,7 +279,7 @@ function Sheet({ data, onStep, onChapter }: { data: ChapterOut; onStep: (n: numb
 
   if (locked) {
     const firstId = Object.values(rows).find((r) => r.taskId === data.lockedBy)?.id;
-    return <TaskLocked code={code} title={title} tier={tier?.name ?? ""} first={data.lockedBy ?? "the task before this one"} firstId={firstId} onOpen={onChapter} />;
+    return <TaskLocked ch={ch} lab={lab} code={code} title={title} tier={tier?.name ?? ""} first={data.lockedBy ?? "the task before this one"} firstId={firstId} onOpen={onChapter} />;
   }
 
   const isSealed = sealed(lab);
@@ -285,10 +316,8 @@ function Sheet({ data, onStep, onChapter }: { data: ChapterOut; onStep: (n: numb
   // Below that no column can hold every name, and half a name ("Queue › Handov…") tells no two rows apart: the chip is
   // the section word and the count ("Queue +1"), with the names in its title and in full on the open row's card.
   // The widths are the table's own (it is a container), so they also hold while the strip has taken its column.
-  const pad = "px-4 @[640px]:px-6";
   const cols = "grid grid-cols-[24px_minmax(0,1fr)_40px_24px] gap-x-2 @[640px]:grid-cols-[32px_minmax(0,1fr)_84px_36px_100px_62px_24px] @[900px]:grid-cols-[44px_minmax(0,2fr)_96px_minmax(0,1fr)_172px_66px_40px] @[900px]:gap-x-3 @[1100px]:grid-cols-[44px_minmax(0,2fr)_96px_minmax(0,1fr)_236px_66px_40px]";
   const cell = "hidden min-w-0 @[640px]:block";
-  const chip = "inline-block max-w-full truncate rounded border border-slate-300 bg-white px-1.5 py-0.5 align-top text-[12px] leading-[1.35] text-slate-700";
   // The chip names the step's own evidence before the chapter reading: nearly every step also cites the reading, and a
   // column that says "Learn › Chapter reading" on every row tells no two rows apart. The reading is still counted.
   const READING = "Learn › Chapter reading";
@@ -298,7 +327,7 @@ function Sheet({ data, onStep, onChapter }: { data: ChapterOut; onStep: (n: numb
 
   return (
     <div ref={sheet} className="@container w-full pb-[104px]">
-      <StepBar code={code} title={title} objective={objective} watch={heading} onShow={setBarOn}
+      <StepBar code={code} title={title} objective={objective} watch={band} onShow={setBarOn}
         action={task && (
           <button type="button" data-kr-toggle onClick={() => setKrOpen(!krOn)} aria-label="Key results" aria-expanded={krOn} title="Key results"
             className={`focus-ring grid h-9 w-9 shrink-0 place-items-center rounded-md transition-colors duration-150 max-sm:h-11 max-sm:w-11 ${krOn ? "bg-sky-100 text-sky-800" : `text-sky-700 ${hover}`}`}>
@@ -315,53 +344,50 @@ function Sheet({ data, onStep, onChapter }: { data: ChapterOut; onStep: (n: numb
       )}
 
       <article className="desk-rise">
-        <header ref={heading} className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-3 pt-5 ${pad}`}>
-          <h1 className="m-0 min-w-0 flex-1 basis-[300px] text-[20px] font-semibold leading-[1.25] tracking-[-0.02em] text-[#0d1526] [text-wrap:balance]">
-            <span data-task-code className="mr-2.5 inline-block rounded-md bg-[var(--stage)] px-1.5 py-1 align-[2px] font-mono text-[12px] font-medium leading-none tracking-normal text-white">{code}</span>{title}
-          </h1>
-          <span data-task-state className={`flex shrink-0 items-center gap-1.5 text-[13px] font-medium ${STATE_INK[taskTone(lab)]}`}><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />{state.label}</span>
-        </header>
-        {mine?.extra && <p data-extra className={`m-0 pb-3 text-[13px] text-slate-600 ${pad}`}><span className="mr-2 rounded border border-slate-300 px-1.5 py-0.5 text-[12px] font-medium text-slate-700">{EXTRA_LABEL}</span>Not required. It does not count towards the certificate and locks no later task.</p>}
+        {/* The band: what this task is, whose it is, what it asks for, how far it has got. The file beside it holds a sheet for each thing the task hands in. */}
+        <div ref={band}>
+        <StageBand className={`py-4 ${PAD}`}
+          file={<CaseFile label={code} now={justSealed} stamp={isSealed ? { text: lab.passed ? "Passed" : "Not passed", passed: lab.passed } : undefined}
+            sheets={(task?.subs ?? []).map((x) => ({ code: x.code, tone: isSealed ? taskTone(lab) : stepsDone(lab) ? "steel" : "mute" }))} />}>
+          <header className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <BandTitle code={code} title={title} />
+            <span data-task-state className={`flex shrink-0 items-center gap-1.5 text-[13px] font-medium ${BAND_INK[taskTone(lab)]}`}><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />{state.label}</span>
+          </header>
+          {mine?.extra && <p data-extra className="m-0 mt-1.5 text-[13px] text-[var(--stage-dim)]"><span className="mr-2 rounded border border-[var(--stage-edge)] px-1.5 py-0.5 text-[12px] font-medium text-white">{EXTRA_LABEL}</span>Not required. It does not count towards the certificate and locks no later task.</p>}
 
-        {/* The facts: one strip across the sheet, a cell each. */}
-        <dl data-facts className="m-0 flex flex-wrap gap-x-4 gap-y-1 overflow-hidden border-y border-slate-200 bg-white px-4 py-2 @[620px]:grid @[620px]:grid-cols-[repeat(auto-fit,minmax(120px,1fr))] @[620px]:gap-px @[620px]:p-0">
-          {isSealed
-            ? <Fact label="Submitted" icon="check" tone="green">{submittedAt ? fmtDate(submittedAt) : "Yes"}</Fact>
-            : due > 0 && (
-              <Fact label="Planned for" icon="calendar" tone={late ? "amber" : "plain"}>
-                {fmtDate(due)}{late && <span className="font-normal">, past</span>}
+          <dl data-facts className="m-0 mt-2.5 flex flex-wrap gap-x-4 gap-y-1 @[620px]:gap-x-9 @[620px]:gap-y-2">
+            {isSealed
+              ? <Fact label="Submitted" icon="check" tone={lab.passed ? "green" : "plain"}>{submittedAt ? fmtDate(submittedAt) : "Yes"}</Fact>
+              : due > 0 && <Fact label="Planned for" icon="calendar" tone={late ? "amber" : "plain"}>{fmtDate(due)}{late && <span className="font-normal">, past</span>}</Fact>}
+            {/* Whose case this is: every task is shown at the learner's own client (`yours`, docs/orgs/ORG_PLAN.md), and the label says which of their two. */}
+            {ch.tenant && (
+              <Fact label={data.yours ? YOURS[data.yours] : "Client organisation"} icon="briefcase">
+                <span className="inline-flex max-w-full items-center gap-1.5 align-bottom"><OrgBadge name={ch.tenant} size={18} /><span className="min-w-0">{ch.tenant}</span></span>
               </Fact>
             )}
-          {/* Whose case this is. Four tasks are shown at the learner's own client (`yours`, docs/orgs/ORG_PLAN.md): the label says which of their two. Every other task with a client is a fixed case, and says so, because the app header shows the learner's own two clients beside it. */}
-          {ch.tenant && (
-            <Fact label={data.yours ? YOURS[data.yours] : "Client organisation"} icon="briefcase">
-              <span className="inline-flex max-w-full items-center gap-1.5 align-bottom"><OrgBadge name={ch.tenant} size={18} /><span className="min-w-0">{ch.tenant}</span></span>
-              {!data.yours && <span data-fixed-case className="block text-[12px] font-normal text-slate-500">A teaching case, not one of your two clients.{twin ? ` It is not ${twin}: they are different organisations.` : ""}</span>}
-            </Fact>
-          )}
-          {task ? <Fact label="Assigned by" icon="user">{task.owner}</Fact> : <Fact label="Tier" icon="shield">{tier?.name} {tier?.volume}<span className="font-normal text-slate-500">, week {ch.week}</span></Fact>}
-          {task && <Fact label="Time" icon="clock">{task.hrs} h<span className="font-normal text-slate-500">, {aboutMin(mins)} a step</span></Fact>}
-          <Fact label="Progress" icon="list" wide>
-            <span className="flex items-center gap-2.5">
-              <span className="tabular-nums">{lab.done}/{lab.steps}</span>
-              <span className="h-1.5 min-w-10 flex-1 overflow-hidden rounded-full bg-slate-200"><span className={`block h-1.5 origin-left rounded-full transition-transform duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${lab.passed ? "bg-emerald-600" : "bg-[var(--accent)]"}`} style={{ transform: `scaleX(${lab.done / lab.steps})` }} /></span>
-            </span>
-          </Fact>
-        </dl>
+            {task ? <Fact label="Assigned by" icon="user">{task.owner}</Fact> : <Fact label="Tier" icon="shield">{tier?.name} {tier?.volume}<span className="font-normal text-[var(--stage-dim)]">, week {ch.week}</span></Fact>}
+            {task && <Fact label="Time" icon="clock">{task.hrs} h<span className="font-normal text-[var(--stage-dim)]">, {aboutMin(mins)} a step</span></Fact>}
+          </dl>
 
-        {/* The objective: one tinted row, the one sentence the task answers to. */}
-        <section aria-label="Objective" className={`flex flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-sky-200 bg-sky-50 py-3 shadow-[inset_3px_0_0_#2644a8] ${pad}`}>
-          <h2 className="m-0 flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-sky-800"><Icon name="target" size={14} />{task ? "Objective" : "The lab"}</h2>
-          <p className="m-0 min-w-0 flex-1 basis-[280px] text-[15px] font-medium leading-[1.5] text-[#0d1526] [text-wrap:pretty]">{objective}</p>
-        </section>
+          {/* The objective: the one sentence the task answers to. */}
+          <section aria-label="Objective" className="mt-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-t border-[var(--stage-hair)] pt-2.5">
+            <h2 className="m-0 flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-[#9db6f3]"><Icon name="target" size={14} />{task ? "Objective" : "The lab"}</h2>
+            <p className="m-0 min-w-0 flex-1 basis-[280px] text-[14px] font-medium leading-[1.45] text-white @[620px]:text-[15px] [text-wrap:pretty]">{objective}</p>
+          </section>
+          <div className="mt-3 flex items-center gap-3">
+            <StepTiles steps={lab.steps} results={covered ? seen : results} here={next} />
+            <span className="shrink-0 text-[13px] tabular-nums text-[var(--stage-dim)] @max-[619px]:hidden">{lab.done}/{lab.steps} answered</span>
+          </div>
+        </StageBand>
+        </div>
 
         <section aria-label="Steps">
-          <div className={`flex flex-wrap items-baseline gap-x-2.5 pb-2 pt-3.5 ${pad}`}>
+          <div className={`flex flex-wrap items-baseline gap-x-2.5 pb-2 pt-3.5 ${PAD}`}>
             <h2 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-slate-900">Step by step</h2>
-            <span data-steps-head className="text-[13px] tabular-nums text-slate-600">the reading, then {lab.steps} steps, {lab.done}/{lab.steps} answered. Pass at {pass} of {lab.max} points.{autoFail(ch)}</span>
+            <span data-steps-head className="text-[13px] tabular-nums text-slate-600">the reading, then {lab.steps} steps. Pass at {pass} of {lab.max} points.{autoFail(ch)}</span>
           </div>
           <div data-step-table className={`@container ${stripUp ? "@[1000px]:pr-[360px]" : ""}`}>
-          <div aria-hidden className={`${cols} hidden border-y border-slate-200 bg-slate-50 py-1.5 text-[12px] font-medium text-slate-500 @[640px]:grid ${pad}`}>
+          <div aria-hidden className={`${cols} hidden border-y border-slate-200 bg-slate-50 py-1.5 text-[12px] font-medium text-slate-500 @[640px]:grid ${PAD}`}>
             <span>#</span><span>Step</span><span>Type</span><span><span className="@[900px]:hidden">KR</span><span className="hidden @[900px]:inline">Key result</span></span><span title="Where this step's facts are">Where</span><span className="whitespace-nowrap text-center">Step help</span><span />
           </div>
           <ol className="m-0 list-none border-b border-slate-200 p-0 @max-[639px]:border-t">
@@ -374,7 +400,7 @@ function Sheet({ data, onStep, onChapter }: { data: ChapterOut; onStep: (n: numb
               const kr = n > 0 ? krOf(task, n) : -1;
               const isOpen = openRow === n && s !== "locked";
               const whereChip = where.length
-                ? <><span className={`${chip} min-w-0`} title={where.join(", ")}><span className="@[640px]:hidden @[1100px]:inline">{where[0]}</span><span className="hidden @[640px]:inline @[1100px]:hidden">{sectionOf(where[0])}</span></span>{where.length > 1 && <span className="shrink-0 text-[12px] tabular-nums text-slate-500" title={where.slice(1).join(", ")}>+{where.length - 1}</span>}</>
+                ? <><span className={`${CHIP} min-w-0`} title={where.join(", ")}><span className="@[640px]:hidden @[1100px]:inline">{where[0]}</span><span className="hidden @[640px]:inline @[1100px]:hidden">{sectionOf(where[0])}</span></span>{where.length > 1 && <span className="shrink-0 text-[12px] tabular-nums text-slate-500" title={where.slice(1).join(", ")}>+{where.length - 1}</span>}</>
                 : <span className="text-[12px] text-slate-500">On this step</span>;
               const body = (
                 <>
@@ -398,7 +424,7 @@ function Sheet({ data, onStep, onChapter }: { data: ChapterOut; onStep: (n: numb
                       <span className="flex min-w-0 max-w-full items-center gap-1.5 @[640px]:hidden">{whereChip}</span>
                     </span>
                   </span>
-                  <span className={cell}><span className={`${chip} whitespace-nowrap`}>{kind}</span></span>
+                  <span className={cell}><span className={`${CHIP} whitespace-nowrap`}>{kind}</span></span>
                   <span data-kr-cell className={`${cell} truncate text-[13px] leading-[1.5]`} title={kr >= 0 && task ? `KR${kr + 1}: ${task.krs[kr].t}` : undefined}>
                     {kr >= 0 && task ? <><span className="mr-2 font-mono text-[12px] font-semibold text-sky-700">KR{kr + 1}</span><span className="hidden text-slate-600 @[900px]:inline">{task.krs[kr].t}</span></> : <span className="text-slate-400" aria-label="No key result">-</span>}
                   </span>
@@ -407,7 +433,7 @@ function Sheet({ data, onStep, onChapter }: { data: ChapterOut; onStep: (n: numb
                   <span className="grid h-6 place-items-center text-slate-400">{s !== "locked" && <Icon name="arrowLeft" size={14} className={`transition-transform duration-150 ${isOpen ? "rotate-90" : "-rotate-90"}`} />}</span>
                 </>
               );
-              const rowClass = `${cols} ${pad} min-w-0 w-full py-2.5 items-start @[640px]:items-center`;
+              const rowClass = `${cols} ${PAD} min-w-0 w-full py-2.5 items-start @[640px]:items-center`;
               return (
                 <Fragment key={n}>
                   <li className={`relative border-t border-slate-200 first:border-t-0 ${s === "current" || isOpen ? "bg-sky-50/70 shadow-[inset_3px_0_0_#2644a8]" : ""}`}>
@@ -442,7 +468,7 @@ function Sheet({ data, onStep, onChapter }: { data: ChapterOut; onStep: (n: numb
                     )}
                   </li>
                   {msg && n === msg.at && (
-                    <li data-inbox-row data-state={msgState} className={`flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 py-2.5 text-[13px] leading-[1.5] ${pad} ${msgState === "waiting" ? "bg-amber-50 text-amber-900 shadow-[inset_3px_0_0_#d97706]" : "text-slate-600"}`}>
+                    <li data-inbox-row data-state={msgState} className={`flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 py-2.5 text-[13px] leading-[1.5] ${PAD} ${msgState === "waiting" ? "bg-amber-50 text-amber-900 shadow-[inset_3px_0_0_#d97706]" : "text-slate-600"}`}>
                       <span className={`grid h-6 w-6 shrink-0 place-items-center @[640px]:mr-1 @[900px]:mr-5 ${msgState === "waiting" || (msgState === "answered" && !msgFull) ? "text-amber-700" : msgState === "answered" ? "text-emerald-700" : "text-slate-500"}`}><Icon name={msgState !== "answered" ? "inbox" : msgFull ? "check" : "minus"} size={15} strokeWidth={msgState === "answered" ? 3 : 1.7} /></span>
                       <p className="m-0 min-w-0 flex-1 basis-[240px]">
                         <strong className={`font-semibold ${msgState === "waiting" ? "" : "text-slate-900"}`}>Inbox, {msgPts} points. </strong>
@@ -460,7 +486,7 @@ function Sheet({ data, onStep, onChapter }: { data: ChapterOut; onStep: (n: numb
           </div>
         </section>
 
-        <div className={`pt-4 ${pad}`}>
+        <div className={`pt-4 ${PAD}`}>
           <div className={stripUp ? "@[1000px]:pr-[340px]" : ""}><Submit data={data} onStep={onStep} onChapter={onChapter} /></div>
         </div>
       </article>

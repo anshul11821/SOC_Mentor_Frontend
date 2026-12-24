@@ -27,7 +27,7 @@ const iconBtn = "stage-press focus-ring flex h-11 w-11 shrink-0 items-center jus
 /** The wordmark as the public site draws it on its dark bar. It goes to the dashboard, not the landing page. */
 function Wordmark({ onClick, className = "" }: { onClick?: () => void; className?: string }) {
   return (
-    <Link href="/app" onClick={onClick} aria-label="SOC Mentor, dashboard" className={`focus-ring flex items-baseline rounded-md px-2 text-[18px] font-semibold tracking-[-0.02em] text-[var(--frame-ink)] no-underline ${className}`}>
+    <Link href="/app" onClick={onClick} aria-label="SOC Mentor, dashboard" className={`focus-ring flex items-baseline rounded-md px-2 text-[18px] font-semibold lg:text-[23px] tracking-[-0.02em] text-[var(--frame-ink)] no-underline ${className}`}>
       soc<span className="text-sky-700">mentor</span>
       <span aria-hidden className="ml-1 h-1.5 w-1.5 self-center rounded-full bg-[var(--accent)]" />
     </Link>
@@ -52,10 +52,10 @@ function Sidebar({ collapsed, setCollapsed, mobileOpen, closeMobile }: { collaps
         mobileOpen ? "translate-x-0 shadow-float" : "-translate-x-full max-md:invisible",
         // Desktop: part of the flex flow, collapsible, never translated. The width snaps: nothing in the page waits on it.
         "md:static md:z-auto md:h-full md:shrink-0 md:translate-x-0 md:shadow-none md:transition-none",
-        collapsed ? "md:w-[60px]" : "md:w-[232px]",
+        collapsed ? "md:w-[64px]" : "md:w-[248px]",
       ].join(" ")}
     >
-      <div className={`flex h-14 shrink-0 items-center gap-2 ${collapsed ? "px-3 md:justify-center md:px-0" : "px-3"}`}>
+      <div className={`flex h-[var(--hdr-h)] shrink-0 items-center gap-2 ${collapsed ? "px-3 md:justify-center md:px-0" : "px-3"}`}>
         <Wordmark onClick={closeMobile} className={`mr-auto ${hideWhenCollapsed}`} />
         <button onClick={() => setCollapsed(!collapsed)} aria-label="Toggle sidebar" aria-expanded={!collapsed} title={collapsed ? "Open the menu" : "Fold the menu"} className={`${iconBtn} hidden md:flex`}>
           <Icon name="menu" size={18} />
@@ -64,7 +64,7 @@ function Sidebar({ collapsed, setCollapsed, mobileOpen, closeMobile }: { collaps
           <Icon name="x" size={18} />
         </button>
       </div>
-      <nav aria-label="Main" className={`flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto py-3 ${collapsed ? "px-3 md:px-2.5" : "px-3"}`}>
+      <nav aria-label="Main" className={`flex min-h-0 flex-1 flex-col justify-between gap-0.5 overflow-y-auto pb-3 pt-1 ${collapsed ? "px-3 md:px-2.5" : "px-3"}`}>
         {DASH_NAV.map((item, i) => {
           const active = isActive(item.href);
           const dim = item.id === "certificate" && !certEarned && !active;
@@ -73,19 +73,20 @@ function Sidebar({ collapsed, setCollapsed, mobileOpen, closeMobile }: { collaps
             <Fragment key={item.id}>
               {newGroup && (
                 <>
-                  <p className={`px-2.5 pb-1 pt-5 text-[12px] font-medium text-[var(--frame-muted)] ${hideWhenCollapsed}`}>{item.group}</p>
-                  {collapsed && <hr className="mx-1 my-2 hidden border-[var(--frame-hair)] md:block" />}
+                  <p className={`shrink-0 px-2.5 pb-1 pt-3 text-[13px] font-medium md:[@media(min-height:760px)]:text-[15px] text-[var(--frame-muted)] ${hideWhenCollapsed}`}>{item.group}</p>
+                  {collapsed && <hr className="mx-1 my-1.5 hidden shrink-0 border-[var(--frame-hair)] md:block" />}
                 </>
               )}
               <Link
                 href={item.href} onClick={closeMobile} title={dim ? `${item.label}: not earned yet` : item.label} aria-current={active ? "page" : undefined}
-                className={`stage-press focus-ring relative flex h-11 shrink-0 items-center gap-3 rounded-md px-2.5 text-[14px] no-underline md:h-9 ${collapsed ? "md:justify-center md:px-0" : ""} ${
+                /* The items share the menu's full height: never under 44px (36px with a mouse, then the menu scrolls), never over 76px. */
+                className={`stage-press focus-ring relative flex max-h-[76px] min-h-11 flex-1 shrink-0 items-center gap-3.5 rounded-lg px-3 text-[16px] no-underline md:min-h-9 md:[@media(min-height:760px)]:text-[19px] ${collapsed ? "md:justify-center md:px-0" : ""} ${
                   active ? "bg-[var(--frame-active)] font-medium text-[var(--frame-ink)]" : dim ? "text-[#7482a3] hover:bg-[var(--frame-hover)]" : "text-[var(--frame-dim)] hover:bg-[var(--frame-hover)] hover:text-[var(--frame-ink)]"
                 }`}
               >
                 {/* Where you are: the marker the landing page's bar puts under its current section, turned on its side. */}
-                {active && <span aria-hidden className="absolute -left-3 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[var(--accent)] md:-left-2.5" />}
-                <Icon name={item.icon} size={17} strokeWidth={1.7} className={`shrink-0 ${active ? "text-sky-700" : ""}`} />
+                {active && <span aria-hidden className="absolute -left-3 top-1/2 h-1/2 w-[3px] -translate-y-1/2 rounded-r-full bg-[var(--accent)] md:-left-2.5" />}
+                <Icon name={item.icon} size={21} strokeWidth={1.7} className={`shrink-0 md:[@media(min-height:760px)]:h-[26px] md:[@media(min-height:760px)]:w-[26px] ${active ? "text-sky-700" : ""}`} />
                 <span className={`truncate ${hideWhenCollapsed}`}>{item.label}</span>
               </Link>
             </Fragment>
@@ -107,11 +108,11 @@ function UserMenu({ me }: { me: Me }) {
   return (
     <div className="relative" ref={ref}>
       <button onClick={() => setOpen((v) => !v)} aria-label="Account menu" aria-haspopup="true" aria-expanded={open}
-        className={`stage-press focus-ring flex h-11 items-center gap-2 rounded-md px-1.5 md:h-9 ${open ? "bg-[var(--frame-active)]" : "hover:bg-[var(--frame-hover)]"}`}>
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-sky-800 text-[11px] font-semibold text-white">{initials}</span>
+        className={`stage-press focus-ring flex h-11 items-center gap-2 rounded-lg px-1.5 md:h-9 lg:h-12 lg:gap-2.5 ${open ? "bg-[var(--frame-active)]" : "hover:bg-[var(--frame-hover)]"}`}>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-800 text-[12px] font-semibold text-white lg:h-10 lg:w-10 lg:text-[14px]">{initials}</span>
         <span className="hidden max-w-[160px] text-left leading-tight lg:block">
-          <span className="block truncate text-[13px] font-medium text-[var(--frame-ink)]">{me.name || "Account"}</span>
-          <span className="block text-[12px] text-[var(--frame-muted)]">Learner</span>
+          <span className="block truncate text-[15px] font-medium text-[var(--frame-ink)]">{me.name || "Account"}</span>
+          <span className="block text-[13px] text-[var(--frame-muted)]">Learner</span>
         </span>
         <Icon name="chevronDown" size={14} className={`text-[var(--frame-muted)] transition-transform duration-150 max-lg:hidden ${open ? "rotate-180" : ""}`} />
       </button>
@@ -144,6 +145,7 @@ function UserMenu({ me }: { me: Me }) {
 /**
  * What the bar is for on every page but the dashboard and the desk (which already show it): one click back to the
  * step the learner is on. It replaces the programme name, which said the same thing on every page.
+ * Under 900px it has room for the task's code and the arrow only; a title cut to a few letters says nothing.
  */
 function Resume() {
   const { data } = useCachedQuery("record", getRecord);
@@ -151,11 +153,12 @@ function Resume() {
   if (!next) return null;
   const c = next.chapter;
   return (
-    <Link href={next.href} title="Go to your next step" className="stage-press focus-ring hidden min-w-0 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] no-underline hover:bg-[var(--frame-hover)] md:flex">
-      <span className="shrink-0 text-[var(--frame-muted)]">Next</span>
-      {c.taskId && <span className="shrink-0 font-mono text-[12px] font-medium text-sky-800">{c.taskId}</span>}
-      <span className="truncate font-medium text-[var(--frame-ink)]">{c.taskTitle ?? c.title}</span>
-      <span className="shrink-0 text-[var(--frame-muted)] max-lg:hidden">{next.label}</span>
+    <Link href={next.href} title="Go to your next step" data-bar-next className="stage-press focus-ring hidden min-w-0 shrink-[4] items-center max-[899px]:shrink-0 xl:min-w-[235px] gap-3 rounded-lg border border-[var(--frame-hair)] bg-white py-1 pl-3.5 pr-1.5 no-underline hover:border-[#9fb4ea] md:flex">
+      <span className="min-w-0 leading-tight">
+        <span className="flex items-baseline gap-1.5 text-[12px] text-[var(--frame-muted)] lg:text-[13px]">Next{c.taskId && <span className="font-mono font-medium text-sky-800">{c.taskId}</span>}<span className="truncate max-[899px]:hidden">{next.label}</span></span>
+        <span className="block truncate text-[13px] font-medium text-[var(--frame-ink)] max-[899px]:sr-only lg:max-w-[380px] lg:text-[15px] xl:max-w-[520px]">{c.taskTitle ?? c.title}</span>
+      </span>
+      <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[var(--accent)] text-white lg:h-9 lg:w-9"><Icon name="chevronRight" size={18} strokeWidth={2.2} /></span>
     </Link>
   );
 }
@@ -185,18 +188,18 @@ function Where({ onDesk }: { onDesk: boolean }) {
   const tier = TIERS[ofWeek[0]?.tier ?? (week && week > 4 ? "soc101" : next.tier)];
   if (!tier) return null;
   return (
-    <div data-bar-tier className="hidden shrink-0 items-center gap-2.5 pl-2 pr-1 md:flex">
-        <span aria-hidden className="grid h-8 w-8 place-items-center rounded-md border border-[var(--frame-hair)] bg-white text-sky-700"><Icon name="shield" size={16} /></span>
+    <div data-bar-tier className="hidden shrink-0 items-center gap-3 pl-1 md:flex">
+        <span aria-hidden className="grid h-9 w-9 place-items-center rounded-lg max-[819px]:hidden bg-[var(--stage)] text-white lg:h-11 lg:w-11"><Icon name="shield" size={20} /></span>
         <span className="leading-tight">
-          <span className="block text-[13px] font-semibold text-[var(--frame-ink)]">{tier.name}</span>
-          <span className="block whitespace-nowrap text-[12px] text-[var(--frame-muted)]">{tier.volume}{week ? <span className="max-lg:hidden">, week {week} of {WEEKS}</span> : null}</span>
+          <span className="block text-[14px] font-semibold text-[var(--frame-ink)] lg:text-[17px]">{tier.name}</span>
+          <span className="block whitespace-nowrap text-[12px] text-[var(--frame-muted)] lg:text-[14px]">{tier.volume}{week ? <span className="max-lg:hidden">, week {week} of {WEEKS}</span> : null}</span>
         </span>
       </div>
   );
 }
 
 /**
- * The signed-in frame: the menu on the left, one 56px bar across the top (`--hdr-h` in globals.css), the page below.
+ * The signed-in frame: the menu on the left, one bar across the top (`--hdr-h` in globals.css: 56px, 72px on desktop), the page below.
  */
 export function AppShell({ me, children }: { me: Me; children: React.ReactNode }) {
   const pathname = usePathname();
@@ -244,7 +247,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
       {mobileOpen && <div onClick={() => setOpenOn(null)} aria-hidden="true" className="fixed inset-0 z-40 bg-[#141f42]/35 md:hidden print:hidden" />}
       <Sidebar collapsed={collapsed} setCollapsed={setCollapsed} mobileOpen={mobileOpen} closeMobile={() => setOpenOn(null)} />
       <div className="flex min-w-0 flex-1 flex-col print:block">
-        <header className="frame relative z-[35] flex h-14 shrink-0 items-center gap-2 px-2 md:px-4 md:pl-2 print:hidden">
+        <header className="frame relative z-[35] flex h-[var(--hdr-h)] shrink-0 items-center gap-1 px-2 md:gap-3 md:px-5 md:pl-3 print:hidden">
           <button onClick={() => setOpenOn(pathname)} aria-label="Open menu" className={`${iconBtn} md:hidden`}>
             <Icon name="menu" size={20} />
           </button>
@@ -253,7 +256,7 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
           <YourClientsBar />
           {!onDesk && pathname !== "/app" && <Resume />}
           <div className="flex-1" />
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1 md:gap-2">
             <ProgramProgress />
             <UpNext />
             <UserMenu me={me} />

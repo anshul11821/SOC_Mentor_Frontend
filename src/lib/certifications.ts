@@ -28,9 +28,9 @@ export const DISCLAIMER =
 export const FACTS_NOTE =
   "This page gives no exam prices, question counts, pass marks or validity periods. They change, and we cannot check them for you. Read them on the issuer's own page before you plan or pay.";
 
-/** Consistent with the programme's own career chapter, V0-C08. */
+/** Consistent with the programme's own career chapter, V0-C08 (task T4.2). */
 export const EVIDENCE_NOTE =
-  "The programme's career chapter (V0-C08) makes one point about certificates: at entry level most applicants list one, so a certificate alone does not set you apart. Work you can show does. Treat a certification as one line on the CV beside your task work, not instead of it.";
+  "The programme's career chapter (T4.2, How to Get the First Job) makes one point about certificates: at entry level most applicants list one, so a certificate alone does not set you apart. Work you can show does. Treat a certification as one line on the CV beside your task work, not instead of it.";
 
 export const CERTIFICATIONS: Certification[] = [
   {

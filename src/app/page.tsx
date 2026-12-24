@@ -211,8 +211,7 @@ function Programme() {
       <InView className={`${WRAP} ${PAD}`}>
         <h2 className={H2}>{WEEKS} weeks, two tiers</h2>
         <p className={LEAD}>
-          {TOTAL_CHAPTERS} chapters: the bridge, then triage. These are the real chapter titles, in the weeks the plan puts them. SOC 101
-          also has two extra practice tasks on AI threats. They are optional and do not count towards the certificate.
+          {TOTAL_CHAPTERS} chapters: the bridge, then triage. These are the real chapter titles, in the weeks the plan puts them.
         </p>
 
         {/* The plan to scale: a block per week, as tall as that week's task steps, and each goes to its week below. */}
@@ -441,7 +440,7 @@ function FinalCta() {
         <HeroField mode="close" />
         <div aria-hidden className={css.heroShade} />
         <div className={`${WRAP} relative py-20 md:py-28 lg:py-36`}>
-          <p className="font-mono text-[13px] text-[#8b98b0]">ALR-2101, CT-BKP-02, 03:41:09Z</p>
+          <p className="font-mono text-[13px] text-[#8b98b0]">ALR-2101, BER-BKP-02, 03:41:09Z</p>
           <h2 id="cta-title" className={`${css.display} ${css.stand} mt-4 text-[36px] font-bold leading-[1.02] tracking-[-0.03em] text-white md:text-[60px]`}>Open your first alert</h2>
           <p className="mt-4 max-w-[48ch] text-[17px] leading-[1.6] text-[#b9c3d6]">
             Create an account and start chapter one of SOC 100. It is free, and you can delete the account whenever you like.

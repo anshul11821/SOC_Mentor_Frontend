@@ -21,7 +21,7 @@ import { PreparedFor } from "./prepared-for";
 const GRIP = 96;
 const STEP = 24;
 
-export function FloatWindow({ title, eyebrow, onClose, children, index = 0, front, onFront, width = 600, height = 480, side = "left", beside }: { title: string; eyebrow?: string; onClose: () => void; children: ReactNode; /** Its place in the stack, so new windows cascade. */ index?: number; /** Drawn over the other windows. */ front?: boolean; /** Touched or focused: asks to be on top. */ onFront?: () => void; /** Its opening width and height, capped at the screen. */ width?: number; /** "auto": as tall as what it holds, up to the screen. */ height?: number | "auto"; /** The edge it opens at: help opens on the right, clear of the evidence. */ side?: "left" | "right"; /** A step is open: on a wide screen the window opens over the evidence, clear of the step panel on the right; "centre": the step has no evidence, so its panel is 640px in the middle and the window keeps to the strip left of it. */ beside?: boolean | "centre" }) {
+export function FloatWindow({ title, eyebrow, onClose, children, index = 0, front, onFront, width = 600, height = 480, side = "left", beside, cover }: { title: string; eyebrow?: string; onClose: () => void; children: ReactNode; /** Its place in the stack, so new windows cascade. */ index?: number; /** Drawn over the other windows. */ front?: boolean; /** Touched or focused: asks to be on top. */ onFront?: () => void; /** Its opening width and height, capped at the screen. */ width?: number; /** "auto": as tall as what it holds, up to the screen. */ height?: number | "auto"; /** The edge it opens at: help opens on the right, clear of the evidence. */ side?: "left" | "right"; /** A step is open: on a wide screen the window opens over the evidence, clear of the step panel on the right; "centre": the step has no evidence, so its panel is 640px in the middle and the window keeps to the strip left of it. */ beside?: boolean | "centre"; /** A window that needs the room: it opens over what opened it. */ cover?: boolean }) {
   const ref = useRef<HTMLElement>(null);
   // Where the window has been moved to, in the page's own (zoomed) pixels; null until moved.
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
@@ -55,7 +55,7 @@ export function FloatWindow({ title, eyebrow, onClose, children, index = 0, fron
   // right corner, which covers least; one opened from the step stays where the cascade put it.
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el || phone || !avoid) return;
+    if (!el || phone || !avoid || cover) return;
     // Its own box is read from the layout, not the screen: it is still scaled down by its opening transition here.
     const zoom = +getComputedStyle(el).getPropertyValue("--app-zoom") || 1;
     const box = (r: DOMRect) => ({ l: r.left / zoom, t: r.top / zoom, r: r.right / zoom, b: r.bottom / zoom });

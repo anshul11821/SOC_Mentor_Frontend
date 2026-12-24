@@ -37,7 +37,7 @@ const S = {
   tickets: { label: "Write tickets and escalation notes", chapters: ["V1-C13"] },
   tenants: { label: "Work alerts for several clients at once", chapters: ["V1-C14"] },
   handover: { label: "Write a shift handover and work a shift pattern", chapters: ["V1-C15"] },
-  // The AI skills. V0-C07 checks an AI summary against its raw event; V1-C06A and V1-C11A are the extra practice tasks.
+  // The AI skills. V0-C07 checks an AI summary against its raw event; V1-C06A and V1-C11A are the two tasks on AI threats.
   aiOutput: { label: "Check AI triage output against the raw evidence", chapters: ["V0-C07", "V1-C11A"] },
   aiAttacks: { label: "Triage AI-enabled attacks", chapters: ["V1-C06A", "V1-C11A"] },
   // Listed by employers, not taught here. They count in the total, so the match figure is not flattered.

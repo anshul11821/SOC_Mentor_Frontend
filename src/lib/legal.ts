@@ -36,8 +36,8 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3
 /** The site's name as the pages print it: the host of SITE_URL. */
 export const SITE = SITE_URL.replace(/^https?:\/\//, "");
 
-/** Contact addresses: grcmentor.ai's mailbox (owner, 24 Dec 2026) until SOC Mentor has one of its own. */
-export const CONTACT = { support: "info@grcmentor.ai" as string | null, privacy: "info@grcmentor.ai" as string | null } as const;
+/** Contact addresses (owner, 24 Dec 2026): SOC Mentor's own mailbox. */
+export const CONTACT = { support: "info@socmentor.ai" as string | null, privacy: "info@socmentor.ai" as string | null } as const;
 
 /** Shown on every legal page. Change it whenever a page's substance changes. */
 export const LAST_UPDATED = "24 December 2026";
