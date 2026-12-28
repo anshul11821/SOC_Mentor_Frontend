@@ -53,7 +53,7 @@ export function CertificateSheet({ passed, ...p }: CertSheetProps) {
   // A long name steps down rather than pushing the statement off the sheet.
   const size = p.name.length > 34 ? 46 : p.name.length > 22 ? 54 : 68;
   return (
-    <div className="cert-sheet relative overflow-hidden bg-white [print-color-adjust:exact]" style={{ width: 1000, height: 707, color: "#1b2c66", backgroundImage: "radial-gradient(ellipse at 78% 42%, #edf2ff, #fbfcff 62%)" }}>
+    <div data-paper className="cert-sheet relative overflow-hidden bg-white [print-color-adjust:exact]" style={{ width: 1000, height: 707, color: "#1b2c66", backgroundImage: "radial-gradient(ellipse at 78% 42%, #edf2ff, #fbfcff 62%)" }}>
       <Frame />
       {preview && <p className="font-display absolute left-0 top-[272px] w-full -rotate-[24deg] text-center text-[176px] font-semibold leading-none tracking-[0.04em] text-[#3d63d9] opacity-[0.09]">PREVIEW</p>}
       {/* Inside the woven rule: the rosette runs under it and is cut there. */}

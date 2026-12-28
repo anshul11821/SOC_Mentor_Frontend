@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { countAt } from "@/lib/count";
 import { Icon } from "@/components/ui/icon";
 import ATTACK from "@/lib/attack-ref.json";
 import { defang, toUtc } from "@/lib/desk-helpers";
@@ -38,9 +39,8 @@ function Count({ to }: { to: number }) {
       io.disconnect();
       const t0 = performance.now();
       const tick = (now: number) => {
-        const k = Math.min(1, (now - t0) / 700);
-        el.textContent = String(Math.round(to * (1 - (1 - k) ** 3)));
-        if (k < 1) raf = requestAnimationFrame(tick);
+        el.textContent = String(countAt(to, now - t0, 700));
+        if (now - t0 < 700) raf = requestAnimationFrame(tick);
       };
       raf = requestAnimationFrame(tick);
     });
@@ -127,7 +127,7 @@ export function DeskBento({ wrap, h2 }: { wrap: string; h2: string }) {
             <div className="flex flex-wrap items-start gap-x-8 gap-y-5">
               <ul className="grid grid-cols-3 rounded-lg max-sm:w-full sm:flex sm:max-w-full sm:overflow-x-auto border border-[#2a3a5c] bg-[#070c18] p-1">
                 {CELLS.map((c) => (
-                  <li key={c.k} className={`relative grid shrink-0 justify-items-center sm:w-[76px] gap-1 rounded-md px-1 py-2.5 text-[12px] ${c.k === "queue" ? "bg-[#1a2540] text-white" : "text-[#a9b4c8]"}`}>
+                  <li key={c.k} className={`relative grid shrink-0 justify-items-center sm:min-w-[76px] sm:px-1.5 gap-1 rounded-md px-1 py-2.5 text-[12px] ${c.k === "queue" ? "bg-[#1a2540] text-white" : "text-[#a9b4c8]"}`}>
                     <Icon name={c.icon as Parameters<typeof Icon>[0]["name"]} size={18} strokeWidth={1.7} />
                     <span className="whitespace-nowrap">{c.label}</span>
                     {DOTS.includes(c.k) && <span aria-label="the step in hand reads from here" role="img" className="absolute left-[calc(50%+7px)] top-[7px] h-[7px] w-[7px] rounded-full bg-amber-400 ring-2 ring-[#070c18]" />}
@@ -177,9 +177,9 @@ export function DeskBento({ wrap, h2 }: { wrap: string; h2: string }) {
               <span className={`${css.grow} flex-1 rounded-r-sm bg-[#9db6f3]`} />
               <span className="absolute -bottom-1.5 -top-1.5 w-0.5 bg-amber-300" style={{ left: `${(PASS / MAX) * 100}%` }} />
             </div>
-            <dl className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-y-1.5 font-mono text-[13px] text-[#a9b4c8]">
+            <dl className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-y-1.5 [&_dd]:text-right font-mono text-[13px] text-[#a9b4c8]">
               <dt>Steps</dt><dd className="text-white">{STEPS}</dd>
-              <dt>Inbox reply</dt><dd className="text-white">{INBOX}</dd>
+              <dt>Mail reply</dt><dd className="text-white">{INBOX}</dd>
               <dt className="text-amber-300">Pass at</dt><dd className="text-amber-300">{PASS}</dd>
             </dl>
           </Cell>

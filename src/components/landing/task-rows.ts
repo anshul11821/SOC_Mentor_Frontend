@@ -9,7 +9,7 @@ export const ROWS: [number, string, number, number, string][] = [
   [4, "Write", 20, 1, "Move 4 on ALR-2101. Write the hypothesis pair: one sentence that begins \"True if\" and one that begins \"False if\"."],
   [5, "Choose one", 8, 1, "Move 5 on ALR-2101. Which line of the handover is the prior that bears on this alert?"],
   [6, "Choose one", 6, 1, "Move 6 on ALR-2101. How long do you give it before you escalate or close?"],
-  [7, "Verdict", 8, 2, "Now investigate ALR-2101 with the evidence below. Choose the verdict, say whether you would escalate, and tick every ATT&CK technique the events show being used against the company, or none if they show none."],
+  [7, "Verdict", 8, 2, "Now investigate ALR-2101 with the evidence below. Choose the verdict and say whether you would escalate. Tick the techniques the evidence shows, whatever your verdict; choose none only when the activity matches no technique."],
   [8, "Verdict", 9, 2, "Now ALR-2102. Run the ritual on your own, then give your first-impression verdict."],
   [9, "Verdict", 9, 2, "Now ALR-2103. Run the ritual on your own, then give your first-impression verdict."],
   [10, "Write", 16, 3, "Pick the one alert (ALR-2101, ALR-2102 or ALR-2103) where the title and the fields disagreed most."],

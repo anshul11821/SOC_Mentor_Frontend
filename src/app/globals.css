@@ -1,6 +1,7 @@
 @import "tailwindcss";
+@import "./dark.css"; /* the signed-in platform's dark theme */
 
-/* grcmentor is a light-only product surface (all mockups use the #f5f6f9 canvas). */
+/* The light page. Dark is dark.css, on /app only. */
 :root {
   --background: #f5f6f9;
   --foreground: #0d1526;
@@ -76,21 +77,8 @@
     zoom: 0.81;
   }
 }
-/* 2026-10-13: a step smaller again on desktop, graded by width so a small laptop never drops
-   body text below legibility: 1024–1279 → 81%, 1280–1535 → 76%, 1536+ → 73% (90% of the 81% the
-   app was judged at on a 1536px screen). Below 1024px nothing is scaled. */
-@media screen and (min-width: 80rem) {
-  :root {
-    --app-zoom: 0.76;
-    zoom: 0.76;
-  }
-}
-@media screen and (min-width: 96rem) {
-  :root {
-    --app-zoom: 0.73;
-    zoom: 0.73;
-  }
-}
+/* 28 Dec 2026 (owner: "back to 100%"): the further 10% taken off on 13 Oct (76% from 1280px, 73% from 1536px) is undone,
+   so every desktop width is drawn at the 81% above. A true 100% is what read as "zoomed in" on 21 Dec. */
 
 /* Viewport units are the one thing `zoom` leaves alone: `100vh` stays the real viewport and is
    then painted 10% smaller, so anything sized *to* the viewport lands short — a dead strip down
@@ -548,12 +536,11 @@ body {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* the one curve. 150ms press and colour, 180ms menus and pages, 700ms draw-once */
 }
 
-/* Archivo, set a little wide: page titles, the wordmark and the lead card's title. Never labels, buttons or data.
+/* Saira: page titles, the wordmark and the lead card's title. Never labels, buttons or data.
    The face is loaded by components/landing/display-font.ts and put on the frame's root (app-shell, auth layout);
    anywhere else this falls back to the body face. */
 @utility font-display {
   font-family: var(--font-display), var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
-  font-stretch: 112%;
 }
 
 /* The one dark surface. Deep cobalt with a soft light from the top. Text selection, scrollbars and the focus ring are

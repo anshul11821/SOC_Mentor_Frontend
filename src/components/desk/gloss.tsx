@@ -76,7 +76,7 @@ function GlossTip({ entry, children }: { entry: GEntry; children: ReactNode }) {
         >
           <p className="font-semibold">{entry.name}</p>
           <p className="mt-1 text-slate-700">{entry.def}</p>
-          <p className="mt-1.5 text-[12px] text-slate-500">All terms: Learn › Glossary</p>
+          <p className="mt-1.5 text-[12px] text-slate-500">All terms: Runbooks › Glossary</p>
         </div>,
         document.body,
       )}

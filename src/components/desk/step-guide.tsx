@@ -253,7 +253,7 @@ export function StepGuide({ ch, step: s, answered, onClose }: {
   const tool = on.startsWith("tool:") ? placeOf(on.slice(5) as SourceKey) : null;
   const title = block !== null && s.data?.[block] ? blockTitle(s.data[block]) : "";
   // The window a card's place opens in, and the key that closes it again (desk-context.tsx).
-  const place = rich && reading !== null ? { win: ch.title, key: "read", cell: "learn", row: "Chapter reading", path: "`Learn`, then `Chapter reading`" }
+  const place = rich && reading !== null ? { win: ch.title, key: "read", cell: "learn", row: "Chapter reading", path: "`Runbooks`, then `Chapter reading`" }
     : rich && tool ? { win: tool.tool.name, key: tool.tool.win ?? "", cell: tool.cell.k, row: tool.tool.name, path: tool.cell.direct ? `\`${tool.cell.label}\`` : `\`${tool.cell.label}\`, then \`${tool.tool.name}\`` } : null;
 
   /** What the card is about, where it is on screen now. */
@@ -511,7 +511,7 @@ export function StepGuide({ ch, step: s, answered, onClose }: {
                     {done && <p className="m-0 mt-1"><b className="font-semibold">It is done when: </b><Rich text={done} /></p>}
                   </div>
                 )}
-                {reading !== null && !rich && <p className="m-0 mt-2 text-[13px] leading-[1.5] text-slate-600">Open it from the toolbar: Learn › Chapter reading › <span className="font-medium text-slate-900">{reading}</span></p>}
+                {reading !== null && !rich && <p className="m-0 mt-2 text-[13px] leading-[1.5] text-slate-600">Open it from the toolbar: Runbooks › Chapter reading › <span className="font-medium text-slate-900">{reading}</span></p>}
                 {place && opened.includes(at) && <p className="m-0 mt-2 text-[13px] leading-[1.5] text-slate-600"><Rich text={`\`Next\` puts this window away. It is always in the toolbar: ${place.path}.`} /></p>}
                 {c.k === "try" && how?.try && <TryIt t={how.try} done={tried} onDone={() => setTried(true)} />}
               </Fragment>

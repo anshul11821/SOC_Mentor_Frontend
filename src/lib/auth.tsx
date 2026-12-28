@@ -85,8 +85,8 @@ export const authApi = {
 export function passwordRules(v: string, min = 10) {
   return [
     { ok: v.length >= min && v.length <= 200, label: `At least ${min} characters` },
-    { ok: /[A-Z]/.test(v) && /[a-z]/.test(v), label: "Upper and lowercase letters" },
-    { ok: /\d/.test(v), label: "At least one number" },
+    { ok: /[A-Z]/.test(v) && /[a-z]/.test(v), label: "An upper-case and a lower-case letter" },
+    { ok: /\d/.test(v), label: "At least one digit" },
     { ok: /[^A-Za-z0-9]/.test(v), label: "At least one symbol" },
   ];
 }

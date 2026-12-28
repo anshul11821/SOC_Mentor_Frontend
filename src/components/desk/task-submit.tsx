@@ -22,6 +22,29 @@ export const autoFail = (ch: ChapterOut["chapter"]) => {
 /** The pass rule, the same before sealing and after: the mark, and the automatic fail only on a task that has one. */
 const passRule = ({ chapter: ch, lab }: ChapterOut) => `${Math.ceil((lab.passMark * lab.max) / 100)} or more.${autoFail(ch)}`;
 
+/** The chapter whose task asks for a portfolio (T4.2): the learner's own written answers are offered as a file. */
+const WRITE_UP = "V0-C08";
+
+/** The written answers as Markdown: each step's question, then the learner's words. No marks and nothing from the key. */
+export function writeUpText({ chapter: ch, results }: ChapterOut, code: string): string {
+  const parts = ch.lab.steps.flatMap((s) => {
+    const said = s.kind === "write" ? results[s.n]?.detail.answer : undefined;
+    return typeof said === "string" && said.trim() ? [`## Step ${s.n}: ${s.t}\n\n${said.trim()}`] : [];
+  });
+  return parts.length ? `# ${code}: ${ch.task?.title ?? ch.title}\n\n${parts.join("\n\n")}\n` : "";
+}
+
+function WriteUp({ data, code, className }: { data: ChapterOut; code: string; className: string }) {
+  const text = data.chapter.id === WRITE_UP ? writeUpText(data, code) : "";
+  if (!text) return null;
+  const save = () => {
+    const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
+    Object.assign(document.createElement("a"), { href: url, download: `${code}-write-up.md` }).click();
+    URL.revokeObjectURL(url);
+  };
+  return <button type="button" data-write-up onClick={save} className={className}>Download my write-up</button>;
+}
+
 /** "This seals your work. Continue?": takes the place of the button just pressed. Amber, because it cannot be undone. */
 function ConfirmBar({ message, yes, busy, onYes, onNo }: { message: string; yes: string; busy: boolean; onYes: () => void; onNo: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -86,7 +109,7 @@ export function Submit({ data, onStep, onChapter }: { data: ChapterOut; onStep: 
           {why && (
             <p data-submit-why className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] text-slate-700">
               <span>{why}</span>
-              {why.includes(REPLY_FIRST) && <button type="button" onClick={() => openWin("inbox")} className="focus-ring rounded font-medium text-sky-700 underline underline-offset-2">Open the Inbox</button>}
+              {why.includes(REPLY_FIRST) && <button type="button" onClick={() => openWin("inbox")} className="focus-ring rounded font-medium text-sky-700 underline underline-offset-2">Open Mail</button>}
               {left > 0 && !why.includes(REPLY_FIRST) && <button type="button" onClick={() => onStep(lab.done ? first : 0)} className="focus-ring rounded font-medium text-sky-700 underline underline-offset-2">{lab.done ? `Open step ${first}` : "Read the chapter"}</button>}
             </p>
           )}
@@ -96,7 +119,8 @@ export function Submit({ data, onStep, onChapter }: { data: ChapterOut; onStep: 
             This task produces: {subs.map((x, i) => <span key={x.code}>{i > 0 && ", "}<span className="font-mono text-[12px] font-medium text-slate-900">{x.code}</span> {x.name}</span>)}. {subs.length === 1 ? "It is" : "They are"} put together from your answers; there is nothing to upload.
           </p>
         )}
-        <p data-seal-rule className="m-0 text-[13px] leading-[1.5] text-slate-600">Submitting seals this task and releases your score out of {lab.max}{msgPts > 0 ? `: ${lab.max - msgPts} from the steps, ${msgPts} from your Inbox reply` : ""}. You pass at {passRule(data)}</p>
+        <WriteUp data={data} code={code} className="desk-btn desk-btn-secondary focus-ring justify-self-start max-sm:justify-self-stretch" />
+        <p data-seal-rule className="m-0 text-[13px] leading-[1.5] text-slate-600">Submitting seals this task and releases your score out of {lab.max}{msgPts > 0 ? `: ${lab.max - msgPts} from the steps, ${msgPts} from your Mail reply` : ""}. You pass at {passRule(data)}</p>
         {error && <p role="alert" className="m-0 text-[14px] text-amber-800">{error}</p>}
       </div>
       {sure ? (
@@ -269,6 +293,7 @@ function Sealed({ now, data, code, mine, onStep, onChapter }: { now: boolean; da
               {weekDone && nextWeek !== week ? `Start week ${nextWeek}` : `Open ${taskCode(nextRow)}`}
             </button>
           )}
+          <WriteUp data={data} code={code} className="desk-btn desk-btn-secondary focus-ring" />
           <button type="button" disabled={busy} onClick={again} className="desk-btn desk-btn-secondary focus-ring disabled:opacity-50">Start the {noun} again</button>
           <Link href="/app/submissions" className="focus-ring rounded text-[13px] font-medium text-sky-700 underline underline-offset-2">See it on My Submissions</Link>
           {ch.task && <Link href="/app/cv" className="focus-ring rounded text-[13px] font-medium text-sky-700 underline underline-offset-2">See your CV</Link>}

@@ -21,7 +21,7 @@ import { GlossaryPage } from "./gloss";
 import { Inbox } from "./inbox";
 import { DeskIntro } from "./desk-intro";
 import { AlertQueue, AttackRef, DefangHelper, FindInEvidence, GuideWindow, MyNotes, MyScores, PlayReading, Playbooks, SourceWindow, TimeHelper } from "./tools";
-import { OTHER, placeOf, type SourceKey } from "@/lib/desk-tools";
+import { OTHER, appOf, placeOf, toolOf, type SourceKey } from "@/lib/desk-tools";
 import { PLAYBOOKS } from "@/lib/playbooks";
 
 /**
@@ -103,37 +103,37 @@ function Reading({ data, at }: { data: ChapterOut; at?: number }) {
 const FREE = ["inbox", "glossary", "guide", "time", "defang", "attackref", "scores", "playbooks", "play"];
 
 /** One floating window of the desk, from its key (desk-context.tsx). A key whose content is not there draws nothing. */
-function deskWindow(key: string, data: ChapterOut | undefined, code: string, ): { title: string; eyebrow: string; body: React.ReactNode; width?: number; height?: number | "auto"; side?: "right" } | null {
+function deskWindow(key: string, data: ChapterOut | undefined, code: string, tier: string): { title: string; /** The application it belongs to; none for Step help. */ app?: { label: string; icon: string }; eyebrow?: string; body: React.ReactNode; width?: number; height?: number | "auto"; side?: "right" } | null {
   const [kind, a, b] = key.split(":");
   // The windows that belong to no task: they stay open from one task to the next (`FREE`).
-  if (kind === "inbox") return { title: "Inbox", eyebrow: "Messages about your tasks", body: <Inbox />, width: 560, height: 680 };
-  if (kind === "glossary") return { title: "Glossary", eyebrow: "Learn", body: <GlossaryPage />, width: 520 };
-  if (kind === "guide") return { title: "Desk guide", eyebrow: "How the desk works and how a task is marked", body: <GuideWindow key={a} at={a} />, width: 560, height: 680, side: "right" };
-  if (kind === "time") return { title: "Time helper", eyebrow: "Logs", body: <TimeHelper />, width: 400, height: "auto" };
-  if (kind === "defang") return { title: "Defang helper", eyebrow: "Case", body: <DefangHelper />, width: 400, height: "auto" };
-  if (kind === "attackref") return { title: "ATT&CK reference", eyebrow: "Intel", body: <AttackRef />, width: 480, height: 560 };
-  if (kind === "scores") return { title: "My scores", eyebrow: "Home", body: <MyScores />, width: 520, height: "auto" };
-  if (kind === "playbooks") return { title: "Playbooks", eyebrow: "Learn", body: <Playbooks />, width: 460, height: "auto" };
-  if (kind === "play") { const p = PLAYBOOKS.find((x) => x.chapterId === a && x.section === b); return p ? { title: p.name, eyebrow: `Playbooks, ${b}`, body: <PlayReading key={key} id={a} section={b} />, width: 680, height: 600 } : null; }
+  if (kind === "inbox") return { title: "Mail", app: appOf("inbox"), eyebrow: "Messages about your tasks", body: <Inbox />, width: 560, height: 680 };
+  if (kind === "glossary") return { title: "Glossary", app: appOf("learn"), body: <GlossaryPage />, width: 520 };
+  if (kind === "guide") return { title: "Desk guide", app: appOf("help"), eyebrow: "How the desk works and how a task is marked", body: <GuideWindow key={a} at={a} />, width: 560, height: 680, side: "right" };
+  if (kind === "time") return { title: "Time helper", app: appOf("logs"), body: <TimeHelper />, width: 400, height: "auto" };
+  if (kind === "defang") return { title: "Defang helper", app: appOf("case", tier), body: <DefangHelper />, width: 400, height: "auto" };
+  if (kind === "attackref") return { title: "ATT&CK reference", app: appOf("intel"), body: <AttackRef />, width: 480, height: 560 };
+  if (kind === "scores") return { title: "My Submissions", app: appOf("home"), body: <MyScores />, width: 520, height: "auto" };
+  if (kind === "playbooks") return { title: "Playbooks", app: appOf("learn"), body: <Playbooks />, width: 460, height: "auto" };
+  if (kind === "play") { const p = PLAYBOOKS.find((x) => x.chapterId === a && x.section === b); return p ? { title: p.name, app: appOf("learn"), eyebrow: `Playbooks, ${b}`, body: <PlayReading key={key} id={a} section={b} />, width: 680, height: 600 } : null; }
   if (!data) return null;
   // What belongs to the task in hand. The evidence tools draw nothing on a locked task: it has no evidence to show.
-  if (kind === "notes") return { title: "My notes", eyebrow: `${code}, your own scratchpad`, body: <MyNotes key={data.chapter.id} />, width: 400, height: 360 };
-  if (kind === "find") return { title: "Find in evidence", eyebrow: `${code}, Logs`, body: <FindInEvidence />, width: 560, height: 560 };
+  if (kind === "notes") return { title: "My notes", app: appOf("case", tier), eyebrow: `${code}, your own scratchpad`, body: <MyNotes key={data.chapter.id} />, width: 400, height: 360 };
+  if (kind === "find") return { title: "Find in evidence", app: appOf("logs"), eyebrow: code, body: <FindInEvidence />, width: 560, height: 560 };
   if (kind === "src") {
     const p = a === "other" ? { cell: placeOf("other").cell, tool: OTHER } : placeOf(a as SourceKey);
     if (p.tool.src !== a) return null;
     // The Client file's second line is the tenant: whose rules these are.
-    return { title: p.tool.name, eyebrow: a === "client" && data.chapter.tenant ? data.chapter.tenant : `${code}, ${p.cell.label}`, body: a === "alerts" ? <AlertQueue /> : <SourceWindow key={a} tool={a as SourceKey} />, width: a === "alerts" && matchMedia("(max-width: 1099px)").matches ? 560 : 820, height: 520 };
+    return { title: p.tool.name, app: appOf(p.cell.k, tier), eyebrow: a === "client" && data.chapter.tenant ? data.chapter.tenant : code, body: a === "alerts" ? <AlertQueue /> : <SourceWindow key={a} tool={a as SourceKey} />, width: a === "alerts" && matchMedia("(max-width: 1099px)").matches ? 560 : 820, height: 520 };
   }
   const ch = data.chapter;
   // A locked task keeps its reading and nothing else.
   if (data.open === false && kind !== "read") return null;
-  if (kind === "read") return { title: ch.title, eyebrow: `${code}, chapter reading`, body: <Reading data={data} at={a === undefined ? undefined : +a} />, width: 680, height: 600 };
+  if (kind === "read") return { title: ch.title, app: appOf("learn"), eyebrow: `${code}, chapter reading`, body: <Reading data={data} at={a === undefined ? undefined : +a} />, width: 680, height: 600 };
   const s = ch.lab.steps[+a - 1];
   if (!s || (s.n > data.lab.done + 1 && !data.lab.browse)) return null;
   if (kind === "help") return hasHelp(s) ? { title: "Step help", eyebrow: `${code}, step ${s.n} of ${ch.lab.steps.length}`, body: <StepHelp key={s.n} ch={ch} s={s} />, width: 460, height: "auto", side: "right" } : null; // at the right with no step open; beside a step FloatWindow keeps it left, clear of the panel
   const block = s.data?.[+b];
-  return kind === "ev" && block ? { title: blockTitle(block), eyebrow: `Evidence, ${code} step ${s.n}`, body: <EvidencePane b={block} />, width: winWidth(block) } : null;
+  return kind === "ev" && block ? { title: blockTitle(block), app: appOf(placeOf(toolOf(ch.id, blockTitle(block), block)).cell.k, tier), eyebrow: `Evidence, ${code} step ${s.n}`, body: <EvidencePane b={block} />, width: winWidth(block) } : null;
 }
 
 function DeskLoaded({ rec, initial }: { rec: LearnerRecord; initial?: string[] }) {
@@ -261,7 +261,14 @@ function DeskLoaded({ rec, initial }: { rec: LearnerRecord; initial?: string[] }
   const queue = queues.find((q) => q.id === queueId);
   const week = weekView ?? queue?.week ?? (checkId === "SIEM" ? LOOK_WEEK : checkId ? checkWeek(checkId) : progWeek(chapter.tier, chapter.week));
   const today = currentWeek(rec.startedAt);
-  const calendar = today > WEEKS ? `the ${WEEKS} planned weeks have passed` : today !== week ? `calendar week ${today}` : "";
+  // The top bar (app-shell.tsx) says the same week as this header: a check, queue or SIEM address names none.
+  useEffect(() => {
+    document.documentElement.dataset.weekInView = String(week);
+    window.dispatchEvent(new Event("desk:where"));
+    return () => { delete document.documentElement.dataset.weekInView; };
+  }, [week]);
+  // Which week today is in is marked on the strip (a dot) and on the week's page: a second week number here read as a contradiction.
+  const calendar = today > WEEKS ? "the planned weeks have passed" : "";
   const data = chapters[chapterId];
   const code = taskCode({ taskId: rows[chapterId]?.taskId ?? chapter.taskId ?? data?.chapter.task?.id, n: chapter.n });
   // The step in hand: the one open in the step window, else the task sheet's open row, else the task's next step.
@@ -286,8 +293,8 @@ function DeskLoaded({ rec, initial }: { rec: LearnerRecord; initial?: string[] }
             <span aria-hidden className="row-span-2 grid h-8 w-8 place-items-center rounded-md bg-[#dfe8fd] text-sky-800"><Icon name="desk" size={16} /></span>
             <p className="m-0 self-end text-[13px] font-semibold leading-tight text-[var(--frame-ink)]">Working Desk</p>
             <p className="m-0 self-start truncate text-[12px] leading-tight tabular-nums text-[#586688]">
-              <span data-desk-week>Week {week}{weekView ? "" : ` · ${queue ? queue.id : checkId ? (checkId.startsWith("SOC") ? "Exam" : checkId) : code}`}</span>
-              {calendar && <span title="The week your start date puts today in. Dates lock nothing."> · {calendar}</span>}
+              <span data-desk-week>Week {week} of {WEEKS}{weekView ? "" : ` · ${queue ? queue.id : checkId ? (checkId.startsWith("SOC") ? "Exam" : checkId) : code}`}</span>
+              {calendar && <span title="Counted from the day you joined. Dates lock nothing."> · {calendar}</span>}
             </p>
           </div>
           <div className="flex min-w-0 flex-1 border-[var(--frame-hair)] max-md:h-11 max-md:flex-none lg:border-l"><WeekTimeline rec={rec} week={week} onWeek={openWeek} /></div>
@@ -329,9 +336,9 @@ function DeskLoaded({ rec, initial }: { rec: LearnerRecord; initial?: string[] }
       {shown.length > 0 && (
         <div className="pointer-events-none fixed inset-0 z-[66]">
           {shown.map((k, i) => {
-            const w = deskWindow(k, data, code);
+            const w = deskWindow(k, data, code, chapter.tier);
             return w && (
-              <FloatWindow key={k} index={stepOpen && step && hasEv ? i + 2 : i} beside={stepOpen && !!step && (hasEv ? true : "centre")} front={front === k} onFront={() => setFront(k)} title={w.title} eyebrow={w.eyebrow} width={w.width} height={w.height} side={w.side} onClose={() => closeWin(k)}>{w.body}</FloatWindow>
+              <FloatWindow key={k} index={stepOpen && step && hasEv ? i + 2 : i} beside={stepOpen && !!step && (hasEv ? true : "centre")} front={front === k} onFront={() => setFront(k)} title={w.title} app={w.app} eyebrow={w.eyebrow} width={w.width} height={w.height} side={w.side} onClose={() => closeWin(k)}>{w.body}</FloatWindow>
             );
           })}
         </div>

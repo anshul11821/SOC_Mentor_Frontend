@@ -34,15 +34,18 @@ const ok = () => {
 };
 
 /**
- * `inline`: a bar in the page's own flow, for the Working Desk. The desk is a full-height tool with buttons along its
- * foot (the toolbar, Submit) and rows all the way down, so a notice fixed over it always sits on something the learner
- * is about to press. The desk draws the notice itself as its first row, and the fixed one stays away from it.
+ * `inline`: a bar in the page's own flow, for every signed-in page and the sign-in frame. There a notice fixed over the page sits on something
+ * the learner is about to press (the side menu, the desk's toolbar and Submit), so the app frame (app-shell.tsx) and the
+ * Working Desk (desk-app.tsx) draw it as a row of their own, and the fixed one is for the other public pages only.
  */
 export function CookieNotice({ inline }: { inline?: boolean }) {
   // Server render and first paint say "seen", so the notice never flashes for people who already dismissed it.
   const already = useSyncExternalStore(subscribe, seen, () => true);
-  const onDesk = usePathname().startsWith("/app/desk");
-  if (already || (onDesk && !inline)) return null;
+  const path = usePathname();
+  const inApp = /^\/app(\/|$)/.test(path);
+  // The sign-in and sign-up frame draws its own row too: fixed over a phone, the notice covered the terms tick box.
+  const framed = inApp || /^\/(signin|signup|login|forgot-password|complete-profile)(\/|$)/.test(path);
+  if (already || (framed && !inline)) return null;
 
   return (
     // Bottom-left and narrow, so on a phone it sits under the page's content and on desktop it stays clear of
@@ -53,7 +56,7 @@ export function CookieNotice({ inline }: { inline?: boolean }) {
       aria-label="Browser storage notice"
       className={inline
         ? "flex shrink-0 items-center gap-4 border-b border-slate-200 bg-slate-50 px-4 py-2 print:hidden"
-        : "fixed bottom-3 left-3 right-3 z-40 max-sm:[body:has([data-report-launcher])_&]:bottom-[72px] flex items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-[0_12px_32px_-12px_rgba(13,21,38,0.28)] sm:right-auto sm:max-w-[440px] print:hidden"}
+        : "fixed bottom-3 left-3 right-3 z-40 flex items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-[0_12px_32px_-12px_rgba(13,21,38,0.28)] sm:right-auto sm:max-w-[440px] print:hidden"}
     >
       <p className="min-w-0 flex-1 text-[13px] leading-[1.5] text-slate-600">
         We set no cookies. Your browser&apos;s own storage keeps you signed in and remembers your place. No tracking and no ads.{" "}

@@ -61,7 +61,7 @@ export interface Source { /** The toolbar cell. */ section: string; /** The tool
 /** A step's sources as places that exist, named as the toolbar names them: a tool that holds one of the step's evidence blocks, or a section of this chapter's reading. */
 export function sourcesOf(ch: Chapter, s: Step): Source[] {
   return (s.src ?? []).flatMap((x): Source[] => {
-    if (x.k === "read") return [{ section: "Learn", tool: "Chapter reading", id: x.sec, find: x.find }];
+    if (x.k === "read") return [{ section: "Runbooks", tool: "Chapter reading", id: x.sec, find: x.find }];
     const b = s.data?.[x.block];
     if (!b) return [];
     const p = placeOf(toolOf(ch.id, blockTitle(b), b));

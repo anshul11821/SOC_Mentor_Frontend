@@ -15,8 +15,10 @@ import { display } from "@/components/landing/display-font";
 import { DASH_NAV, LEGAL_LINKS, initialsOf } from "./nav";
 import { ProgramProgress } from "./program-progress";
 import { UpNext } from "./up-next";
+import { ThemeToggle } from "./theme";
 import { useCertificates } from "./use-record";
 import { AssistantDock } from "./study-assistant";
+import { CookieNotice } from "@/components/cookie-notice";
 
 export interface Me { email: string; name: string }
 
@@ -110,11 +112,11 @@ function UserMenu({ me }: { me: Me }) {
       <button onClick={() => setOpen((v) => !v)} aria-label="Account menu" aria-haspopup="true" aria-expanded={open}
         className={`stage-press focus-ring flex h-11 items-center gap-2 rounded-lg px-1.5 md:h-9 lg:h-12 lg:gap-2.5 ${open ? "bg-[var(--frame-active)]" : "hover:bg-[var(--frame-hover)]"}`}>
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-800 text-[12px] font-semibold text-white lg:h-10 lg:w-10 lg:text-[14px]">{initials}</span>
-        <span className="hidden max-w-[160px] text-left leading-tight lg:block">
+        <span className="hidden max-w-[160px] text-left leading-tight min-[1400px]:block">
           <span className="block truncate text-[15px] font-medium text-[var(--frame-ink)]">{me.name || "Account"}</span>
           <span className="block text-[13px] text-[var(--frame-muted)]">Learner</span>
         </span>
-        <Icon name="chevronDown" size={14} className={`text-[var(--frame-muted)] transition-transform duration-150 max-lg:hidden ${open ? "rotate-180" : ""}`} />
+        <Icon name="chevronDown" size={14} className={`text-[var(--frame-muted)] transition-transform duration-150 max-[1399px]:hidden ${open ? "rotate-180" : ""}`} />
       </button>
       <DropdownPanel open={open} className="absolute right-0 mt-2 w-[264px]">
         <div className="border-b border-slate-100 px-4 py-3">
@@ -128,6 +130,7 @@ function UserMenu({ me }: { me: Me }) {
               {label}
             </Link>
           ))}
+          <ThemeToggle row className={`${row} text-slate-700 hover:bg-slate-100 hover:text-slate-900 min-[900px]:hidden`} />
           <button onClick={() => signOut("/signin")} className={`${row} text-rose-700 hover:bg-rose-50`}>
             <Icon name="logout" size={16} /> Sign out
           </button>
@@ -177,12 +180,13 @@ const subscribeWhere = (cb: () => void) => {
 function Where({ onDesk }: { onDesk: boolean }) {
   const { data } = useCachedQuery("record", getRecord);
   const hash = useSyncExternalStore(subscribeWhere, () => window.location.hash, () => "");
+  const deskWeek = useSyncExternalStore(subscribeWhere, () => document.documentElement.dataset.weekInView ?? "", () => "");
   if (!data?.chapters.length) return null;
   const next = nextUp(data.chapters)?.chapter ?? data.chapters[data.chapters.length - 1];
   const link = onDesk ? parseDeskLink(hash, data.chapters.map((c) => c.id)) : null;
   // The desk opens on the next task until its address says otherwise.
   const inView = link?.chapter ? data.chapters.find((c) => c.id === link.chapter) : onDesk && !link?.week ? next : undefined;
-  const week = link?.week ?? (inView ? progWeek(inView.tier, inView.week) : null);
+  const week = (onDesk && +deskWeek) || link?.week || (inView ? progWeek(inView.tier, inView.week) : null);
   const ofWeek = week ? data.chapters.filter((c) => progWeek(c.tier, c.week) === week) : [];
   // Weeks 15 and 16 hold a queue item and no chapter: they are SOC 101's.
   const tier = TIERS[ofWeek[0]?.tier ?? (week && week > 4 ? "soc101" : next.tier)];
@@ -259,9 +263,13 @@ export function AppShell({ me, children }: { me: Me; children: React.ReactNode }
           <div className="flex shrink-0 items-center gap-1 md:gap-2">
             <ProgramProgress />
             <UpNext />
+            {/* No room for it beside the rest under 900px: there it is a row of the account menu. */}
+            <span className="max-[899px]:hidden"><ThemeToggle className={iconBtn} /></span>
             <UserMenu me={me} />
           </div>
         </header>
+        {/* The storage notice, until OK: its own row, so it covers nothing. The desk draws its own. */}
+        {!onDesk && <CookieNotice inline />}
         {/* The desk fills the frame and scrolls its own columns. Every other page scrolls here, in its own page-shell. */}
         <main ref={sheet} className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[var(--sheet)] max-md:border-t md:rounded-tl-xl md:border-l md:border-t border-[var(--frame-hair)] print:h-auto print:border-0 print:overflow-visible">{children}</main>
       </div>

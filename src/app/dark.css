@@ -1,0 +1,630 @@
+/* The signed-in platform's dark theme (lib/theme.ts puts data-theme="light" | "dark" on <html>, on /app only). Light is
+   the app as drawn in globals.css. Anything marked data-paper stays as drawn (certificate, CV), and print is untouched
+   (@media screen). Method and ground colours are GRC Mentor's; the accent stays this product's cobalt.
+
+   Top: the tokens and the few rules no utility carries. Below the GENERATED line: every colour utility, recoloured. */
+
+html[data-theme-switching] * {
+  transition: none !important;
+}
+@keyframes themeTurn {
+  from {
+    opacity: 0;
+    transform: rotate(-60deg);
+  }
+}
+.theme-turn {
+  animation: themeTurn 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-turn {
+    animation: none;
+  }
+}
+
+@media screen {
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --background: #0c1229;
+    --foreground: #eaf0ff;
+    --frame: #070b1a;
+    --frame-hover: #101839;
+    --frame-active: #1b2657;
+    --frame-hair: #26336f;
+    --frame-ink: #eaf0ff;
+    --frame-dim: #c2cdee;
+    --frame-muted: #a3afda;
+    --sheet: #0c1229;
+    --accent: #456bdc;
+
+    /* The one deep-cobalt object: on a navy page it has to be the brighter of the two. */
+    --stage: #16265f;
+    --stage-top: #20377f;
+    --stage-raise: #203579;
+    --stage-active: #274089;
+    --stage-well: #0e1838;
+    --stage-hair: #34498f;
+    --stage-edge: #4d66b5;
+    --stage-text: #eaf0ff;
+    --stage-dim: #d3dcf5;
+    --stage-muted: #b7c4e8;
+  }
+  /* Evidence stays the darkest thing on screen, as it is in light. */
+  html[data-theme="dark"] .desk-console {
+    --stage: #070b1a;
+    --stage-top: #0c1229;
+    --stage-raise: #111a3c;
+    --stage-active: #1b2657;
+    --stage-well: #101839;
+    --stage-hair: #26336f;
+    --stage-edge: #44528f;
+  }
+  html[data-theme="dark"] :is(.focus-ring, .desk-btn, .focus-ring-stage, .btn-stage):focus-visible { outline-color: #ffc46b; }
+  html[data-theme="dark"] ::selection {
+    background: #3d63d9;
+    color: #fff;
+  }
+  html[data-theme="dark"] :is(.frame, .desk-scroll) {
+    scrollbar-color: #44528f transparent;
+  }
+  /* A field with no ground of its own sits in its card; the browser's default would be grey. */
+  html[data-theme="dark"] :where(select, option) {
+    background-color: #151e47;
+    color: #eaf0ff;
+  }
+  /* White words on the brighter green are under 4.5:1: the same green a step deeper. */
+  html[data-theme="dark"] .bg-emerald-600.text-white {
+    background-color: #047857;
+  }
+
+  /* Paper keeps its own light ground and ink. */
+  html[data-theme="dark"] [data-paper] {
+    color-scheme: light;
+    color: #0f172a;
+  }
+
+  /* globals.css and desk.css rules with a colour written in */
+  html[data-theme="dark"] .desk-btn-primary { background: #3d63d9; }
+  html[data-theme="dark"] .desk-btn-primary:disabled { background: #26336f; color: #a3afda; }
+  html[data-theme="dark"] .desk-btn-secondary { background: #1b2657; color: #eaf0ff; box-shadow: inset 0 0 0 1px #44528f; }
+  html[data-theme="dark"] .desk-btn-secondary:disabled { color: #a3afda; }
+  html[data-theme="dark"] .float-win { border-color: #34498f; box-shadow: 0 16px 36px -14px rgba(2, 4, 13, 0.8); }
+  html[data-theme="dark"] .float-win thead { background-color: #101839; }
+  html[data-theme="dark"] .float-win thead th { box-shadow: inset 0 -1px 0 #2c3a74; }
+  html[data-theme="dark"] .float-win .desk-console thead th { box-shadow: inset 0 -1px 0 var(--stage-hair); }
+  html[data-theme="dark"] .ws-rows :is([data-guide="table"], [data-guide="register"]) tr:focus-within > td:first-child { box-shadow: inset 2px 0 0 #eaf0ff; }
+  html[data-theme="dark"] .desk-reading :is(h4, strong) { color: #eaf0ff; }
+  html[data-theme="dark"] .desk-reading :is(div.rounded-md.border, th) { border-color: #2c3a74; }
+  html[data-theme="dark"] .desk-reading tbody tr { border-color: #26336f; }
+  html[data-theme="dark"] .desk-reading blockquote { border-color: #3d5cb4; color: #c2cdee; }
+  html[data-theme="dark"] .desk-reading .overflow-x-auto { --edge: #151e47; --cue: rgba(2, 4, 13, 0.8); }
+  html[data-theme="dark"] .desk-reading pre.overflow-x-auto { --edge: #070b1a; --cue: rgba(148, 163, 184, 0.5); }
+  html[data-theme="dark"] .scroll-hint {
+    background:
+      linear-gradient(#151e47 30%, transparent) center top / 100% 28px no-repeat local,
+      linear-gradient(transparent, #151e47 70%) center bottom / 100% 28px no-repeat local,
+      radial-gradient(farthest-side at 50% 0, rgb(2 4 13 / 0.8), transparent) center top / 100% 14px no-repeat scroll,
+      radial-gradient(farthest-side at 50% 100%, rgb(2 4 13 / 0.8), transparent) center bottom / 100% 14px no-repeat scroll;
+  }
+  html[data-theme="dark"] .row-link:active { background-color: #26336f; }
+  @media (hover: hover) and (pointer: fine) {
+    html[data-theme="dark"] .desk-btn-primary:hover:not(:disabled) { background: #4a70e0; }
+    html[data-theme="dark"] .desk-btn-secondary:hover:not(:disabled) { background: #26336f; }
+    html[data-theme="dark"] .row-link:hover { background-color: #1b2657; }
+    html[data-theme="dark"] .row-link:hover .row-title { color: #a9c1ff; }
+  }
+
+  /* Ink on a chip that stays light: the task's code on the stage, and the pale cobalt chip. */
+  html[data-theme="dark"] .bg-white.text-\[var\(--stage\)\] { background-color: #eaf0ff; color: #14235a; }
+  html[data-theme="dark"] .bg-sky-300.text-sky-900 { color: #14235a; }
+
+  /* Colours written as SVG attributes: rings, medals, the queue strip */
+  html[data-theme="dark"] :is([stroke="#dae1eb"], [stroke="#c3cee8"]):where(:not([data-paper] *)) { stroke: #2c3a74; }
+  html[data-theme="dark"] [stroke="#2644a8"]:where(:not([data-paper] *)) { stroke: #7f9ef5; }
+  html[data-theme="dark"] :is([stroke="#cbd5e1"], [stroke="#aab7d6"]):where(:not([data-paper] *)) { stroke: #44528f; }
+  html[data-theme="dark"] [stroke="#586688"]:where(:not([data-paper] *)) { stroke: #a3afda; }
+  html[data-theme="dark"] [fill="#586688"]:where(:not([data-paper] *)) { fill: #a3afda; }
+  html[data-theme="dark"] circle[fill="#fff"][stroke="#cbd5e1"]:where(:not([data-paper] *)) { fill: #101839; }
+  html[data-theme="dark"] [stroke="#64748b"]:where(:not([data-paper] *)) { stroke: #a3afda; }
+  html[data-theme="dark"] [fill="#cbd5e1"]:where(:not([data-paper] *)) { fill: #2c3a74; }
+}
+
+/* GENERATED below this line by scripts/gen-dark.mjs from the compiled utilities: change the script or the hand rules above, then run it again. */
+@media screen {
+@layer utilities {
+html[data-theme="dark"] .btn-stage:where(:not([data-paper], [data-paper] *)) { background: var(--accent); color: #fff; box-shadow: 0 14px 28px -12px #080e28b3, inset 0 1px #ffffff2e; }
+html[data-theme="dark"] .btn-stage:focus-visible:where(:not([data-paper], [data-paper] *)) { outline: 2px solid #9db6f3; }
+@media (hover: hover) and (pointer: fine) {
+html[data-theme="dark"] .btn-stage:hover:where(:not([data-paper], [data-paper] *)) { background: #4a70e0; }
+}
+html[data-theme="dark"] .busy-mark:where(:not([data-paper], [data-paper] *)) { border: 2px solid #ffffff59; border-top-color: #151e47; }
+html[data-theme="dark"] .row-link:active:where(:not([data-paper], [data-paper] *)) { background-color: #1b2657; }
+@media (hover: hover) and (pointer: fine) {
+html[data-theme="dark"] .row-link:hover:where(:not([data-paper], [data-paper] *)) { background-color: #101839; }
+html[data-theme="dark"] .row-link:hover .row-title:where(:not([data-paper], [data-paper] *)) { color: #a9c1ff; }
+}
+html[data-theme="dark"] .stage:where(:not([data-paper], [data-paper] *)) { background-color: var(--stage); background-image: linear-gradient(180deg, var(--stage-top) 0%, var(--stage) 62%); color: var(--stage-text); scrollbar-color: var(--stage-edge) transparent; }
+html[data-theme="dark"] .frame:where(:not([data-paper], [data-paper] *)) { background-color: var(--frame); color: var(--frame-dim); scrollbar-color: #3d5cb4 transparent; }
+html[data-theme="dark"] .\[scrollbar-color\:auto\]:where(:not([data-paper], [data-paper] *)) { scrollbar-color: auto; }
+html[data-theme="dark"] :where(.divide-\[\#1e2a44\] > :not(:last-child)):where(:not([data-paper], [data-paper] *)) { border-color: #c2cdee; }
+html[data-theme="dark"] :where(.divide-slate-100 > :not(:last-child)):where(:not([data-paper], [data-paper] *)) { border-color: #26336f; }
+html[data-theme="dark"] :where(.divide-slate-200 > :not(:last-child)):where(:not([data-paper], [data-paper] *)) { border-color: #2c3a74; }
+html[data-theme="dark"] :where(.divide-slate-300 > :not(:last-child)):where(:not([data-paper], [data-paper] *)) { border-color: #44528f; }
+html[data-theme="dark"] .console:where(:not([data-paper], [data-paper] *)) { color: #8e9bd0; background-color: #070b1a; }
+html[data-theme="dark"] .\!border-sky-300:where(:not([data-paper], [data-paper] *)) { border-color: var(--color-sky-300) !important; }
+html[data-theme="dark"] .border-\[\#0b6e99\]:where(:not([data-paper], [data-paper] *)) { border-color: #38bdf8; }
+html[data-theme="dark"] .border-\[\#1a2540\]:where(:not([data-paper], [data-paper] *)) { border-color: #c2cdee; }
+html[data-theme="dark"] .border-\[\#1e2a44\]:where(:not([data-paper], [data-paper] *)) { border-color: #c2cdee; }
+html[data-theme="dark"] .border-\[\#2a3a5c\]:where(:not([data-paper], [data-paper] *)) { border-color: #c2cdee; }
+html[data-theme="dark"] .border-\[\#3d63d9\]:where(:not([data-paper], [data-paper] *)) { border-color: #7f9ef5; }
+html[data-theme="dark"] .border-\[\#5b6884\]:where(:not([data-paper], [data-paper] *)) { border-color: #c2cdee; }
+html[data-theme="dark"] .border-\[\#6b7fb8\]:where(:not([data-paper], [data-paper] *)) { border-color: #6b7fb8; }
+html[data-theme="dark"] .border-\[\#6f8ce0\]:where(:not([data-paper], [data-paper] *)) { border-color: #6f8ce0; }
+html[data-theme="dark"] .border-\[\#9db6f3\]:where(:not([data-paper], [data-paper] *)) { border-color: #9db6f3; }
+html[data-theme="dark"] .border-\[\#2747ab\]:where(:not([data-paper], [data-paper] *)) { border-color: #7f9ef5; }
+html[data-theme="dark"] .border-\[\#40589f\]:where(:not([data-paper], [data-paper] *)) { border-color: #7f9ef5; }
+html[data-theme="dark"] .border-\[\#aab7d6\]:where(:not([data-paper], [data-paper] *)) { border-color: #6e7cb8; }
+html[data-theme="dark"] .border-\[\#b4c3ec\]:where(:not([data-paper], [data-paper] *)) { border-color: #3d5cb4; }
+html[data-theme="dark"] .border-\[\#b9c8ee\]:where(:not([data-paper], [data-paper] *)) { border-color: #3d5cb4; }
+html[data-theme="dark"] .border-\[\#c3cee6\]:where(:not([data-paper], [data-paper] *)) { border-color: #3d5cb4; }
+html[data-theme="dark"] .border-\[\#c3cfe8\]:where(:not([data-paper], [data-paper] *)) { border-color: #3d5cb4; }
+html[data-theme="dark"] .border-\[\#c9d7f8\]:where(:not([data-paper], [data-paper] *)) { border-color: #3d5cb4; }
+html[data-theme="dark"] .border-\[\#c9dbe6\]:where(:not([data-paper], [data-paper] *)) { border-color: #256a96; }
+html[data-theme="dark"] .border-\[\#cdd9f6\]:where(:not([data-paper], [data-paper] *)) { border-color: #3d5cb4; }
+html[data-theme="dark"] .border-\[\#d2dbee\]:where(:not([data-paper], [data-paper] *)) { border-color: #3d5cb4; }
+html[data-theme="dark"] .border-\[\#d5dcec\]:where(:not([data-paper], [data-paper] *)) { border-color: #3d5cb4; }
+html[data-theme="dark"] .border-\[\#e2eff6\]:where(:not([data-paper], [data-paper] *)) { border-color: #2c3a74; }
+html[data-theme="dark"] .border-\[var\(--accent\)\]:where(:not([data-paper], [data-paper] *)) { border-color: var(--accent); }
+html[data-theme="dark"] .border-\[var\(--frame-hair\)\]:where(:not([data-paper], [data-paper] *)) { border-color: var(--frame-hair); }
+html[data-theme="dark"] .border-\[var\(--sheet\)\]:where(:not([data-paper], [data-paper] *)) { border-color: var(--sheet); }
+html[data-theme="dark"] .border-\[var\(--stage\)\]:where(:not([data-paper], [data-paper] *)) { border-color: var(--stage); }
+html[data-theme="dark"] .border-\[var\(--stage-edge\)\]:where(:not([data-paper], [data-paper] *)) { border-color: var(--stage-edge); }
+html[data-theme="dark"] .border-\[var\(--stage-hair\)\]:where(:not([data-paper], [data-paper] *)) { border-color: var(--stage-hair); }
+html[data-theme="dark"] .border-\[var\(--stage-hair\)\]\/70:where(:not([data-paper], [data-paper] *)) { border-color: color-mix(in oklab, var(--stage-hair) 70%, transparent); }
+html[data-theme="dark"] .border-amber-200:where(:not([data-paper], [data-paper] *)) { border-color: #8a6a35; }
+html[data-theme="dark"] .border-amber-300:where(:not([data-paper], [data-paper] *)) { border-color: #8a6a35; }
+html[data-theme="dark"] .border-amber-400:where(:not([data-paper], [data-paper] *)) { border-color: #8a6a35; }
+html[data-theme="dark"] .border-amber-500:where(:not([data-paper], [data-paper] *)) { border-color: var(--color-amber-500); }
+html[data-theme="dark"] .border-amber-600:where(:not([data-paper], [data-paper] *)) { border-color: var(--color-amber-600); }
+html[data-theme="dark"] .border-current\/40:where(:not([data-paper], [data-paper] *)) { border-color: color-mix(in oklab, currentcolor 40%, transparent); }
+html[data-theme="dark"] .border-emerald-200:where(:not([data-paper], [data-paper] *)) { border-color: #2a7a60; }
+html[data-theme="dark"] .border-emerald-300:where(:not([data-paper], [data-paper] *)) { border-color: #2a7a60; }
+html[data-theme="dark"] .border-emerald-400:where(:not([data-paper], [data-paper] *)) { border-color: var(--color-emerald-400); }
+html[data-theme="dark"] .border-emerald-600:where(:not([data-paper], [data-paper] *)) { border-color: #34d399; }
+html[data-theme="dark"] .border-rose-200:where(:not([data-paper], [data-paper] *)) { border-color: #8f3f5f; }
+html[data-theme="dark"] .border-rose-500:where(:not([data-paper], [data-paper] *)) { border-color: var(--color-rose-500); }
+html[data-theme="dark"] .border-sky-200:where(:not([data-paper], [data-paper] *)) { border-color: #3d5cb4; }
+html[data-theme="dark"] .border-sky-300:where(:not([data-paper], [data-paper] *)) { border-color: var(--color-sky-300); }
+html[data-theme="dark"] .border-sky-600:where(:not([data-paper], [data-paper] *)) { border-color: #7f9ef5; }
+html[data-theme="dark"] .border-sky-700:where(:not([data-paper], [data-paper] *)) { border-color: #7f9ef5; }
+html[data-theme="dark"] .border-slate-100:where(:not([data-paper], [data-paper] *)) { border-color: #26336f; }
+html[data-theme="dark"] .border-slate-200:where(:not([data-paper], [data-paper] *)) { border-color: #2c3a74; }
+html[data-theme="dark"] .border-slate-300:where(:not([data-paper], [data-paper] *)) { border-color: #44528f; }
+html[data-theme="dark"] .border-slate-400:where(:not([data-paper], [data-paper] *)) { border-color: #6e7cb8; }
+html[data-theme="dark"] .border-slate-500:where(:not([data-paper], [data-paper] *)) { border-color: #6e7cb8; }
+html[data-theme="dark"] .border-slate-900:where(:not([data-paper], [data-paper] *)) { border-color: #c2cdee; }
+html[data-theme="dark"] .border-transparent:where(:not([data-paper], [data-paper] *)) { border-color: rgba(194, 205, 238, 0); }
+html[data-theme="dark"] .border-violet-300:where(:not([data-paper], [data-paper] *)) { border-color: #8a52b8; }
+html[data-theme="dark"] .border-violet-400:where(:not([data-paper], [data-paper] *)) { border-color: var(--color-violet-400); }
+html[data-theme="dark"] .border-white:where(:not([data-paper], [data-paper] *)) { border-color: #151e47; }
+html[data-theme="dark"] .border-white\/70:where(:not([data-paper], [data-paper] *)) { border-color: rgba(21, 30, 71, 0.7); }
+html[data-theme="dark"] .border-x-slate-200:where(:not([data-paper], [data-paper] *)) { border-inline-color: #2c3a74; }
+html[data-theme="dark"] .border-y-sky-700:where(:not([data-paper], [data-paper] *)) { border-block-color: #7f9ef5; }
+html[data-theme="dark"] .border-t-\[var\(--frame-hair\)\]:where(:not([data-paper], [data-paper] *)) { border-top-color: var(--frame-hair); }
+html[data-theme="dark"] .border-t-sky-700:where(:not([data-paper], [data-paper] *)) { border-top-color: #7f9ef5; }
+html[data-theme="dark"] .border-t-teal-600:where(:not([data-paper], [data-paper] *)) { border-top-color: var(--color-teal-600); }
+html[data-theme="dark"] .border-b-\[\#aab7d6\]:where(:not([data-paper], [data-paper] *)) { border-bottom-color: #6e7cb8; }
+html[data-theme="dark"] .\!bg-sky-50:where(:not([data-paper], [data-paper] *)) { background-color: #1b2657 !important; }
+html[data-theme="dark"] .bg-\[\#0b1222\]:where(:not([data-paper], [data-paper] *)) { background-color: #3c4a86; }
+html[data-theme="dark"] .bg-\[\#0d1526\]\/45:where(:not([data-paper], [data-paper] *)) { background-color: lab(6.72629% .952832 -12.9633 / .45); }
+html[data-theme="dark"] .bg-\[\#0f1729\]:where(:not([data-paper], [data-paper] *)) { background-color: #070b1a; }
+html[data-theme="dark"] .bg-\[\#1a2540\]:where(:not([data-paper], [data-paper] *)) { background-color: #3c4a86; }
+html[data-theme="dark"] .bg-\[\#1b2c66\]:where(:not([data-paper], [data-paper] *)) { background-color: #26397f; }
+html[data-theme="dark"] .bg-\[\#2f427f\]:where(:not([data-paper], [data-paper] *)) { background-color: #3d63d9; }
+html[data-theme="dark"] .bg-\[\#3d63d9\]:where(:not([data-paper], [data-paper] *)) { background-color: #3d63d9; }
+html[data-theme="dark"] .bg-\[\#7f9ef5\]:where(:not([data-paper], [data-paper] *)) { background-color: #7f9ef5; }
+html[data-theme="dark"] .bg-\[\#8ea3d6\]:where(:not([data-paper], [data-paper] *)) { background-color: #8ea3d6; }
+html[data-theme="dark"] .bg-\[\#9db6f3\]:where(:not([data-paper], [data-paper] *)) { background-color: #9db6f3; }
+html[data-theme="dark"] .bg-\[\#070c18\]:where(:not([data-paper], [data-paper] *)) { background-color: #3c4a86; }
+html[data-theme="dark"] .bg-\[\#131c28\]:where(:not([data-paper], [data-paper] *)) { background-color: #070b1a; }
+html[data-theme="dark"] .bg-\[\#141f42\]\/35:where(:not([data-paper], [data-paper] *)) { background-color: lab(12.4044% 5.42115 -24.1538 / .35); }
+html[data-theme="dark"] .bg-\[\#223b87\]:where(:not([data-paper], [data-paper] *)) { background-color: #3d63d9; }
+html[data-theme="dark"] .bg-\[\#446cdf\]:where(:not([data-paper], [data-paper] *)) { background-color: #3d63d9; }
+html[data-theme="dark"] .bg-\[\#2747ab\]:where(:not([data-paper], [data-paper] *)) { background-color: #3d63d9; }
+html[data-theme="dark"] .bg-\[\#16213b\]:where(:not([data-paper], [data-paper] *)) { background-color: #3c4a86; }
+html[data-theme="dark"] .bg-\[\#19264f\]:where(:not([data-paper], [data-paper] *)) { background-color: #1c2f72; }
+html[data-theme="dark"] .bg-\[\#33498c\]:where(:not([data-paper], [data-paper] *)) { background-color: #3d63d9; }
+html[data-theme="dark"] .bg-\[\#34467e\]:where(:not([data-paper], [data-paper] *)) { background-color: #3d63d9; }
+html[data-theme="dark"] .bg-\[\#40589f\]:where(:not([data-paper], [data-paper] *)) { background-color: #3d63d9; }
+html[data-theme="dark"] .bg-\[\#c6d5fb\]:where(:not([data-paper], [data-paper] *)) { background-color: #1b3279; }
+html[data-theme="dark"] .bg-\[\#d2dbee\]:where(:not([data-paper], [data-paper] *)) { background-color: #1b3279; }
+html[data-theme="dark"] .bg-\[\#d5e0fb\]:where(:not([data-paper], [data-paper] *)) { background-color: #1b3279; }
+html[data-theme="dark"] .bg-\[\#dbe4f8\]:where(:not([data-paper], [data-paper] *)) { background-color: #1b3279; }
+html[data-theme="dark"] .bg-\[\#dfe8fd\]:where(:not([data-paper], [data-paper] *)) { background-color: #1b3279; }
+html[data-theme="dark"] .bg-\[\#e1e9fc\]:where(:not([data-paper], [data-paper] *)) { background-color: #1b3279; }
+html[data-theme="dark"] .bg-\[\#e3e8f3\]:where(:not([data-paper], [data-paper] *)) { background-color: #26336f; }
+html[data-theme="dark"] .bg-\[\#e9effd\]:where(:not([data-paper], [data-paper] *)) { background-color: #1b2657; }
+html[data-theme="dark"] .bg-\[\#eef2fb\]:where(:not([data-paper], [data-paper] *)) { background-color: #1b2657; }
+html[data-theme="dark"] .bg-\[\#f1f5fd\]:where(:not([data-paper], [data-paper] *)) { background-color: #1b2657; }
+html[data-theme="dark"] .bg-\[\#f1f5fe\]:where(:not([data-paper], [data-paper] *)) { background-color: #1b2657; }
+html[data-theme="dark"] .bg-\[\#f5f6f9\]:where(:not([data-paper], [data-paper] *)) { background-color: #0f1636; }
+html[data-theme="dark"] .bg-\[\#f5f6f9\]\/90:where(:not([data-paper], [data-paper] *)) { background-color: lab(96.8715% .0543892 -1.56803 / .9); }
+html[data-theme="dark"] .bg-\[rgba\(20\,31\,66\,0\.45\)\]:where(:not([data-paper], [data-paper] *)) { background-color: rgba(4, 7, 26, 0.601); }
+html[data-theme="dark"] .bg-\[var\(--accent\)\]:where(:not([data-paper], [data-paper] *)) { background-color: var(--accent); }
+html[data-theme="dark"] .bg-\[var\(--frame\)\]:where(:not([data-paper], [data-paper] *)) { background-color: var(--frame); }
+html[data-theme="dark"] .bg-\[var\(--frame-active\)\]:where(:not([data-paper], [data-paper] *)) { background-color: var(--frame-active); }
+html[data-theme="dark"] .bg-\[var\(--sheet\)\]:where(:not([data-paper], [data-paper] *)) { background-color: var(--sheet); }
+html[data-theme="dark"] .bg-\[var\(--stage\)\]:where(:not([data-paper], [data-paper] *)) { background-color: var(--stage); }
+html[data-theme="dark"] .bg-\[var\(--stage-active\)\]:where(:not([data-paper], [data-paper] *)) { background-color: var(--stage-active); }
+html[data-theme="dark"] .bg-\[var\(--stage-edge\)\]:where(:not([data-paper], [data-paper] *)) { background-color: var(--stage-edge); }
+html[data-theme="dark"] .bg-\[var\(--stage-hair\)\]:where(:not([data-paper], [data-paper] *)) { background-color: var(--stage-hair); }
+html[data-theme="dark"] .bg-\[var\(--stage-raise\)\]:where(:not([data-paper], [data-paper] *)) { background-color: var(--stage-raise); }
+html[data-theme="dark"] .bg-\[var\(--stage-text\)\]:where(:not([data-paper], [data-paper] *)) { background-color: var(--stage-text); }
+html[data-theme="dark"] .bg-\[var\(--stage-well\)\]:where(:not([data-paper], [data-paper] *)) { background-color: var(--stage-well); }
+html[data-theme="dark"] .bg-amber-50:where(:not([data-paper], [data-paper] *)) { background-color: #322a1c; }
+html[data-theme="dark"] .bg-amber-100:where(:not([data-paper], [data-paper] *)) { background-color: #322a1c; }
+html[data-theme="dark"] .bg-amber-200:where(:not([data-paper], [data-paper] *)) { background-color: #473a1e; }
+html[data-theme="dark"] .bg-amber-300:where(:not([data-paper], [data-paper] *)) { background-color: #473a1e; }
+html[data-theme="dark"] .bg-amber-300\/10:where(:not([data-paper], [data-paper] *)) { background-color: rgba(71, 58, 30, 0.1); }
+html[data-theme="dark"] .bg-amber-400:where(:not([data-paper], [data-paper] *)) { background-color: var(--color-amber-400); }
+html[data-theme="dark"] .bg-amber-400\/70:where(:not([data-paper], [data-paper] *)) { background-color: color-mix(in oklab, var(--color-amber-400) 70%, transparent); }
+html[data-theme="dark"] .bg-amber-500:where(:not([data-paper], [data-paper] *)) { background-color: var(--color-amber-500); }
+html[data-theme="dark"] .bg-amber-600:where(:not([data-paper], [data-paper] *)) { background-color: var(--color-amber-600); }
+html[data-theme="dark"] .bg-amber-700:where(:not([data-paper], [data-paper] *)) { background-color: var(--color-amber-700); }
+html[data-theme="dark"] .bg-current:where(:not([data-paper], [data-paper] *)) { background-color: currentColor; }
+html[data-theme="dark"] .bg-emerald-50:where(:not([data-paper], [data-paper] *)) { background-color: #0b2e33; }
+html[data-theme="dark"] .bg-emerald-100:where(:not([data-paper], [data-paper] *)) { background-color: #0b2e33; }
+html[data-theme="dark"] .bg-emerald-300:where(:not([data-paper], [data-paper] *)) { background-color: var(--color-emerald-300); }
+html[data-theme="dark"] .bg-emerald-400:where(:not([data-paper], [data-paper] *)) { background-color: var(--color-emerald-400); }
+html[data-theme="dark"] .bg-emerald-400\/10:where(:not([data-paper], [data-paper] *)) { background-color: color-mix(in oklab, var(--color-emerald-400) 10%, transparent); }
+html[data-theme="dark"] .bg-emerald-500:where(:not([data-paper], [data-paper] *)) { background-color: var(--color-emerald-500); }
+html[data-theme="dark"] .bg-emerald-600:where(:not([data-paper], [data-paper] *)) { background-color: var(--color-emerald-600); }
+html[data-theme="dark"] .bg-emerald-700:where(:not([data-paper], [data-paper] *)) { background-color: var(--color-emerald-700); }
+html[data-theme="dark"] .bg-rose-50:where(:not([data-paper], [data-paper] *)) { background-color: #36142f; }
+html[data-theme="dark"] .bg-rose-500:where(:not([data-paper], [data-paper] *)) { background-color: var(--color-rose-500); }
+html[data-theme="dark"] .bg-rose-600:where(:not([data-paper], [data-paper] *)) { background-color: var(--color-rose-600); }
+html[data-theme="dark"] .bg-sky-50:where(:not([data-paper], [data-paper] *)) { background-color: #1b2657; }
+html[data-theme="dark"] .bg-sky-50\/70:where(:not([data-paper], [data-paper] *)) { background-color: rgba(27, 38, 87, 0.7); }
+html[data-theme="dark"] .bg-sky-100:where(:not([data-paper], [data-paper] *)) { background-color: #1b3279; }
+html[data-theme="dark"] .bg-sky-300:where(:not([data-paper], [data-paper] *)) { background-color: var(--color-sky-300); }
+html[data-theme="dark"] .bg-sky-600:where(:not([data-paper], [data-paper] *)) { background-color: #3d63d9; }
+html[data-theme="dark"] .bg-sky-700:where(:not([data-paper], [data-paper] *)) { background-color: #3d63d9; }
+html[data-theme="dark"] .bg-sky-800:where(:not([data-paper], [data-paper] *)) { background-color: #3d63d9; }
+html[data-theme="dark"] .bg-slate-50:where(:not([data-paper], [data-paper] *)) { background-color: #101839; }
+html[data-theme="dark"] .bg-slate-50\/60:where(:not([data-paper], [data-paper] *)) { background-color: rgba(16, 24, 57, 0.6); }
+html[data-theme="dark"] .bg-slate-100:where(:not([data-paper], [data-paper] *)) { background-color: #1b2657; }
+html[data-theme="dark"] .bg-slate-200:where(:not([data-paper], [data-paper] *)) { background-color: #26336f; }
+html[data-theme="dark"] .bg-slate-200\/70:where(:not([data-paper], [data-paper] *)) { background-color: rgba(38, 51, 111, 0.7); }
+html[data-theme="dark"] .bg-slate-300:where(:not([data-paper], [data-paper] *)) { background-color: #2c3a74; }
+html[data-theme="dark"] .bg-slate-300\/70:where(:not([data-paper], [data-paper] *)) { background-color: rgba(44, 58, 116, 0.7); }
+html[data-theme="dark"] .bg-slate-400:where(:not([data-paper], [data-paper] *)) { background-color: #44528f; }
+html[data-theme="dark"] .bg-slate-500:where(:not([data-paper], [data-paper] *)) { background-color: var(--color-slate-500); }
+html[data-theme="dark"] .bg-slate-900:where(:not([data-paper], [data-paper] *)) { background-color: #3c4a86; }
+html[data-theme="dark"] .bg-slate-900\/40:where(:not([data-paper], [data-paper] *)) { background-color: color-mix(in oklab, var(--color-slate-900) 40%, transparent); }
+html[data-theme="dark"] .bg-slate-900\/80:where(:not([data-paper], [data-paper] *)) { background-color: color-mix(in oklab, var(--color-slate-900) 80%, transparent); }
+html[data-theme="dark"] .bg-slate-900\/\[0\.06\]:where(:not([data-paper], [data-paper] *)) { background-color: rgba(194, 205, 238, 0.096); }
+html[data-theme="dark"] .bg-teal-700:where(:not([data-paper], [data-paper] *)) { background-color: var(--color-teal-700); }
+html[data-theme="dark"] .bg-transparent:where(:not([data-paper], [data-paper] *)) { background-color: rgba(194, 205, 238, 0); }
+html[data-theme="dark"] .bg-violet-500:where(:not([data-paper], [data-paper] *)) { background-color: var(--color-violet-500); }
+html[data-theme="dark"] .bg-white:where(:not([data-paper], [data-paper] *)) { background-color: #151e47; }
+html[data-theme="dark"] .bg-white\/20:where(:not([data-paper], [data-paper] *)) { background-color: color-mix(in oklab, var(--color-white) 20%, transparent); }
+html[data-theme="dark"] .bg-white\/35:where(:not([data-paper], [data-paper] *)) { background-color: color-mix(in oklab, var(--color-white) 35%, transparent); }
+html[data-theme="dark"] .bg-white\/70:where(:not([data-paper], [data-paper] *)) { background-color: rgba(21, 30, 71, 0.7); }
+html[data-theme="dark"] .bg-white\/95:where(:not([data-paper], [data-paper] *)) { background-color: rgba(21, 30, 71, 0.95); }
+html[data-theme="dark"] .stage-grid:where(:not([data-paper], [data-paper] *)) { background-image: radial-gradient(circle, #9db6f338 1px, rgba(194, 205, 238, 0) 1.5px); }
+html[data-theme="dark"] .bg-\[linear-gradient\(var\(--frame-hair\)\,var\(--frame-hair\)\)\]:where(:not([data-paper], [data-paper] *)) { background-image: linear-gradient(var(--frame-hair),var(--frame-hair)); }
+html[data-theme="dark"] .stroke-\[\#c3cee8\]:where(:not([data-paper], [data-paper] *)) { stroke: #3d5cb4; }
+html[data-theme="dark"] .stroke-\[var\(--accent\)\]:where(:not([data-paper], [data-paper] *)) { stroke: var(--accent); }
+html[data-theme="dark"] .\!text-\[var\(--frame-dim\)\]:where(:not([data-paper], [data-paper] *)) { color: var(--frame-dim) !important; }
+html[data-theme="dark"] .\!text-sky-800:where(:not([data-paper], [data-paper] *)) { color: #a9c1ff !important; }
+html[data-theme="dark"] .\!text-white:where(:not([data-paper], [data-paper] *)) { color: var(--color-white) !important; }
+html[data-theme="dark"] .text-\[\#0d1526\]:where(:not([data-paper], [data-paper] *)) { color: #eaf0ff; }
+html[data-theme="dark"] .text-\[\#0f1b45\]:where(:not([data-paper], [data-paper] *)) { color: #a9c1ff; }
+html[data-theme="dark"] .text-\[\#1b2c66\]:where(:not([data-paper], [data-paper] *)) { color: #a9c1ff; }
+html[data-theme="dark"] .text-\[\#3d63d9\]:where(:not([data-paper], [data-paper] *)) { color: #a9c1ff; }
+html[data-theme="dark"] .text-\[\#8b9ac6\]:where(:not([data-paper], [data-paper] *)) { color: #a3afda; }
+html[data-theme="dark"] .text-\[\#8b98b0\]:where(:not([data-paper], [data-paper] *)) { color: #a3afda; }
+html[data-theme="dark"] .text-\[\#9db6f3\]:where(:not([data-paper], [data-paper] *)) { color: #9db6f3; }
+html[data-theme="dark"] .text-\[\#9fb0dc\]:where(:not([data-paper], [data-paper] *)) { color: #a3afda; }
+html[data-theme="dark"] .text-\[\#131c28\]:where(:not([data-paper], [data-paper] *)) { color: #eaf0ff; }
+html[data-theme="dark"] .text-\[\#2747ab\]:where(:not([data-paper], [data-paper] *)) { color: #a9c1ff; }
+html[data-theme="dark"] .text-\[\#7482a3\]:where(:not([data-paper], [data-paper] *)) { color: #b4c0e4; }
+html[data-theme="dark"] .text-\[\#16213f\]:where(:not([data-paper], [data-paper] *)) { color: #eaf0ff; }
+html[data-theme="dark"] .text-\[\#33457f\]:where(:not([data-paper], [data-paper] *)) { color: #a9c1ff; }
+html[data-theme="dark"] .text-\[\#46557d\]:where(:not([data-paper], [data-paper] *)) { color: #dbe2f8; }
+html[data-theme="dark"] .text-\[\#586688\]:where(:not([data-paper], [data-paper] *)) { color: #c2cdee; }
+html[data-theme="dark"] .text-\[\#a9b4c8\]:where(:not([data-paper], [data-paper] *)) { color: #a3afda; }
+html[data-theme="dark"] .text-\[\#b9c3d6\]:where(:not([data-paper], [data-paper] *)) { color: #b9c3d6; }
+html[data-theme="dark"] .text-\[\#b9c3e0\]:where(:not([data-paper], [data-paper] *)) { color: #b9c3e0; }
+html[data-theme="dark"] .text-\[\#bcc8e6\]:where(:not([data-paper], [data-paper] *)) { color: #bcc8e6; }
+html[data-theme="dark"] .text-\[\#d5def5\]:where(:not([data-paper], [data-paper] *)) { color: #d5def5; }
+html[data-theme="dark"] .text-\[\#d6deeb\]:where(:not([data-paper], [data-paper] *)) { color: #8e9bd0; }
+html[data-theme="dark"] .text-\[color\:var\(--stage\)\]:where(:not([data-paper], [data-paper] *)) { color: var(--stage); }
+html[data-theme="dark"] .text-\[color\:var\(--stage-dim\)\]:where(:not([data-paper], [data-paper] *)) { color: var(--stage-dim); }
+html[data-theme="dark"] .text-\[color\:var\(--stage-muted\)\]:where(:not([data-paper], [data-paper] *)) { color: var(--stage-muted); }
+html[data-theme="dark"] .text-\[color\:var\(--stage-text\)\]:where(:not([data-paper], [data-paper] *)) { color: var(--stage-text); }
+html[data-theme="dark"] .text-\[var\(--frame-dim\)\]:where(:not([data-paper], [data-paper] *)) { color: var(--frame-dim); }
+html[data-theme="dark"] .text-\[var\(--frame-ink\)\]:where(:not([data-paper], [data-paper] *)) { color: var(--frame-ink); }
+html[data-theme="dark"] .text-\[var\(--frame-muted\)\]:where(:not([data-paper], [data-paper] *)) { color: var(--frame-muted); }
+html[data-theme="dark"] .text-\[var\(--stage\)\]:where(:not([data-paper], [data-paper] *)) { color: var(--stage); }
+html[data-theme="dark"] .text-\[var\(--stage-dim\)\]:where(:not([data-paper], [data-paper] *)) { color: var(--stage-dim); }
+html[data-theme="dark"] .text-\[var\(--stage-muted\)\]:where(:not([data-paper], [data-paper] *)) { color: var(--stage-muted); }
+html[data-theme="dark"] .text-\[var\(--stage-text\)\]:where(:not([data-paper], [data-paper] *)) { color: var(--stage-text); }
+html[data-theme="dark"] .text-amber-300:where(:not([data-paper], [data-paper] *)) { color: var(--color-amber-300); }
+html[data-theme="dark"] .text-amber-400:where(:not([data-paper], [data-paper] *)) { color: var(--color-amber-400); }
+html[data-theme="dark"] .text-amber-700:where(:not([data-paper], [data-paper] *)) { color: #fcd34d; }
+html[data-theme="dark"] .text-amber-800:where(:not([data-paper], [data-paper] *)) { color: #fcd34d; }
+html[data-theme="dark"] .text-amber-900:where(:not([data-paper], [data-paper] *)) { color: #fcd34d; }
+html[data-theme="dark"] .text-amber-950:where(:not([data-paper], [data-paper] *)) { color: #fcd34d; }
+html[data-theme="dark"] .text-emerald-300:where(:not([data-paper], [data-paper] *)) { color: var(--color-emerald-300); }
+html[data-theme="dark"] .text-emerald-400:where(:not([data-paper], [data-paper] *)) { color: var(--color-emerald-400); }
+html[data-theme="dark"] .text-emerald-700:where(:not([data-paper], [data-paper] *)) { color: #6ee7b7; }
+html[data-theme="dark"] .text-emerald-800:where(:not([data-paper], [data-paper] *)) { color: #6ee7b7; }
+html[data-theme="dark"] .text-emerald-900:where(:not([data-paper], [data-paper] *)) { color: #6ee7b7; }
+html[data-theme="dark"] .text-emerald-950:where(:not([data-paper], [data-paper] *)) { color: #5eead4; }
+html[data-theme="dark"] .text-inherit:where(:not([data-paper], [data-paper] *)) { color: inherit; }
+html[data-theme="dark"] .text-rose-300:where(:not([data-paper], [data-paper] *)) { color: var(--color-rose-300); }
+html[data-theme="dark"] .text-rose-400:where(:not([data-paper], [data-paper] *)) { color: #fda4af; }
+html[data-theme="dark"] .text-rose-600:where(:not([data-paper], [data-paper] *)) { color: #fda4af; }
+html[data-theme="dark"] .text-rose-700:where(:not([data-paper], [data-paper] *)) { color: #fda4af; }
+html[data-theme="dark"] .text-rose-800:where(:not([data-paper], [data-paper] *)) { color: #fda4af; }
+html[data-theme="dark"] .text-sky-200:where(:not([data-paper], [data-paper] *)) { color: var(--color-sky-200); }
+html[data-theme="dark"] .text-sky-300:where(:not([data-paper], [data-paper] *)) { color: var(--color-sky-300); }
+html[data-theme="dark"] .text-sky-700:where(:not([data-paper], [data-paper] *)) { color: #a9c1ff; }
+html[data-theme="dark"] .text-sky-800:where(:not([data-paper], [data-paper] *)) { color: #a9c1ff; }
+html[data-theme="dark"] .text-sky-900:where(:not([data-paper], [data-paper] *)) { color: #a9c1ff; }
+html[data-theme="dark"] .text-slate-100:where(:not([data-paper], [data-paper] *)) { color: var(--color-slate-100); }
+html[data-theme="dark"] .text-slate-300:where(:not([data-paper], [data-paper] *)) { color: #8e9bd0; }
+html[data-theme="dark"] .text-slate-400:where(:not([data-paper], [data-paper] *)) { color: #a3afda; }
+html[data-theme="dark"] .text-slate-500:where(:not([data-paper], [data-paper] *)) { color: #c2cdee; }
+html[data-theme="dark"] .text-slate-600:where(:not([data-paper], [data-paper] *)) { color: #dbe2f8; }
+html[data-theme="dark"] .text-slate-700:where(:not([data-paper], [data-paper] *)) { color: #dbe2f8; }
+html[data-theme="dark"] .text-slate-800:where(:not([data-paper], [data-paper] *)) { color: #eaf0ff; }
+html[data-theme="dark"] .text-slate-900:where(:not([data-paper], [data-paper] *)) { color: #eaf0ff; }
+html[data-theme="dark"] .text-teal-300:where(:not([data-paper], [data-paper] *)) { color: var(--color-teal-300); }
+html[data-theme="dark"] .text-teal-800:where(:not([data-paper], [data-paper] *)) { color: #5eead4; }
+html[data-theme="dark"] .text-teal-900:where(:not([data-paper], [data-paper] *)) { color: #5eead4; }
+html[data-theme="dark"] .text-violet-700:where(:not([data-paper], [data-paper] *)) { color: #e3b8ff; }
+html[data-theme="dark"] .text-white:where(:not([data-paper], [data-paper] *)) { color: var(--color-white); }
+html[data-theme="dark"] .decoration-\[\#9db6f3\]:where(:not([data-paper], [data-paper] *)) { text-decoration-color: #9db6f3; }
+html[data-theme="dark"] .decoration-\[color\:var\(--stage-muted\)\]:where(:not([data-paper], [data-paper] *)),
+html[data-theme="dark"] .decoration-\[var\(--stage-muted\)\]:where(:not([data-paper], [data-paper] *)) { text-decoration-color: var(--stage-muted); }
+html[data-theme="dark"] .decoration-sky-300:where(:not([data-paper], [data-paper] *)) { text-decoration-color: var(--color-sky-300); }
+html[data-theme="dark"] .decoration-sky-700\/30:where(:not([data-paper], [data-paper] *)) { text-decoration-color: rgba(169, 193, 255, 0.3); }
+html[data-theme="dark"] .decoration-slate-300:where(:not([data-paper], [data-paper] *)) { text-decoration-color: #8e9bd0; }
+html[data-theme="dark"] .decoration-slate-400:where(:not([data-paper], [data-paper] *)) { text-decoration-color: #a3afda; }
+html[data-theme="dark"] .accent-\[var\(--accent\)\]:where(:not([data-paper], [data-paper] *)) { accent-color: var(--accent); }
+html[data-theme="dark"] .accent-sky-700:where(:not([data-paper], [data-paper] *)) { accent-color: #7f9ef5; }
+html[data-theme="dark"] .shadow:where(:not([data-paper], [data-paper] *)) { --tw-shadow: 0 1px 3px 0 var(--tw-shadow-color, #0000001a), 0 1px 2px -1px var(--tw-shadow-color, #0000001a); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[0_0_0_1\.5px_\#2644a8\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: 0 0 0 1.5px var(--tw-shadow-color, #7f9ef5); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[0_1px_0_\#dae1eb\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: 0 1px 0 var(--tw-shadow-color, #2c3a74); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[0_1px_2px_rgba\(20\,31\,66\,0\.1\)\,0_10px_18px_-8px_rgba\(20\,31\,66\,0\.32\)\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: 0 1px 2px var(--tw-shadow-color, #141f421a), 0 10px 18px -8px var(--tw-shadow-color, #141f4252); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[0_1px_2px_rgba\(20\,31\,66\,0\.06\)\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: 0 1px 2px var(--tw-shadow-color, #141f420f); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[0_12px_32px_-12px_rgba\(13\,21\,38\,0\.28\)\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: 0 12px 32px -12px var(--tw-shadow-color, #0d152647); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[0_12px_32px_-12px_rgba\(20\,31\,66\,0\.28\)\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: 0 12px 32px -12px var(--tw-shadow-color, #141f4247); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[0_18px_36px_-20px_rgba\(20\,31\,66\,0\.5\)\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: 0 18px 36px -20px var(--tw-shadow-color, #141f4280); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[0_18px_36px_-24px_rgba\(20\,31\,66\,0\.45\)\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: 0 18px 36px -24px var(--tw-shadow-color, #141f4273); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[0_24px_48px_-32px_rgba\(20\,31\,66\,0\.35\)\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: 0 24px 48px -32px var(--tw-shadow-color, #141f4259); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[0_32px_60px_-30px_rgba\(8\,14\,40\,0\.65\)\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: 0 32px 60px -30px var(--tw-shadow-color, #080e28a6); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[inset_0_-2px_0_var\(--accent\)\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: inset 0 -2px 0 var(--tw-shadow-color, var(--accent)); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[inset_0_0_0_1\.5px_\#cbd5e1\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: inset 0 0 0 1.5px var(--tw-shadow-color, #44528f); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[inset_0_0_0_1px_\#9db6f3\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: inset 0 0 0 1px var(--tw-shadow-color, #9db6f3); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[inset_0_0_0_1px_\#c3cee6\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: inset 0 0 0 1px var(--tw-shadow-color, #3d5cb4); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[inset_0_0_0_1px_\#c3cee8\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: inset 0 0 0 1px var(--tw-shadow-color, #3d5cb4); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[inset_0_0_0_1px_\#c3cfe8\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: inset 0 0 0 1px var(--tw-shadow-color, #3d5cb4); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[inset_0_0_0_1px_\#cbd5e1\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: inset 0 0 0 1px var(--tw-shadow-color, #44528f); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[inset_0_0_0_1px_\#fcd34d\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: inset 0 0 0 1px var(--tw-shadow-color, #8a6a35); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[inset_0_0_0_1px_var\(--accent\)\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: inset 0 0 0 1px var(--tw-shadow-color, var(--accent)); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[inset_0_1px_0_var\(--frame-hair\)\,inset_0_-1px_0_var\(--frame-hair\)\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: inset 0 1px 0 var(--tw-shadow-color, var(--frame-hair)), inset 0 -1px 0 var(--tw-shadow-color, var(--frame-hair)); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[inset_0_2px_0_\#2644a8\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: inset 0 2px 0 var(--tw-shadow-color, #02040da6); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[inset_1px_0_0_var\(--frame-hair\)\,inset_-1px_0_0_var\(--frame-hair\)\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: inset 1px 0 0 var(--tw-shadow-color, var(--frame-hair)), inset -1px 0 0 var(--tw-shadow-color, var(--frame-hair)); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[inset_2px_0_0_\#2644a8\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: inset 2px 0 0 var(--tw-shadow-color, #7f9ef5); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[inset_3px_0_0_\#2644a8\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: inset 3px 0 0 var(--tw-shadow-color, #7f9ef5); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[inset_3px_0_0_\#d97706\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: inset 3px 0 0 var(--tw-shadow-color, #d97706); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-\[inset_3px_0_0_var\(--accent\)\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: inset 3px 0 0 var(--tw-shadow-color, var(--accent)); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .ring:where(:not([data-paper], [data-paper] *)),
+html[data-theme="dark"] .ring-1:where(:not([data-paper], [data-paper] *)) { box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .ring-2:where(:not([data-paper], [data-paper] *)) { box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .ring-\[1\.5px\]:where(:not([data-paper], [data-paper] *)) { box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .shadow-float:where(:not([data-paper], [data-paper] *)) { box-shadow: 0 12px 32px -12px #0d152647; }
+html[data-theme="dark"] .ring-\[\#070c18\]:where(:not([data-paper], [data-paper] *)) { --tw-ring-color: #c2cdee; }
+html[data-theme="dark"] .ring-\[\#141f42\]:where(:not([data-paper], [data-paper] *)) { --tw-ring-color: #c2cdee; }
+html[data-theme="dark"] .ring-\[var\(--frame\)\]:where(:not([data-paper], [data-paper] *)) { --tw-ring-color: var(--frame); }
+html[data-theme="dark"] .ring-\[var\(--stage-top\)\]:where(:not([data-paper], [data-paper] *)) { --tw-ring-color: var(--stage-top); }
+html[data-theme="dark"] .ring-amber-500:where(:not([data-paper], [data-paper] *)) { --tw-ring-color: var(--color-amber-500); }
+html[data-theme="dark"] .ring-sky-600:where(:not([data-paper], [data-paper] *)) { --tw-ring-color: #7f9ef5; }
+html[data-theme="dark"] .ring-sky-700:where(:not([data-paper], [data-paper] *)) { --tw-ring-color: #7f9ef5; }
+html[data-theme="dark"] .ring-slate-200:where(:not([data-paper], [data-paper] *)) { --tw-ring-color: #2c3a74; }
+html[data-theme="dark"] .ring-slate-300:where(:not([data-paper], [data-paper] *)) { --tw-ring-color: #44528f; }
+html[data-theme="dark"] .ring-white:where(:not([data-paper], [data-paper] *)) { --tw-ring-color: #151e47; }
+html[data-theme="dark"] .focus-ring:focus-visible:where(:not([data-paper], [data-paper] *)) { outline: 2px solid #7f9ef5; }
+html[data-theme="dark"] .focus-ring-stage:focus-visible:where(:not([data-paper], [data-paper] *)) { outline: 2px solid #9db6f3; }
+html[data-theme="dark"] .outline-amber-500:where(:not([data-paper], [data-paper] *)) { outline-color: var(--color-amber-500); }
+html[data-theme="dark"] .outline-amber-500\/45:where(:not([data-paper], [data-paper] *)) { outline-color: color-mix(in oklab, var(--color-amber-500) 45%, transparent); }
+html[data-theme="dark"] .drop-shadow:where(:not([data-paper], [data-paper] *)) { --tw-drop-shadow: drop-shadow(0 1px 2px rgba(194, 205, 238, 0.163)) drop-shadow(0 1px 1px rgba(194, 205, 238, 0.094)); filter: var(--tw-blur,  ) var(--tw-brightness,  ) var(--tw-contrast,  ) var(--tw-grayscale,  ) var(--tw-hue-rotate,  ) var(--tw-invert,  ) var(--tw-saturate,  ) var(--tw-sepia,  ) var(--tw-drop-shadow,  ); }
+html[data-theme="dark"] .drop-shadow-\[0_2px_3px_rgba\(20\,31\,66\,0\.45\)\]:where(:not([data-paper], [data-paper] *)) { --tw-drop-shadow: var(--tw-drop-shadow-size); filter: var(--tw-blur,  ) var(--tw-brightness,  ) var(--tw-contrast,  ) var(--tw-grayscale,  ) var(--tw-hue-rotate,  ) var(--tw-invert,  ) var(--tw-saturate,  ) var(--tw-sepia,  ) var(--tw-drop-shadow,  ); }
+html[data-theme="dark"] .filter:where(:not([data-paper], [data-paper] *)) { filter: var(--tw-blur,  ) var(--tw-brightness,  ) var(--tw-contrast,  ) var(--tw-grayscale,  ) var(--tw-hue-rotate,  ) var(--tw-invert,  ) var(--tw-saturate,  ) var(--tw-sepia,  ) var(--tw-drop-shadow,  ); }
+html[data-theme="dark"] .scroll-hint:where(:not([data-paper], [data-paper] *)) { background: linear-gradient(#151e47 30%, rgba(194, 205, 238, 0)) top / 100% 28px no-repeat local, linear-gradient(rgba(194, 205, 238, 0), #151e47 70%) bottom / 100% 28px no-repeat local, radial-gradient(farthest-side at 50% 0, rgba(4, 7, 26, 0.472), rgba(194, 205, 238, 0)) top / 100% 14px no-repeat, radial-gradient(farthest-side at 50% 100%, rgba(4, 7, 26, 0.472), rgba(194, 205, 238, 0)) bottom / 100% 14px no-repeat; }
+@media (hover: hover) {
+html[data-theme="dark"] :is(:where(.group):hover .group-hover\:text-sky-700):where(:not([data-paper], [data-paper] *)) { color: #a9c1ff; }
+html[data-theme="dark"] :is(:where(.group\/line):hover .group-hover\/line\:text-sky-800):where(:not([data-paper], [data-paper] *)),
+html[data-theme="dark"] :is(:where(.group\/row):hover .group-hover\/row\:text-sky-800):where(:not([data-paper], [data-paper] *)) { color: #a9c1ff; }
+html[data-theme="dark"] :is(:where(.group\/stop):hover .group-hover\/stop\:border-sky-700):where(:not([data-paper], [data-paper] *)) { border-color: #7f9ef5; }
+html[data-theme="dark"] :is(:where(.group\/stop):hover .group-hover\/stop\:bg-sky-700):where(:not([data-paper], [data-paper] *)) { background-color: #4a70e0; }
+html[data-theme="dark"] :is(:where(.group\/stop):hover .group-hover\/stop\:text-sky-800):where(:not([data-paper], [data-paper] *)) { color: #a9c1ff; }
+html[data-theme="dark"] :is(:where(.group\/stop):hover .group-hover\/stop\:text-white):where(:not([data-paper], [data-paper] *)) { color: var(--color-white); }
+}
+html[data-theme="dark"] :is(:where(.group):disabled .group-disabled\:text-slate-400):where(:not([data-paper], [data-paper] *)) { color: #a3afda; }
+html[data-theme="dark"] :is(:where(.group):disabled .group-disabled\:text-slate-500):where(:not([data-paper], [data-paper] *)) { color: #c2cdee; }
+html[data-theme="dark"] .marker\:text-slate-400 :where(:not([data-paper], [data-paper] *))::marker { color: #a3afda; }
+html[data-theme="dark"] .marker\:text-slate-400:where(:not([data-paper], [data-paper] *))::marker { color: #a3afda; }
+html[data-theme="dark"] .marker\:text-slate-400 :where(:not([data-paper], [data-paper] *))::-webkit-details-marker { color: #a3afda; }
+html[data-theme="dark"] .marker\:text-slate-400:where(:not([data-paper], [data-paper] *))::-webkit-details-marker { color: #a3afda; }
+html[data-theme="dark"] .placeholder\:text-\[\#64748b\]:where(:not([data-paper], [data-paper] *))::placeholder { color: #c2cdee; }
+html[data-theme="dark"] .placeholder\:text-\[\#586688\]:where(:not([data-paper], [data-paper] *))::placeholder { color: #c2cdee; }
+html[data-theme="dark"] .placeholder\:text-\[color\:var\(--stage-muted\)\]:where(:not([data-paper], [data-paper] *))::placeholder { color: var(--stage-muted); }
+html[data-theme="dark"] .placeholder\:text-slate-500:where(:not([data-paper], [data-paper] *))::placeholder { color: #c2cdee; }
+html[data-theme="dark"] .before\:bg-\[\#3d63d9\]:where(:not([data-paper], [data-paper] *)):before { background-color: #3d63d9; }
+html[data-theme="dark"] .before\:bg-\[\#cdd9f6\]:where(:not([data-paper], [data-paper] *)):before { background-color: #1b3279; }
+html[data-theme="dark"] .after\:bg-\[var\(--accent\)\]:where(:not([data-paper], [data-paper] *)):after { background-color: var(--accent); }
+html[data-theme="dark"] .first\:border-slate-900:first-child:where(:not([data-paper], [data-paper] *)) { border-color: #c2cdee; }
+html[data-theme="dark"] .target\:bg-sky-50:target:where(:not([data-paper], [data-paper] *)) { background-color: #1b2657; }
+html[data-theme="dark"] .open\:bg-white:is([open], :popover-open, :open):where(:not([data-paper], [data-paper] *)) { background-color: #151e47; }
+html[data-theme="dark"] .focus-within\:border-sky-400:focus-within:where(:not([data-paper], [data-paper] *)) { border-color: var(--color-sky-400); }
+html[data-theme="dark"] .focus-within\:border-sky-600:focus-within:where(:not([data-paper], [data-paper] *)) { border-color: #7f9ef5; }
+html[data-theme="dark"] .focus-within\:ring-2:focus-within:where(:not([data-paper], [data-paper] *)) { box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .focus-within\:ring-sky-600\/25:focus-within:where(:not([data-paper], [data-paper] *)) { --tw-ring-color: rgba(127, 158, 245, 0.25); }
+@media (hover: hover) {
+html[data-theme="dark"] .hover\:border-\[\#6c8fea\]:hover:where(:not([data-paper], [data-paper] *)) { border-color: #6c8fea; }
+html[data-theme="dark"] .hover\:border-\[\#9db6f3\]:hover:where(:not([data-paper], [data-paper] *)) { border-color: #9db6f3; }
+html[data-theme="dark"] .hover\:border-\[\#9fb4ea\]:hover:where(:not([data-paper], [data-paper] *)) { border-color: #9fb4ea; }
+html[data-theme="dark"] .hover\:border-sky-300:hover:where(:not([data-paper], [data-paper] *)) { border-color: var(--color-sky-300); }
+html[data-theme="dark"] .hover\:border-slate-300:hover:where(:not([data-paper], [data-paper] *)) { border-color: #44528f; }
+html[data-theme="dark"] .hover\:\!bg-sky-100:hover:where(:not([data-paper], [data-paper] *)) { background-color: #1b3279 !important; }
+html[data-theme="dark"] .hover\:bg-\[\#3557c4\]:hover:where(:not([data-paper], [data-paper] *)) { background-color: #4a70e0; }
+html[data-theme="dark"] .hover\:bg-\[\#16213b\]:hover:where(:not([data-paper], [data-paper] *)) { background-color: #3c4a86; }
+html[data-theme="dark"] .hover\:bg-\[\#e9effd\]:hover:where(:not([data-paper], [data-paper] *)) { background-color: #1b2657; }
+html[data-theme="dark"] .hover\:bg-\[\#f1f5fd\]:hover:where(:not([data-paper], [data-paper] *)) { background-color: #1b2657; }
+html[data-theme="dark"] .hover\:bg-\[\#f7f9fe\]:hover:where(:not([data-paper], [data-paper] *)) { background-color: #101839; }
+html[data-theme="dark"] .hover\:bg-\[var\(--frame-active\)\]:hover:where(:not([data-paper], [data-paper] *)) { background-color: var(--frame-active); }
+html[data-theme="dark"] .hover\:bg-\[var\(--frame-hover\)\]:hover:where(:not([data-paper], [data-paper] *)) { background-color: var(--frame-hover); }
+html[data-theme="dark"] .hover\:bg-\[var\(--stage-active\)\]:hover:where(:not([data-paper], [data-paper] *)) { background-color: var(--stage-active); }
+html[data-theme="dark"] .hover\:bg-rose-50:hover:where(:not([data-paper], [data-paper] *)) { background-color: #36142f; }
+html[data-theme="dark"] .hover\:bg-rose-700:hover:where(:not([data-paper], [data-paper] *)) { background-color: var(--color-rose-700); }
+html[data-theme="dark"] .hover\:bg-sky-50:hover:where(:not([data-paper], [data-paper] *)) { background-color: #1b2657; }
+html[data-theme="dark"] .hover\:bg-sky-800:hover:where(:not([data-paper], [data-paper] *)) { background-color: #4a70e0; }
+html[data-theme="dark"] .hover\:bg-slate-50:hover:where(:not([data-paper], [data-paper] *)) { background-color: #101839; }
+html[data-theme="dark"] .hover\:bg-slate-100:hover:where(:not([data-paper], [data-paper] *)) { background-color: #1b2657; }
+html[data-theme="dark"] .hover\:bg-slate-900:hover:where(:not([data-paper], [data-paper] *)) { background-color: #3c4a86; }
+html[data-theme="dark"] .hover\:bg-white\/10:hover:where(:not([data-paper], [data-paper] *)) { background-color: color-mix(in oklab, var(--color-white) 10%, transparent); }
+html[data-theme="dark"] .hover\:text-\[var\(--frame-ink\)\]:hover:where(:not([data-paper], [data-paper] *)) { color: var(--frame-ink); }
+html[data-theme="dark"] .hover\:text-\[var\(--stage-text\)\]:hover:where(:not([data-paper], [data-paper] *)) { color: var(--stage-text); }
+html[data-theme="dark"] .hover\:text-sky-700:hover:where(:not([data-paper], [data-paper] *)) { color: #a9c1ff; }
+html[data-theme="dark"] .hover\:text-sky-800:hover:where(:not([data-paper], [data-paper] *)) { color: #a9c1ff; }
+html[data-theme="dark"] .hover\:text-slate-900:hover:where(:not([data-paper], [data-paper] *)) { color: #eaf0ff; }
+html[data-theme="dark"] .hover\:text-white:hover:where(:not([data-paper], [data-paper] *)) { color: var(--color-white); }
+html[data-theme="dark"] .hover\:decoration-sky-700:hover:where(:not([data-paper], [data-paper] *)) { text-decoration-color: #a9c1ff; }
+html[data-theme="dark"] .hover\:decoration-sky-800:hover:where(:not([data-paper], [data-paper] *)) { text-decoration-color: #a9c1ff; }
+}
+html[data-theme="dark"] .focus\:border-sky-400:focus:where(:not([data-paper], [data-paper] *)) { border-color: var(--color-sky-400); }
+html[data-theme="dark"] .focus\:border-sky-600:focus:where(:not([data-paper], [data-paper] *)) { border-color: #7f9ef5; }
+html[data-theme="dark"] .focus\:ring-1:focus:where(:not([data-paper], [data-paper] *)) { box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .focus\:ring-2:focus:where(:not([data-paper], [data-paper] *)) { box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .focus\:ring-sky-400:focus:where(:not([data-paper], [data-paper] *)) { --tw-ring-color: var(--color-sky-400); }
+html[data-theme="dark"] .focus\:ring-sky-400\/40:focus:where(:not([data-paper], [data-paper] *)) { --tw-ring-color: color-mix(in oklab, var(--color-sky-400) 40%, transparent); }
+html[data-theme="dark"] .focus\:ring-sky-600\/25:focus:where(:not([data-paper], [data-paper] *)) { --tw-ring-color: rgba(127, 158, 245, 0.25); }
+html[data-theme="dark"] .focus-visible\:border-\[\#6c8fea\]:focus-visible:where(:not([data-paper], [data-paper] *)) { border-color: #6c8fea; }
+html[data-theme="dark"] .focus-visible\:ring-2:focus-visible:where(:not([data-paper], [data-paper] *)) { box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .focus-visible\:ring-sky-600:focus-visible:where(:not([data-paper], [data-paper] *)) { --tw-ring-color: #7f9ef5; }
+html[data-theme="dark"] .focus-visible\:ring-white:focus-visible:where(:not([data-paper], [data-paper] *)) { --tw-ring-color: #151e47; }
+@media (hover: hover) {
+html[data-theme="dark"] .enabled\:hover\:bg-slate-50:enabled:hover:where(:not([data-paper], [data-paper] *)) { background-color: #101839; }
+}
+html[data-theme="dark"] .disabled\:\!bg-transparent:disabled:where(:not([data-paper], [data-paper] *)) { background-color: rgba(194, 205, 238, 0) !important; }
+html[data-theme="dark"] .disabled\:bg-slate-50:disabled:where(:not([data-paper], [data-paper] *)) { background-color: #101839; }
+html[data-theme="dark"] .disabled\:text-slate-300:disabled:where(:not([data-paper], [data-paper] *)) { color: #8e9bd0; }
+html[data-theme="dark"] .disabled\:text-slate-500:disabled:where(:not([data-paper], [data-paper] *)) { color: #c2cdee; }
+html[data-theme="dark"] .disabled\:text-slate-600:disabled:where(:not([data-paper], [data-paper] *)) { color: #dbe2f8; }
+@media (hover: hover) {
+html[data-theme="dark"] .disabled\:hover\:bg-transparent:disabled:hover:where(:not([data-paper], [data-paper] *)) { background-color: rgba(194, 205, 238, 0); }
+html[data-theme="dark"] .disabled\:hover\:text-slate-600:disabled:hover:where(:not([data-paper], [data-paper] *)) { color: #dbe2f8; }
+}
+html[data-theme="dark"] .has-\[\:checked\]\:border-sky-600:has(:checked):where(:not([data-paper], [data-paper] *)) { border-color: #7f9ef5; }
+html[data-theme="dark"] .has-\[\:checked\]\:bg-sky-50:has(:checked):where(:not([data-paper], [data-paper] *)) { background-color: #1b2657; }
+html[data-theme="dark"] .has-\[\:focus-visible\]\:outline-\[var\(--accent\)\]:has(:focus-visible):where(:not([data-paper], [data-paper] *)) { outline-color: var(--accent); }
+html[data-theme="dark"] .has-\[\:focus-visible\]\:outline-sky-600:has(:focus-visible):where(:not([data-paper], [data-paper] *)) { outline-color: #7f9ef5; }
+html[data-theme="dark"] .aria-expanded\:\!bg-\[var\(--frame-active\)\][aria-expanded="true"]:where(:not([data-paper], [data-paper] *)) { background-color: var(--frame-active) !important; }
+html[data-theme="dark"] .aria-pressed\:bg-\[var\(--frame-active\)\][aria-pressed="true"]:where(:not([data-paper], [data-paper] *)) { background-color: var(--frame-active); }
+html[data-theme="dark"] .aria-pressed\:text-sky-800[aria-pressed="true"]:where(:not([data-paper], [data-paper] *)) { color: #a9c1ff; }
+html[data-theme="dark"] .aria-\[invalid\=true\]\:border-rose-500[aria-invalid="true"]:where(:not([data-paper], [data-paper] *)) { border-color: var(--color-rose-500); }
+html[data-theme="dark"] .aria-\[invalid\=true\]\:focus\:ring-rose-500\/25[aria-invalid="true"]:focus:where(:not([data-paper], [data-paper] *)) { --tw-ring-color: color-mix(in oklab, var(--color-rose-500) 25%, transparent); }
+@media not (min-width: 64rem) {
+html[data-theme="dark"] .max-lg\:border-slate-200:where(:not([data-paper], [data-paper] *)) { border-color: #2c3a74; }
+}
+@media not (min-width: 48rem) {
+html[data-theme="dark"] .max-md\:border-\[var\(--frame-hair\)\]:where(:not([data-paper], [data-paper] *)) { border-color: var(--frame-hair); }
+}
+@media not (min-width: 40rem) {
+html[data-theme="dark"] .max-sm\:border-\[var\(--frame-hair\)\]:where(:not([data-paper], [data-paper] *)) { border-color: var(--frame-hair); }
+html[data-theme="dark"] .max-sm\:bg-\[var\(--stage\)\]:where(:not([data-paper], [data-paper] *)) { background-color: var(--stage); }
+html[data-theme="dark"] .max-sm\:bg-white:where(:not([data-paper], [data-paper] *)) { background-color: #151e47; }
+html[data-theme="dark"] .max-sm\:ring-2:where(:not([data-paper], [data-paper] *)) { box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .max-sm\:ring-white:where(:not([data-paper], [data-paper] *)) { --tw-ring-color: #151e47; }
+html[data-theme="dark"] .max-sm\:odd\:border-slate-200:nth-child(odd):where(:not([data-paper], [data-paper] *)) { border-color: #2c3a74; }
+}
+@media (min-width: 981px) {
+html[data-theme="dark"] .min-\[981px\]\:border-slate-200:where(:not([data-paper], [data-paper] *)) { border-color: #2c3a74; }
+html[data-theme="dark"] .min-\[981px\]\:bg-\[\#f5f6f9\]:where(:not([data-paper], [data-paper] *)) { background-color: #0f1636; }
+}
+@media (min-width: 40rem) {
+html[data-theme="dark"] .sm\:border-slate-200:where(:not([data-paper], [data-paper] *)) { border-color: #2c3a74; }
+html[data-theme="dark"] .sm\:shadow-\[0_12px_32px_-12px_rgba\(20\,31\,66\,0\.28\)\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: 0 12px 32px -12px var(--tw-shadow-color, #141f4247); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .sm\:shadow-float:where(:not([data-paper], [data-paper] *)) { box-shadow: 0 12px 32px -12px #0d152647; }
+html[data-theme="dark"] .sm\:before\:bg-\[\#cdd9f6\]:where(:not([data-paper], [data-paper] *)):before { background-color: #1b3279; }
+}
+@media (min-width: 48rem) {
+html[data-theme="dark"] .md\:border-\[var\(--frame-hair\)\]:where(:not([data-paper], [data-paper] *)) { border-color: var(--frame-hair); }
+html[data-theme="dark"] .md\:bg-white:where(:not([data-paper], [data-paper] *)) { background-color: #151e47; }
+html[data-theme="dark"] .md\:shadow-\[0_14px_32px_-14px_rgba\(8\,14\,40\,0\.55\)\]:where(:not([data-paper], [data-paper] *)) { --tw-shadow: 0 14px 32px -14px var(--tw-shadow-color, #080e288c); box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+html[data-theme="dark"] .md\:shadow-none:where(:not([data-paper], [data-paper] *)) { --tw-shadow: 0 0 #0000; box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow); }
+}
+@media (min-width: 48rem) {
+@media (hover: hover) {
+html[data-theme="dark"] .md\:hover\:border-\[\#9fb4ea\]:hover:where(:not([data-paper], [data-paper] *)) { border-color: #9fb4ea; }
+html[data-theme="dark"] .md\:hover\:bg-white:hover:where(:not([data-paper], [data-paper] *)) { background-color: #151e47; }
+}
+}
+@media (min-width: 64rem) {
+html[data-theme="dark"] .lg\:border-slate-100:where(:not([data-paper], [data-paper] *)) { border-color: #26336f; }
+html[data-theme="dark"] .lg\:border-slate-200:where(:not([data-paper], [data-paper] *)) { border-color: #2c3a74; }
+html[data-theme="dark"] .lg\:bg-\[\#e9effd\]:where(:not([data-paper], [data-paper] *)) { background-color: #1b2657; }
+}
+@container (min-width: 800px) {
+html[data-theme="dark"] :where(.\@\[800px\]\:divide-slate-200 > :not(:last-child)):where(:not([data-paper], [data-paper] *)) { border-color: #2c3a74; }
+html[data-theme="dark"] .\@\[800px\]\:text-inherit:where(:not([data-paper], [data-paper] *)) { color: inherit; }
+}
+@container (min-width: 1040px) {
+html[data-theme="dark"] .\@\[1040px\]\:border-\[var\(--frame-hair\)\]:where(:not([data-paper], [data-paper] *)) { border-color: var(--frame-hair); }
+}
+html[data-theme="dark"] .\[\&_a\]\:text-sky-300 a:where(:not([data-paper], [data-paper] *)) { color: var(--color-sky-300); }
+html[data-theme="dark"] .\[\&_a\]\:text-sky-700 a:where(:not([data-paper], [data-paper] *)) { color: #a9c1ff; }
+html[data-theme="dark"] .\[\&_a\]\:text-white a:where(:not([data-paper], [data-paper] *)) { color: var(--color-white); }
+html[data-theme="dark"] .\[\&_dt\]\:\!text-\[var\(--stage-muted\)\] dt:where(:not([data-paper], [data-paper] *)) { color: var(--stage-muted) !important; }
+html[data-theme="dark"] .\[\&_dt\]\:text-slate-900 dt:where(:not([data-paper], [data-paper] *)) { color: #eaf0ff; }
+html[data-theme="dark"] .\[\&_figcaption\]\:\!text-\[var\(--stage-muted\)\] figcaption:where(:not([data-paper], [data-paper] *)) { color: var(--stage-muted) !important; }
+html[data-theme="dark"] .\[\&_figure\]\:\!border-\[var\(--stage-edge\)\] figure:where(:not([data-paper], [data-paper] *)) { border-color: var(--stage-edge) !important; }
+html[data-theme="dark"] .\[\&_figure\]\:\!bg-\[var\(--stage-raise\)\] figure:where(:not([data-paper], [data-paper] *)) { background-color: var(--stage-raise) !important; }
+html[data-theme="dark"] .\[\&_figure\]\:\!text-\[var\(--stage-text\)\] figure:where(:not([data-paper], [data-paper] *)) { color: var(--stage-text) !important; }
+html[data-theme="dark"] .\[\&_figure\]\:\!shadow-\[0_32px_60px_-30px_rgba\(8\,14\,40\,0\.65\)\] figure:where(:not([data-paper], [data-paper] *)) { --tw-shadow: 0 32px 60px -30px var(--tw-shadow-color, #080e28a6) !important; box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow) !important; }
+html[data-theme="dark"] .\[\&_figure_\*\]\:\!border-\[var\(--stage-hair\)\] figure *:where(:not([data-paper], [data-paper] *)) { border-color: var(--stage-hair) !important; }
+html[data-theme="dark"] .\[\&_strong\]\:text-slate-900 strong:where(:not([data-paper], [data-paper] *)) { color: #eaf0ff; }
+html[data-theme="dark"] .\[\&\+\&\]\:border-slate-200 + .\[\&\+\&\]\:border-slate-200:where(:not([data-paper], [data-paper] *)) { border-color: #2c3a74; }
+@media not (min-width: 40rem) {
+html[data-theme="dark"] .max-sm\:\[\&\:nth-child\(n\+3\)\]\:border-slate-200:nth-child(n+3):where(:not([data-paper], [data-paper] *)) { border-color: #2c3a74; }
+}
+html[data-theme="dark"] .\[\&\>\*\]\:border-slate-200 > *:where(:not([data-paper], [data-paper] *)) { border-color: #2c3a74; }
+html[data-theme="dark"] .\[\&\>div\]\:border-slate-200 > div:where(:not([data-paper], [data-paper] *)) { border-color: #2c3a74; }
+html[data-theme="dark"] .\[\&\>div\>div\]\:border-slate-200 > div > div:where(:not([data-paper], [data-paper] *)) { border-color: #2c3a74; }
+html[data-theme="dark"] .\[\&\>div\>div\]\:bg-white > div > div:where(:not([data-paper], [data-paper] *)) { background-color: #151e47; }
+html[data-theme="dark"] .\[\&\>li\]\:border-slate-200 > li:where(:not([data-paper], [data-paper] *)) { border-color: #2c3a74; }
+@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) {
+html[data-theme="dark"] .\[\@media\(hover\:hover\)_and_\(pointer\:fine\)\]\:hover\:border-\[\#9db6f3\]:hover:where(:not([data-paper], [data-paper] *)) { border-color: #9db6f3; }
+html[data-theme="dark"] .\[\@media\(hover\:hover\)_and_\(pointer\:fine\)\]\:hover\:border-sky-600:hover:where(:not([data-paper], [data-paper] *)) { border-color: #7f9ef5; }
+html[data-theme="dark"] .\[\@media\(hover\:hover\)_and_\(pointer\:fine\)\]\:hover\:border-slate-300:hover:where(:not([data-paper], [data-paper] *)) { border-color: #44528f; }
+html[data-theme="dark"] .\[\@media\(hover\:hover\)_and_\(pointer\:fine\)\]\:hover\:bg-\[\#f5f7fc\]:hover:where(:not([data-paper], [data-paper] *)) { background-color: #101839; }
+html[data-theme="dark"] .\[\@media\(hover\:hover\)_and_\(pointer\:fine\)\]\:hover\:bg-\[var\(--frame-hover\)\]:hover:where(:not([data-paper], [data-paper] *)) { background-color: var(--frame-hover); }
+html[data-theme="dark"] .\[\@media\(hover\:hover\)_and_\(pointer\:fine\)\]\:hover\:bg-\[var\(--stage-active\)\]:hover:where(:not([data-paper], [data-paper] *)) { background-color: var(--stage-active); }
+html[data-theme="dark"] .\[\@media\(hover\:hover\)_and_\(pointer\:fine\)\]\:hover\:bg-sky-50:hover:where(:not([data-paper], [data-paper] *)) { background-color: #1b2657; }
+html[data-theme="dark"] .\[\@media\(hover\:hover\)_and_\(pointer\:fine\)\]\:hover\:bg-slate-50:hover:where(:not([data-paper], [data-paper] *)) { background-color: #101839; }
+html[data-theme="dark"] .\[\@media\(hover\:hover\)_and_\(pointer\:fine\)\]\:hover\:bg-slate-200:hover:where(:not([data-paper], [data-paper] *)) { background-color: #26336f; }
+html[data-theme="dark"] .\[\@media\(hover\:hover\)_and_\(pointer\:fine\)\]\:hover\:bg-slate-200\/70:hover:where(:not([data-paper], [data-paper] *)) { background-color: rgba(38, 51, 111, 0.7); }
+html[data-theme="dark"] .\[\@media\(hover\:hover\)_and_\(pointer\:fine\)\]\:hover\:bg-white\/5:hover:where(:not([data-paper], [data-paper] *)) { background-color: color-mix(in oklab, var(--color-white) 5%, transparent); }
+html[data-theme="dark"] .\[\@media\(hover\:hover\)_and_\(pointer\:fine\)\]\:hover\:bg-white\/10:hover:where(:not([data-paper], [data-paper] *)) { background-color: color-mix(in oklab, var(--color-white) 10%, transparent); }
+html[data-theme="dark"] .\[\@media\(hover\:hover\)_and_\(pointer\:fine\)\]\:hover\:text-\[var\(--frame-ink\)\]:hover:where(:not([data-paper], [data-paper] *)) { color: var(--frame-ink); }
+html[data-theme="dark"] .\[\@media\(hover\:hover\)_and_\(pointer\:fine\)\]\:hover\:text-sky-700:hover:where(:not([data-paper], [data-paper] *)) { color: #a9c1ff; }
+html[data-theme="dark"] .\[\@media\(hover\:hover\)_and_\(pointer\:fine\)\]\:hover\:text-white:hover:where(:not([data-paper], [data-paper] *)) { color: var(--color-white); }
+}
+}
+}
+}

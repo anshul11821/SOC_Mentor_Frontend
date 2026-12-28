@@ -121,8 +121,8 @@ export function TriageStory({ wrap }: { wrap: string }) {
                 <div className={css.answer}>
                   <p className="text-[13px] text-[#8b98b0]">Step 7 of 10, worth 8 of the task&apos;s 100 step points</p>
                   <p className="mt-2 text-[16px] font-medium leading-[1.5] text-white" style={{ textWrap: "pretty" }}>
-                    Now investigate ALR-2101 with the evidence below. Choose the verdict, say whether you would escalate, and tick every ATT&amp;CK
-                    technique the events show being used against the company, or none if they show none.
+                    Now investigate ALR-2101 with the evidence below. Choose the verdict and say whether you would escalate. Tick the
+                    techniques the evidence shows, whatever your verdict; choose none only when the activity matches no technique.
                   </p>
                   <p className="mt-5 text-[13px] font-semibold text-white">Your verdict</p>
                   <ul aria-label="Verdict choices" className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -134,7 +134,7 @@ export function TriageStory({ wrap }: { wrap: string }) {
                     <li style={i(5)} className={choice}>{dot}No, close it at L1</li>
                   </ul>
                   <p className="mt-4 text-[13px] leading-[1.55] text-[#8b98b0]">
-                    Then tick the ATT&amp;CK techniques from a list of eight, such as T1567 Exfiltration Over Web Service and T1078 Valid Accounts.
+                    Then tick the ATT&amp;CK techniques from a list of eight, such as T1053.005 Scheduled Task and T1078 Valid Accounts.
                   </p>
                   <div className="mt-6">
                     <span className={`${css.stamp} font-mono text-[13px]`}>Checked against the answer key</span>

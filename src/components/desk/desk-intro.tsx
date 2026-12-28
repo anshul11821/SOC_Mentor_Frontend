@@ -18,8 +18,8 @@ import { Spotlight } from "./spotlight";
 interface Card { title: string; text: string; /** What it lights. None: a plain dim. */ sel?: string; /** What it brings into view, when that is not the whole lit part. */ see?: string }
 const CARDS: Card[] = [
   { title: "This is your Working Desk", text: "Every task of SOC 100 and SOC 101 is done here. The sixteen weeks run across the top, with this week's tasks beside or below them; a task opens when every earlier required task of its tier is submitted. These cards lock nothing: you can click anything, at any time." },
-  { title: "The task", sel: "main.desk-panel", see: 'section[aria-label="Steps"]', text: "Read the chapter, then answer the steps in order. The ? in a row is Step help, and the first time you open a step its guide starts by itself; Show me how runs it again. The toolbar at the foot holds your evidence: an amber dot marks where the step in hand reads from." },
-  { title: "How your work is marked", sel: 'li:has(> [data-step="0"])', text: "Each step is checked when you press Check my answer, and your first answer is the one recorded. A task is 110 points, 100 in its steps and 10 for one Inbox message; you pass at 88. Where a step fails the task by itself, the task says which. Start with the reading." },
+  { title: "The task", sel: "main.desk-panel", see: 'section[aria-label="Steps"]', text: "Read the chapter, then answer the steps in order. The ? in a row is Step help, and the first time you open a step its guide starts by itself; Show me how runs it again. The toolbar at the foot holds your applications and the evidence in them: an amber dot marks where the step in hand reads from." },
+  { title: "How your work is marked", sel: 'li:has(> [data-step="0"])', text: "Each step is checked when you press Check my answer, and your first answer is the one recorded. A task is 110 points, 100 in its steps and 10 for your reply to one message in Mail; you pass at 88. Where a step fails the task by itself, the task says which. Start with the reading." },
 ];
 
 const seenKey = () => `soc:tour:desk:${userKey()}`;

@@ -54,10 +54,22 @@ Three things to know before you start:
 3. Read the chapter. The reading is the first step and carries no points.
 4. Work the task steps in order. A step opens in a window: its evidence (an alert, a table, log lines or a note) is on the left and your answer is beside it on the right. On a phone a switch at the top moves between the two. **Read first** names where the step's facts are.
 5. Press Check my answer. Your first answer is final. The step then shows the right answer and the reason for it.
-6. Reply to the task's message in the Inbox. One message arrives part way through, and it has its own row in the step list. It holds the next step until you answer it, and your reply is worth 10 points.
+6. Reply to the task's message in Mail. One message arrives part way through, and it has its own row in the step list. It holds the next step until you answer it, and your reply is worth 10 points.
 7. When every step and your reply are done, press Submit. Submitting seals the task and releases your score.
 
-On every step, **Show me how** walks you through it: what to do, where the facts are (it waits while you open each place yourself), one practice question that is not marked and can be tried again, then where to finish. It never opens anything for you and never touches your answer. It starts by itself the first time you open each step; close it with × or Escape, and press its button to run it again, as often as you like. Beside it, **Step help** gives what to do, a **Why** note and up to two **Hints**, one at a time. A hint never gives the answer and costs no points. The toolbar at the foot holds the evidence you have reached so far, sorted by where it comes from, and the **Glossary** for SOC terms. Use them before you answer. **Desk guide**, the last cell of the toolbar, opens this guide beside your work and can show the first-visit tour again.
+On every step, **Show me how** walks you through it: what to do, where the facts are (it waits while you open each place yourself), one practice question that is not marked and can be tried again, then where to finish. It never opens anything for you and never touches your answer. It starts by itself the first time you open each step; close it with × or Escape, and press its button to run it again, as often as you like. Beside it, **Step help** gives what to do, a **Why** note and up to two **Hints**, one at a time. A hint never gives the answer and costs no points. The toolbar at the foot is your workstation. Each name on it is an application, and each window shows which one it belongs to:
+
+| Application | What opens |
+|---|---|
+| **Queue** | The task's alerts side by side, and the handover notes. |
+| **Logs** | The machine, network, sign-in and email records your steps have given you. It is not a live search. |
+| **Threat Intel** | Intel and sandbox records, rule notes, the Detection Library and the ATT&CK reference. |
+| **Client Records** | The client's file: what is approved, expected or scheduled. |
+| **Service Desk** | Tickets others wrote, your own notes and the defang helper. In SOC 100, which has no tickets, it is called **Notes**. |
+| **Runbooks** | The chapter reading, the playbooks and the **Glossary** for SOC terms. |
+| **Mail** | Messages about your tasks, and your reply. |
+
+The evidence applications hold what you have reached so far. Use them before you answer. Where a screen lets you run a search for real, it is called **SIEM**. **Home** takes you to your tasks and scores. **Desk guide**, the last cell, opens this guide beside your work and can show the first-visit tour again.
 
 Inside a task the order is fixed: you cannot answer step 4 before steps 1 to 3. Between tasks, a task opens when every earlier task of its tier is submitted, whether or not it was passed. SOC 100 and SOC 101 are separate: SOC 101 does not need SOC 100. The Calendar gives a suggested pace and never locks anything.`,
   },
@@ -78,18 +90,18 @@ Inside a task the order is fixed: you cannot answer step 4 before steps 1 to 3. 
 
 **When L1 may close a true positive.** L1 escalates every true positive, except one that a control already stopped, with no user action and nothing left to contain. L1 closes that one with a ticket that says what stopped it.
 
-**Techniques on a verdict step.** Tick the ATT&CK techniques the evidence shows, whatever the verdict. Choose none only when the activity matches no technique. Your share is the number of techniques you ticked correctly, divided by the number of techniques that either you or the answer key ticked. A missed technique and an extra one both cost you.
+**Techniques on a verdict step.** A technique names a behaviour, not a verdict. Tick every listed technique that the behaviour matches, even when it turns out to be approved or harmless; the verdict is where you say whether it was hostile. Choose none only when no behaviour you can see matches a listed technique, for example when what the alert names did not happen. Tick Valid Accounts when an account is misused, or when the account's use is itself what the alert reports. An ordinary sign-in in the background does not count. Your share is the number of techniques you ticked correctly, divided by the number of techniques that either you or the answer key ticked. A missed technique and an extra one both cost you. Some steps also accept a technique without requiring it: ticking it or leaving it out loses nothing.
 
-**Written answers.** Each write step has a minimum word count and a list of facts the answer must contain, for example the host name, the verdict and the next action. Under the minimum, the step scores zero. At or over it, each fact found earns an equal share of the points. A fact is found when your text contains one of the accepted words or phrases for it. That is the keyword check. When an AI model is switched on it marks the answer against the same facts instead, and the result is labelled as the model's; it can be wrong. No person marks it either way. Some written steps also check for advice that is the opposite of the method. An answer that gives it earns at most half the points, does not pass the step, and is told why. After you answer, the step shows a model answer and the facts it looked for, so you can compare. Only the first 6,000 characters of a written answer are kept.`,
+**Written answers.** Each write step has a minimum word count and a list of facts the answer must contain, for example the host name, the verdict and the next action. Under the minimum, the step scores zero. At or over it, each fact found earns an equal share of the points. A fact is found when your text contains one of the accepted words or phrases for it. That is the keyword check. When an AI model is switched on it marks the answer against the same facts instead, with two further lines: clear (the reader it is for follows it on the first reading) and complete (it answers all that the question asks). Each line earns an equal share. The result is labelled as the model's; it can be wrong. No person marks it either way. Some written steps also check for advice that is the opposite of the method. An answer that gives it earns at most half the points, does not pass the step, and is told why. After you answer, the step shows a model answer and the facts it looked for, so you can compare. Only the first 6,000 characters of a written answer are kept.`,
   },
   {
     id: "marking",
     title: "How a task is marked",
-    md: `- **A task is worth 110 points**: 100 shared between its steps, and 10 for your reply to the Inbox message. Tasks you submitted before Inbox replies were scored stay out of 100.
+    md: `- **A task is worth 110 points**: 100 shared between its steps, and 10 for your reply to the message in Mail. Tasks you submitted before Mail replies were scored stay out of 100.
 - **The pass mark is 80% of the task's total**, which is 88 of 110. You pass when every step is answered, you replied to the message, you submitted the task, your total reaches the pass mark and you got no critical step wrong.
 - **Your score is released when you submit.** Until then each step shows its own result, but the task shows no total.
 - **Your first answer to a step stands.** Once you press Check my answer, the answer is recorded and cannot be changed. Read the evidence before you answer.
-- **Steps go in order.** A step opens when every step before it is answered. The step after the Inbox message opens when you have replied.
+- **Steps go in order.** A step opens when every step before it is answered. The step after the message in Mail opens when you have replied.
 - **A wrong critical step fails the task whatever the score.** Some verdict steps are critical: giving the wrong verdict, or the wrong escalate decision, on a real high-severity attack fails the task. Some choose-one steps are critical too, such as a containment choice that leaves the attacker in. The step itself is not labelled.
 - **A step can earn part of its points.** Tick all, fill in, verdict and write steps all give partial credit.
 
@@ -100,7 +112,7 @@ Scores are platform figures worked out from your answers. They are not a reviewe
     title: "Starting a task again",
     md: `Once you have submitted a task you can start it again, passed or not. Before you submit, you cannot.
 
-- **All your answers to that task are cleared**, including your Inbox reply and the submission. The first answer rule then applies afresh.
+- **All your answers to that task are cleared**, including your Mail reply and the submission. The first answer rule then applies afresh.
 - **The attempt is counted.** Your record shows which attempt a result came from.
 - **The task's data is the same.** There are no variants yet, so on a retry you have already seen the answers and the reasons. A pass on a second attempt shows you learned the reasons. It is not the same as a first-attempt pass, and the record says which it was.
 - **A certificate not yet issued is held back** until you pass the task again. This applies even if you start again a task you had passed. A certificate already issued stays.`,

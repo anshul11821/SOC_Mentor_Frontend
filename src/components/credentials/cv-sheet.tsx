@@ -42,7 +42,7 @@ export function CvSheet({ cv, ghost = false }: { cv: Cv; ghost?: boolean }) {
   const s = cv.stats;
   const contact = [cv.location, cv.qualification].filter(Boolean);
   return (
-    <article data-block className="print-area min-w-0 space-y-6 rounded-md border border-slate-200 bg-white p-5 shadow-[0_18px_36px_-24px_rgba(20,31,66,0.45)] sm:p-10 print:p-0 print:[zoom:0.86]">
+    <article data-block data-paper className="print-area min-w-0 space-y-6 rounded-md border border-slate-200 bg-white p-5 shadow-[0_18px_36px_-24px_rgba(20,31,66,0.45)] sm:p-10 print:p-0 print:[zoom:0.86]">
       <header className="flex flex-col justify-between gap-x-10 gap-y-2 border-t-[5px] sm:flex-row sm:items-end print:flex-row print:items-end border-[#2747ab] pt-5 [print-color-adjust:exact]">
         <h2 style={{ fontFamily: "var(--font-cormorant), Georgia, serif" }} className="min-w-0 text-[42px] font-bold leading-[0.95] tracking-tight text-slate-900 [overflow-wrap:anywhere] sm:text-[52px]">{cv.name}</h2>
         {(contact.length > 0 || cv.linkedin) && (
@@ -57,7 +57,7 @@ export function CvSheet({ cv, ghost = false }: { cv: Cv; ghost?: boolean }) {
         <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4 print:grid-cols-4">
           {([
             ["Tasks passed", `${s.labsPassed} of ${s.labsTotal}`],
-            ["Average score", s.averagePercent === null ? "None yet" : `${Math.round(s.averagePercent)}%`],
+            ["Average score", s.averagePercent === null ? "None yet" : `${s.averagePercent}%`],
             ["Passed first try", String(s.firstTry)],
             ["Certificates", String(cv.certificates.length)],
           ] as const).map(([k, v]) => <div key={k} className="flex flex-col-reverse"><dt className="mt-1 text-[13px] text-slate-600">{k}</dt><dd className="font-mono text-[20px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-slate-900">{v}</dd></div>)}

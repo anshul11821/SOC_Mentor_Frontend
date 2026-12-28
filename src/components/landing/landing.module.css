@@ -20,7 +20,6 @@
 
 .display {
   font-family: var(--font-display), var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
-  font-stretch: 112%;
 }
 
 /* ---------------------------------------------------------------- buttons */

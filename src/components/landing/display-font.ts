@@ -1,5 +1,5 @@
-import { Archivo } from "next/font/google";
+import { Saira } from "next/font/google";
 
-// The landing page's display face: Archivo with its width axis, set a little wide for headings. Loaded here and put
-// on the landing page's own root, so the app's body font (app/layout.tsx) is untouched.
-export const display = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-display", display: "swap" });
+// The display face, for headings only: Saira, as GRC Mentor (owner, 28 Dec 2026). Loaded here and put on a root (the
+// landing page, the app shell), so the body font in app/layout.tsx is untouched.
+export const display = Saira({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--font-display", display: "swap" });

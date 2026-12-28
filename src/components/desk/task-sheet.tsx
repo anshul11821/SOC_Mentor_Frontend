@@ -300,7 +300,7 @@ function Sheet({ data, covered, onStep, onChapter }: { data: ChapterOut; covered
   const msgFull = (data.message?.result?.score ?? (data.message?.result?.correct ? msgPts : 0)) >= msgPts;
   // The step a waiting message holds: the Inbox is the next thing to do, not that step.
   const heldStep = msgState === "waiting" ? data.message?.holdStep ?? null : null;
-  const waitsFor = msg && (msg.at < lab.steps ? `Step ${msg.at + 1} waits for your reply.` : "Submit waits for your reply.");
+  const waitsFor = msg && (msg.at < lab.steps && !results[msg.at + 1] ? `Step ${msg.at + 1} waits for your reply.` : "Submit waits for your reply.");
   // The key result the strip marks: the one the open row serves; with no row open, the next step's.
   const krHere = openRow ?? next;
   const showRow = (n: number) => {
@@ -312,15 +312,15 @@ function Sheet({ data, covered, onStep, onChapter }: { data: ChapterOut; covered
   // button cannot hold another). Three widths of sheet: from 900px the full table; from 640px (a 1024px window with
   // the week panel open) the same one line a row with tighter columns, the key result as its tag alone and no time
   // estimate; below 640px the three middle columns fold into a line under the instruction.
-  // From 1100px (a 1440px window) Where is 236px, so the longest place name, "Intel › Intel and sandbox records", is whole.
+  // From 1100px (a 1440px window) Where is 264px, so the longest place name, "Threat Intel › Intel and sandbox records", is whole.
   // Below that no column can hold every name, and half a name ("Queue › Handov…") tells no two rows apart: the chip is
   // the section word and the count ("Queue +1"), with the names in its title and in full on the open row's card.
   // The widths are the table's own (it is a container), so they also hold while the strip has taken its column.
-  const cols = "grid grid-cols-[24px_minmax(0,1fr)_40px_24px] gap-x-2 @[640px]:grid-cols-[32px_minmax(0,1fr)_84px_36px_100px_62px_24px] @[900px]:grid-cols-[44px_minmax(0,2fr)_96px_minmax(0,1fr)_172px_66px_40px] @[900px]:gap-x-3 @[1100px]:grid-cols-[44px_minmax(0,2fr)_96px_minmax(0,1fr)_236px_66px_40px]";
+  const cols = "grid grid-cols-[24px_minmax(0,1fr)_40px_24px] gap-x-2 @[640px]:grid-cols-[32px_minmax(0,1fr)_84px_36px_132px_62px_24px] @[900px]:grid-cols-[44px_minmax(0,2fr)_96px_minmax(0,1fr)_172px_66px_40px] @[900px]:gap-x-3 @[1100px]:grid-cols-[44px_minmax(0,2fr)_96px_minmax(0,1fr)_264px_66px_40px]";
   const cell = "hidden min-w-0 @[640px]:block";
   // The chip names the step's own evidence before the chapter reading: nearly every step also cites the reading, and a
   // column that says "Learn › Chapter reading" on every row tells no two rows apart. The reading is still counted.
-  const READING = "Learn › Chapter reading";
+  const READING = "Runbooks › Chapter reading";
   const places = (s: Step) => { const all = [...new Set(sourcesOf(ch, s).map((x) => `${x.section} › ${x.tool}`))]; return [...all.filter((x) => x !== READING), ...all.filter((x) => x === READING)]; };
   const rowsOf = [{ n: 0, t: "Read the chapter", pts: 0, kind: "Reading", o: `${ch.read.length} sections read. Nothing to submit.`, where: [READING], help: false },
     ...ch.lab.steps.map((s) => ({ n: s.n, t: s.t, pts: s.pts, kind: KIND[s.kind], o: doneWhen(s.o ?? ""), where: places(s), help: hasHelp(s) }))];
@@ -469,14 +469,14 @@ function Sheet({ data, covered, onStep, onChapter }: { data: ChapterOut; covered
                   </li>
                   {msg && n === msg.at && (
                     <li data-inbox-row data-state={msgState} className={`flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-200 py-2.5 text-[13px] leading-[1.5] ${PAD} ${msgState === "waiting" ? "bg-amber-50 text-amber-900 shadow-[inset_3px_0_0_#d97706]" : "text-slate-600"}`}>
-                      <span className={`grid h-6 w-6 shrink-0 place-items-center @[640px]:mr-1 @[900px]:mr-5 ${msgState === "waiting" || (msgState === "answered" && !msgFull) ? "text-amber-700" : msgState === "answered" ? "text-emerald-700" : "text-slate-500"}`}><Icon name={msgState !== "answered" ? "inbox" : msgFull ? "check" : "minus"} size={15} strokeWidth={msgState === "answered" ? 3 : 1.7} /></span>
+                      <span className={`grid h-6 w-6 shrink-0 place-items-center @[640px]:mr-1 @[900px]:mr-5 ${msgState === "waiting" || (msgState === "answered" && !msgFull) ? "text-amber-700" : msgState === "answered" ? "text-emerald-700" : "text-slate-500"}`}><Icon name={msgState !== "answered" ? "mail" : msgFull ? "check" : "minus"} size={15} strokeWidth={msgState === "answered" ? 3 : 1.7} /></span>
                       <p className="m-0 min-w-0 flex-1 basis-[240px]">
-                        <strong className={`font-semibold ${msgState === "waiting" ? "" : "text-slate-900"}`}>Inbox, {msgPts} points. </strong>
+                        <strong className={`font-semibold ${msgState === "waiting" ? "" : "text-slate-900"}`}>Mail, {msgPts} points. </strong>
                         {msgState === "answered" ? `Replied, ${data.message?.result?.score ?? (data.message?.result?.correct ? msgPts : 0)} of ${msgPts}.`
                           : msgState === "waiting" ? `A message from the ${msg.role} is waiting. ${waitsFor}`
-                            : `A message from the ${msg.role} arrives when you reach step ${msg.at}. You reply once, in the Inbox. ${waitsFor}`}
+                            : `A message from the ${msg.role} arrives when you reach step ${msg.at}. You reply once, in Mail. ${waitsFor}`}
                       </p>
-                      {msgState === "waiting" && <button type="button" onClick={() => openWin("inbox")} className="desk-btn desk-btn-primary focus-ring">Open the Inbox</button>}
+                      {msgState === "waiting" && <button type="button" onClick={() => openWin("inbox")} className="desk-btn desk-btn-primary focus-ring">Open Mail</button>}
                     </li>
                   )}
                 </Fragment>

@@ -9,7 +9,7 @@ import { stepHref } from "@/lib/desk";
 import { MachineTag } from "./page-bits";
 
 // The task sheet's own words for a kind of step, and the Inbox reply the score table lists beside them.
-const KIND: Record<string, string> = { read: "Read", pick: "Choose one", multi: "Tick all", fill: "Fill in", verdict: "Verdict", write: "Write", query: "Search", msg: "Inbox reply" };
+const KIND: Record<string, string> = { read: "Read", pick: "Choose one", multi: "Tick all", fill: "Fill in", verdict: "Verdict", write: "Write", query: "Search", msg: "Mail reply" };
 /** A column a phone does not draw. */
 const WIDE = "max-sm:hidden";
 const pts = (n: number) => (Math.round(n * 10) / 10).toString();

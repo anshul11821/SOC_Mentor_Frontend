@@ -33,7 +33,6 @@
 .flowTitle {
   margin-top: 18px;
   font-family: var(--font-display), var(--font-plex-sans), sans-serif;
-  font-stretch: 112%;
   font-size: 32px;
   font-weight: 600;
   line-height: 1.12;
@@ -470,7 +469,6 @@
 }
 .answer h3 {
   font-family: var(--font-display), var(--font-plex-sans), sans-serif;
-  font-stretch: 112%;
   font-size: 30px;
   font-weight: 600;
   line-height: 1.14;

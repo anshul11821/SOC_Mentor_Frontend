@@ -106,7 +106,7 @@ function LeadSteps({ n }: { n: NextUp }) {
         })}
       </ol>
       <p className="mt-auto min-h-[38px] border-t border-[var(--stage-hair)] px-5 py-2.5 font-mono text-[12px] leading-[1.5] tabular-nums text-[var(--stage-muted)]">
-        {sum !== undefined && c.lab.max > sum ? `${sum} from the steps, ${c.lab.max - sum} from your Inbox reply. ` : ""}You pass at {passAt(c)} of {c.lab.max}.
+        {sum !== undefined && c.lab.max > sum ? `${sum} from the steps, ${c.lab.max - sum} from your Mail reply. ` : ""}You pass at {passAt(c)} of {c.lab.max}.
       </p>
     </div>
   );

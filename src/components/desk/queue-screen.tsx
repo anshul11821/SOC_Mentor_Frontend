@@ -8,6 +8,7 @@ import { AttackStory } from "@/components/charts/attack-story";
 import { QueueStrip } from "@/components/charts/queue-strip";
 import { OrgBadge } from "@/components/org-badge";
 import { ApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { VERDICTS, VERDICT_MEANS, draftQueue, getQueue, getQueueAttempt, startQueue, submitQueue, type LabSummary, type QAnswer, type Verdict, type QueueAlert, type QueueClient, type QueueCondition, type QueueNote, type QueuePaper, type QueueReview, type QueueReviewAlert, type QueueSend, type QueueSet, type QueueSummary, type WazuhAlert } from "@/lib/soc";
 import { PIVOT_LABEL, dayName, dayOf, fieldsOf, hms, hostOf, leaves, pivotsOf, utc, type PivotKind } from "@/lib/alerts";
 import { fmtDate } from "@/lib/record";
@@ -38,7 +39,7 @@ export const parseQueueLink = (hash: string) => hash.match(/^#?(TQ[12]|CAP|L1)$/
 /** The figure a queue is judged on: the points score on the capstone, the share right on hostile or not on the exam (verdict accuracy for a sitting marked before 22 Dec 2026), verdict accuracy on practice. */
 export const queueBest = (q: QueueSummary) => (q.kind === "capstone" ? q.bestScore : q.kind === "exam" ? q.bestHostile ?? q.bestAccuracy : q.bestAccuracy);
 const sittings = (n: number, q: QueueSummary) => `${n} ${q.kind === "exam" ? (n === 1 ? "sitting" : "sittings") : n === 1 ? "attempt" : "attempts"}`;
-/** Where a queue stands, in the words the rail, the week's page and My scores all use. Red only when it is not passed and nothing is left to try. */
+/** Where a queue stands, in the words the rail, the week's page and My Submissions all use. Red only when it is not passed and nothing is left to try. */
 export function queueState(q: QueueSummary): { label: string; tone: "mute" | "steel" | "green" | "amber" | "rose"; locked: boolean } {
   const best = queueBest(q);
   if (!q.open) return { label: q.whyClosed ?? "Not open yet", tone: "mute", locked: true };
@@ -397,16 +398,16 @@ function Triage({ id, sets, markOf, side, noteSide, listHead, noteLabel, foot }:
 }
 
 /** What the learner is told before starting, less what the band above it says (the alerts, the pass rule, the attempts left, the time). Every line is a rule the server holds (backend/app/queues.py). */
-function rules(q: QueueSummary): [string, React.ReactNode][] {
+function rules(q: QueueSummary, tutor: boolean): [string, React.ReactNode][] {
   const exam = q.kind === "exam", cap = q.kind === "capstone";
   return [
     ["list", cap ? `One shift of ${q.parts} days at one client, ${q.alerts / q.parts} alerts a day, in the order they fired. A day opens when the one before it is submitted. It is a separate shift: nothing from the triage queues carries over.` : exam ? "The alerts come from two clients' queues, in the order they fired. Nothing is shuffled. It is a separate shift: nothing from the triage queues or the capstone carries over." : "The alerts come from one client's queue, in the order they fired. Nothing is shuffled."],
     ["checkSquare", `Each alert asks for three decisions: the verdict, the priority, and what settles it. The verdict is worth 60 of an alert's 100 points, the other two 20 each.${exam ? " On this exam the points make a score that you are shown. They do not decide the pass." : ""}`],
-    ...(cap ? [["edit", "Each day ends with a handover note of at least 40 words for the next shift. Name each alert you escalated by its reference, the host or user affected, and what to watch. It is checked for those facts being named, not for the writing."] as [string, string]] : []),
+    ...(cap ? [["edit", "Each day ends with a handover note of at least 40 words for the next shift. Name each alert you escalated by its reference, the host or user affected, and what to watch. An AI model marks it against a rubric when one can be reached; the keyword check marks it when not. No person marks it."] as [string, string]] : []),
     ...(exam ? [
       ["clock", "The clock starts with the sitting and does not pause, also when you close the page. At zero the sitting is submitted as it stands. If the page is closed at that moment, it is marked from your last saved decisions and still counts."] as [string, string],
-      ["bot", "The AI mentor is off while a sitting is running. Your notes, the glossary and the playbooks stay open on the toolbar."] as [string, string],
     ] : []),
+    ...(tutor ? [["bot", "The AI mentor is off until you submit. Your notes, the glossary and the playbooks stay open on the toolbar."] as [string, string]] : []),
     ["search", `You work the alerts in a SIEM, where you search them and pin what you find to a ticket. Tickets hold your evidence, notes, messages to the client and decisions. Lookup holds the client's own records. If you prefer one screen, Queue view shows each alert with its decisions beside it. A decision is the same one wherever you make it, and only the three decisions are marked.${exam ? " During a sitting no client answers." : ""}`],
     ["alertTriangle", "True positives are seeded far more often here than a real shift would show, on purpose, so that a short queue can be graded. Most alerts are still not attacks."],
     ["sparkle", <>The alerts are AI-written training data, not a real organisation&rsquo;s logs. <MachineTag>AI-written training data</MachineTag></>],
@@ -416,8 +417,8 @@ function rules(q: QueueSummary): [string, React.ReactNode][] {
     ["save", `Your decisions and tickets are saved as you make them, so you can close the page and come back${exam ? ". The clock keeps running." : "."}`],
     ["checkCircle", `Marked against an answer key the moment you submit. ${exam ? "The answers stay hidden until you pass or use your last sitting." : cap ? "You see each day's score at once. The answers for all three days stay hidden until you pass or use your last attempt, because every attempt brings the same alerts." : "You then see the key's answer and its reason for every alert."}`],
     ["chart", exam || cap
-      ? `The result shows in My scores and does not change your task marks. The SOC 101 certificate needs ${cap ? "the capstone" : "this exam"} passed, as well as every SOC 101 task and ${cap ? "the L1 triage exam" : "the capstone"}. If it is not passed and no ${exam ? "sitting" : "attempt"} is left, that certificate is not issued.`
-      : "The result shows in My scores. It does not change your task marks or your certificate."],
+      ? `The result shows in My Submissions and does not change your task marks. The SOC 101 certificate needs ${cap ? "the capstone" : "this exam"} passed, as well as every SOC 101 task and ${cap ? "the L1 triage exam" : "the capstone"}. If it is not passed and no ${exam ? "sitting" : "attempt"} is left, that certificate is not issued.`
+      : "The result shows in My Submissions. It does not change your task marks or your certificate."],
   ];
 }
 
@@ -464,27 +465,38 @@ function Compare({ r, causes }: { r: QueueReviewAlert; causes?: [string, string]
   );
 }
 
-/** A marked handover note: the words, the points, and each required fact as met or not (once the key is released). */
+/** A marked handover note: the points, who marked it, the words, and each rubric line as met or not (once the key is released). */
 function NoteReview({ n, day }: { n: QueueNote; day: string }) {
-  const full = n.notePoints >= 500;
+  const full = n.notePoints >= 500, ai = n.markedBy === "ai";
+  const by = n.copied ? "Refused by the copy check · no AI model was asked" : n.short ? "Too short to mark · no AI model was asked" : ai ? "Marked by an AI model · not a person\u2019s judgement"
+    : `Marked by the keyword check${n.aiWhy === "off" ? " · the AI model is not switched on" : n.aiWhy === "down" ? " · the AI model could not be reached" : ""}`;
   const what = (g: string[], i: number, all: string[][]) => (i >= all.length - 2 ? (i === all.length - 2 ? "Names an affected host or user" : "Names something the next shift must watch") : `Names the escalated alert ${g[0]}`);
   return (
     <div data-q-note-review>
       <p className={sideLabel}>{day} handover note</p>
       <p className={`m-0 mt-1 font-mono text-[22px] font-semibold leading-none tabular-nums ${full ? "text-emerald-700" : "text-amber-800"}`}>{n.notePoints}<span className="text-[13px] font-normal text-slate-500"> of 500</span></p>
       <p className="m-0 mt-1 text-[12px] text-slate-600">{n.words} words{n.short ? ". Under 40 words, so it earned nothing." : ""}</p>
+      <p data-q-note-by={n.copied ? "copy" : n.short ? "short" : n.markedBy ?? "keywords"} className="m-0 mt-2"><MachineTag>{by}</MachineTag></p>
+      {n.copied && <p data-q-note-copied className="m-0 mt-2 text-[13px] leading-[1.5] text-slate-700">Most of this note is copied word for word from {n.copied === "example" ? "the example in the box" : "the alerts"}, so it earned nothing. Naming an alert, a host or a user is not copying. Say what happened in your own words.</p>}
       {n.must && n.covered ? (
         <ul className="m-0 mt-2 list-none rounded-lg border border-[var(--frame-hair)] bg-white p-0 px-3">
           {n.must.map((g, i) => (
             <li key={i} className="grid grid-cols-[16px_minmax(0,1fr)] gap-x-2 border-b border-[var(--frame-hair)] py-2 text-[13px] leading-[1.45] last:border-b-0">
               <span className={`mt-0.5 grid h-4 w-4 place-items-center rounded-full text-white ${n.covered![i] ? "bg-emerald-600" : "bg-amber-500"}`}><Icon name={n.covered![i] ? "check" : "minus"} size={10} strokeWidth={3.5} /></span>
-              <span className="min-w-0"><span className={`block text-[12px] font-semibold ${n.covered![i] ? "text-emerald-700" : "text-amber-800"}`}>{what(g, i, n.must!)}: {n.covered![i] ? "met" : "not met"}</span><span className="block text-slate-600 [overflow-wrap:anywhere]">Any one of: <span className="font-mono text-[12px] text-[#0d1526]">{g.join(", ")}</span></span></span>
+              <span className="min-w-0"><span className={`block text-[12px] font-semibold ${n.covered![i] ? "text-emerald-700" : "text-amber-800"}`}>{what(g, i, n.must!)}: {n.covered![i] ? "met" : "not met"}</span><span className="block text-slate-600 [overflow-wrap:anywhere]">Any one of: <span className="font-mono text-[12px] text-[#0d1526]">{g.join(", ")}</span></span>{n.ai?.notes[i] && <span className="block text-slate-700 [overflow-wrap:anywhere]">{n.ai.notes[i]}</span>}</span>
             </li>
           ))}
+          {/* The two lines an AI mark adds, in the order of backend/app/soc.py RUBRIC_EXTRA. */}
+          {ai && ["Clear on a first reading", "Does what the note is asked to do"].map((t, k) => { const i = n.must!.length + k, met = n.covered![i]; return (
+            <li key={t} className="grid grid-cols-[16px_minmax(0,1fr)] gap-x-2 border-b border-[var(--frame-hair)] py-2 text-[13px] leading-[1.45] last:border-b-0">
+              <span className={`mt-0.5 grid h-4 w-4 place-items-center rounded-full text-white ${met ? "bg-emerald-600" : "bg-amber-500"}`}><Icon name={met ? "check" : "minus"} size={10} strokeWidth={3.5} /></span>
+              <span className="min-w-0"><span className={`block text-[12px] font-semibold ${met ? "text-emerald-700" : "text-amber-800"}`}>{t}: {met ? "met" : "not met"}</span>{n.ai?.notes[i] && <span className="block text-slate-700 [overflow-wrap:anywhere]">{n.ai.notes[i]}</span>}</span>
+            </li>
+          ); })}
         </ul>
-      ) : <p className="m-0 mt-2 text-[13px] leading-[1.5] text-slate-600">Which facts it had to name is shown when the answers open.</p>}
+      ) : <p className="m-0 mt-2 text-[13px] leading-[1.5] text-slate-600">Which facts it had to name{ai ? ", and what the AI model said of each," : ""} is shown when the answers open.</p>}
       <p className="m-0 mt-3 whitespace-pre-wrap rounded-lg border border-[var(--frame-hair)] bg-white px-3 py-2.5 text-[13px] leading-[1.55] text-slate-800 [overflow-wrap:anywhere]">{n.note}</p>
-      <p className="m-0 mt-2 text-[12px] leading-[1.5] text-slate-500">The check looks for the facts being named. It does not judge the writing.</p>
+      {!n.short && !n.copied && <p className="m-0 mt-2 text-[12px] leading-[1.5] text-slate-500">{ai ? "Each line met earns an equal share of the 500. The AI model can be wrong, and no person has read your note." : "The keyword check looks for the facts being named. It does not judge the writing."}</p>}
     </div>
   );
 }
@@ -555,6 +567,7 @@ const QCHECK = typeof location !== "undefined" && location.search.includes("qche
 
 export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) {
   const { refresh, queues, combined } = useDesk();
+  const tutor = useAuth().user?.tutor === true;
   const known = queues.find((q) => q.id === id)!;
   const [queue, setQueue] = useState<QueueSummary>(known);
   const [paper, setPaper] = useState<QueuePaper | null>(null);
@@ -769,7 +782,7 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
           <textarea data-q-note-text value={note} maxLength={6000} onChange={(ev) => { setNote(ev.target.value); touch(); }} rows={13} placeholder="For example: ALR-0000 escalated. Malware ran on LAPTOP-EXAMPLE, user a.example. The host is isolated and the password reset is not confirmed. Watch for a new sign-in by a.example, and call the client if one appears before 09:00." className="desk-input focus-ring mt-2 block w-full resize-y rounded-lg border border-[#d5dcec] bg-white placeholder:text-slate-500 px-3 py-2.5 text-[14px] leading-[1.55] text-[#0d1526]" />
         </label>
         <p aria-live="polite" className={`m-0 mt-1 text-[12px] tabular-nums ${nw >= min ? "text-emerald-700" : "text-amber-800"}`}>{nw} {nw === 1 ? "word" : "words"}, at least {min}. {nw >= min ? "" : "A shorter note earns nothing."}</p>
-        <p className="m-0 mt-1 text-[12px] leading-[1.5] text-slate-500">Worth 500 of the day&rsquo;s 4,500 points. It is checked for those facts being named, not for the writing.</p>
+        <p className="m-0 mt-1 text-[12px] leading-[1.5] text-slate-500">Worth 500 of the day&rsquo;s 4,500 points. An AI model marks it against a rubric when one can be reached; the keyword check marks it when not. No person marks it.</p>
       </>
     );
     const bar = (tabs: React.ReactNode) => (
@@ -981,7 +994,7 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
             <div className="grid content-start gap-2 text-[13px] leading-[1.5] text-slate-600">
               <p className="m-0">You pass with {review.passRule ?? queue.passRule}{byShare ? " The score and the verdicts right are shown for your information. They do not decide the pass." : ""}{review.rules < 2 && queue.kind !== "practice" ? " This attempt was started before the rules changed on 22 December 2026, so it was marked by the rules it started under." : ""} For a duplicate alert or a known noisy rule, benign true positive and false positive are both marked right.</p>
               {id.startsWith("TQ") && combined && <p data-q-combined className="m-0">Both graded queues together, best attempt of each: <span className="font-mono text-[#0d1526]">{combined.right} of {combined.decisions}</span> verdicts right ({combined.accuracy}%), <span className="font-mono text-[#0d1526]">{combined.tpsFound} of {combined.tps}</span> seeded true positives found.</p>}
-              <p className="m-0"><MachineTag>Marked against the answer key · no person and no AI marks it</MachineTag></p>
+              <p className="m-0"><MachineTag>{cap ? "Alerts marked against the answer key, and the note says who marked it. No person marks it." : "Marked against the answer key · no person and no AI marks it"}</MachineTag></p>
             </div>
           </div>
           {cap && !review.held && !!review.story?.length && <AttackStory story={review.story} right={verdictOf} onOpen={goTo} />}
@@ -1072,7 +1085,7 @@ export function QueueScreen({ id, onBack }: { id: string; onBack: () => void }) 
         <section>
           <h2 className="m-0 text-[16px] font-semibold tracking-[-0.01em] text-slate-900">How it works</h2>
           <ul className="m-0 mt-3 grid max-w-[78ch] list-none gap-2.5 p-0">
-            {rules(queue).map(([icon, text], i) => (
+            {rules(queue, tutor).map(([icon, text], i) => (
               <li key={i} className="grid grid-cols-[28px_minmax(0,1fr)] items-start gap-3 text-[14px] leading-[1.55] text-slate-700">
                 <span className="grid h-7 w-7 place-items-center rounded-md bg-[#e9effd] text-sky-800"><Icon name={icon} size={14} /></span>
                 <span className="pt-0.5 [text-wrap:pretty]">{text}</span>

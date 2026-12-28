@@ -147,6 +147,10 @@ export function nearest(field: string, names: string[]): string[] {
   return names.map((n) => [far(n), n] as const).sort((a, b) => a[0] - b[0] || a[1].length - b[1].length || (a[1] < b[1] ? -1 : 1)).slice(0, 3).map(([, n]) => n);
 }
 
+/** For a search that is accepted but written in Splunk's way, so its 0 results are not read as proof. Never refuses.
+ * query.py `hint`, word for word. A pipe inside double quotes is text somebody is looking for. */
+export const hint = (q: string): string | null => (q.replace(/"[^"]*"/g, "").includes("|") ? "A pipe (|) is Splunk's form and is not read here: it was searched for as text. Take out the pipe and what follows it." : null);
+
 /** Reads a search once: the test for a record, and the terms to mark in what it finds. Throws QueryError. */
 export function parse(q: string, names: string[], { exact = false }: { exact?: boolean } = {}): { test: Test; terms: Term[] } {
   if (!q.trim()) throw new QueryError("Type a search first.");
@@ -160,8 +164,10 @@ export function parse(q: string, names: string[], { exact = false }: { exact?: b
   const lookup = (field: string): string[] => {
     const keys = keysOf.get(field.toLowerCase());
     if (keys) return keys;
-    const all = exact ? [...keysOf.values()].flat() : nearest(field, names);
-    throw new QueryError(`There is no field called "${field}". ${all.length ? `${exact ? "This table has" : "The nearest are"}: ${all.join(", ")}. ` : ""}To search for a value with a colon or an equals sign in it, put it in double quotes.`);
+    const all = [...keysOf.values()].flat(), near = nearest(field, names);
+    const splunk = /^(index|sourcetype)$/i.test(field) && "Index and sourcetype are already chosen for this search, so leave that part out. ";
+    const said = !all.length ? "" : exact ? `${splunk || `The nearest is ${near[0]}. `}This table has: ${all.join(", ")}. ` : splunk || `The nearest are: ${near.join(", ")}. `;
+    throw new QueryError(`There is no field called "${field}". ${said}To search for a value with a colon or an equals sign in it, put it in double quotes.`);
   };
   const leaf = (keys: string[] | null, op: string, value: string): Test => {
     const v = value.toLowerCase();
@@ -282,6 +288,8 @@ export function demo(): void {
   ["full_log:who", "agent.ip:10.1.5", "agent.ip:10.1.5.2", "10.1.5", "rule.groups:ssh", "rule.level:1", "rule.level>10", "agent.name>5", "agent.name:(x AND ber-dc-01)", "NOT whoami"].forEach(no);
   console.assert(!hit("full_log:whoami", true) && hit("agent.name:ber-dc-01", true), "exact: the whole cell");
   console.assert(why("agent.nam:x").includes("The nearest are: agent.name,") && why("groups:x").includes("rule.groups"), `nearest: ${why("groups:x")}`);
+  console.assert(why("agnt.name:x", true).includes("The nearest is agent.name. This table has: _id,") && why("index=main").includes("already chosen") && !why("index=main").includes("nearest"), "splunk, exact nearest");
+  console.assert(hint("whoami | stats count")!.startsWith("A pipe (|)") && hint('full_log:"a|b"') === null && hit("NOT whoami | stats") === false && why("whoami | stats") === "", "a pipe is read and hinted, never refused");
   console.assert(why("rule.level>(5)").includes("takes one value") && why("rule.id:(a:b)") !== "" && why("a (").length > 0 && why("rule.id:(agent.name:x)").startsWith("Inside rule.id"), "brackets");
   console.assert(JSON.stringify(marked(a.fields.full_log, "full_log", parse("full_log:whoami NOT sshd", names).terms).filter(([, m]) => m)) === '[["whoami",true]]', "marks, and none for NOT");
   const bad = (q: string, says: string) => console.assert(why(q).includes(says) && why(q, true) === why(q), `${q}: ${why(q)} | exact: ${why(q, true)}`);

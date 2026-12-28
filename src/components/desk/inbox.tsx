@@ -149,7 +149,7 @@ function ownMessage(d: ChapterOut | undefined): InboxItem | null {
   return { chapter: d.chapter.id, taskId: t.id ?? `Ch. ${d.chapter.n}`, taskTitle: t.title, role: t.msg.role, text: t.msg.text, opt: t.msg.opt, ref: t.msg.ref, at: m.at, state: m.state, result: m.result, releasedAt: 0 };
 }
 
-/** Toolbar › Inbox: every message that has arrived, newest first. It opens on the one the task in hand is waiting for. */
+/** Toolbar › Mail: every message that has arrived, newest first. It opens on the one the task in hand is waiting for. */
 export function Inbox() {
   const { inbox, chapters } = useDesk();
   const { chapterId } = useDeskUi();
@@ -183,11 +183,11 @@ export function MessageNotice({ data, n }: { data: ChapterOut; n: number }) {
     <div role="status" aria-live="polite">
       {waiting && (
         <div data-message-notice className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-amber-200 bg-amber-50 px-4 py-2.5 sm:px-5">
-          <Icon name="inbox" size={16} className="shrink-0 text-amber-700" />
+          <Icon name="mail" size={16} className="shrink-0 text-amber-700" />
           <p className="m-0 min-w-[180px] flex-1 text-[14px] leading-[1.5] text-amber-900">
-            <strong className="font-semibold">New message from the {data.chapter.task?.msg?.role ?? "team"}.</strong> It is a separate part of this task, worth 10 points. Reply in the Inbox before you answer this step.
+            <strong className="font-semibold">New message from the {data.chapter.task?.msg?.role ?? "team"}.</strong> It is a separate part of this task, worth 10 points. Reply in Mail before you answer this step.
           </p>
-          <button type="button" onClick={() => openWin("inbox")} className="desk-btn desk-btn-primary focus-ring">Open the Inbox</button>
+          <button type="button" onClick={() => openWin("inbox")} className="desk-btn desk-btn-primary focus-ring">Open Mail</button>
         </div>
       )}
     </div>

@@ -4,7 +4,7 @@ import { Fragment, useCallback, useDeferredValue, useEffect, useEffectEvent, use
 import { Icon } from "@/components/icon";
 import { Drawer } from "@/components/ui/drawer";
 import { dayName, kindOf } from "@/lib/alerts";
-import { QueryError, fieldTypes, histogram, marked, parse, passes, topValues, valuesOf, type FieldType, type Filter, type SiemDoc, type Term } from "@/lib/siem";
+import { QueryError, fieldTypes, hint, histogram, marked, parse, passes, topValues, valuesOf, type FieldType, type Filter, type SiemDoc, type Term } from "@/lib/siem";
 
 /*
  * The SIEM: a search screen that works like the Discover page of the Wazuh dashboard, over records the platform already
@@ -48,7 +48,7 @@ const FieldName = ({ f }: { f: string }) => <span className="min-w-0 [overflow-w
 const Marked = ({ parts }: { parts: [string, boolean][] }) => <>{parts.map(([t, hit], i) => (hit ? <mark key={i} className="rounded-[2px] bg-[#c6d5fb] text-inherit">{t}</mark> : t))}</>;
 
 /** The search bar keeps what is being typed to itself, so a keystroke draws this and nothing else. */
-function SearchBar({ first, err, exact, onRun }: { first: string; err: string; exact: boolean; onRun: (q: string) => void }) {
+function SearchBar({ first, err, exact, onRun, onHelp }: { first: string; err: string; exact: boolean; onRun: (q: string) => void; onHelp: () => void }) {
   const [q, setQ] = useState(first), id = useId();
   return (
     <form role="search" onSubmit={(e) => { e.preventDefault(); onRun(q); }} className="flex min-w-0 flex-1 basis-[300px] flex-wrap items-center gap-2">
@@ -59,10 +59,12 @@ function SearchBar({ first, err, exact, onRun }: { first: string; err: string; e
           placeholder={exact ? "field:value AND field:value" : "rule.level>=7 and agent.name:web-01"} aria-invalid={!!err} aria-describedby={err ? `${id}-err` : undefined} className={`${input} w-full !pl-8 font-mono [font-variant-ligatures:none]`} />
       </span>
       <button type="submit" data-siem-run className="desk-btn desk-btn-primary focus-ring">Search</button>
-      {err && <p id={`${id}-err`} role="alert" data-siem-error className="m-0 basis-full text-[13px] leading-[1.5] text-amber-900 [overflow-wrap:anywhere]"><span className="font-semibold">Not run. </span>{err} The results below are from the last search.</p>}
+      {err && <p id={`${id}-err`} role="alert" data-siem-error className="m-0 basis-full text-[13px] leading-[1.5] text-amber-900 [overflow-wrap:anywhere]"><span className="font-semibold">Not run. </span>{err} The results below are from the last search. <HelpLink onClick={onHelp} /></p>}
     </form>
   );
 }
+
+const HelpLink = ({ onClick }: { onClick: () => void }) => <button type="button" data-siem-help-link onClick={onClick} className="focus-ring rounded font-medium text-sky-700 underline underline-offset-2">What you can type</button>;
 
 const HELP: [string, string][] = [
   ["field:value", "The field is that value, or holds it as a whole word or phrase. Capitals are ignored."],
@@ -83,6 +85,7 @@ const HELP_EXACT: [string, string][] = [
 function Help({ exact }: { exact: boolean }) {
   return (
     <div data-siem-help className={`rounded-md border ${line} bg-white px-3.5 py-3 text-[13px] leading-[1.5]`}>
+      <h3 className="m-0 mb-2 text-[13px] font-semibold text-[#0d1526]">What you can type</h3>
       <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-1.5 @[720px]:grid-cols-[max-content_minmax(0,1fr)]">
         {(exact ? HELP_EXACT : HELP).map(([code, means]) => <div key={code} className="contents"><dt className="font-mono text-[#0d1526] [font-variant-ligatures:none]">{code}</dt><dd className="m-0 text-slate-700 @max-[720px]:mb-1.5">{means}</dd></div>)}
       </dl>
@@ -351,7 +354,7 @@ export function Siem({ docs, indices, columns, timeLabel = "Time", exact = false
           <div className={`grid grid-cols-1 gap-2 border-b bg-[var(--sheet)] px-3 pb-2 pt-2.5 ${line} @[1040px]:sticky @[1040px]:top-0 @[1040px]:z-10`}>
             <div className="@[1040px]:hidden"><IndexPick indices={indices} index={index} onIndex={setIndex} /></div>
             <div className="flex flex-wrap items-start gap-2">
-              <SearchBar key={bar.n} first={bar.q} err={err} exact={exact} onRun={read} />
+              <SearchBar key={bar.n} first={bar.q} err={err} exact={exact} onRun={read} onHelp={() => setPanel("help")} />
               <div className="flex flex-wrap gap-2">
                 <button type="button" data-siem-fields-open onClick={() => flip("fields")} className={`${tool} @[1040px]:hidden`}>Fields</button>
                 {whole && <button type="button" data-siem-time-open aria-expanded={panel === "time"} onClick={() => flip("time")} className={tool}><Icon name="clock" size={14} className="max-sm:hidden" />{range ? rangeText(range) : "All times"}<span className="sr-only">, UTC</span></button>}
@@ -383,6 +386,7 @@ export function Siem({ docs, indices, columns, timeLabel = "Time", exact = false
           {hits.length === 0 ? (
             <div className="px-3 py-5 text-[13px] leading-[1.5] text-slate-700">
               <p className="m-0 font-medium text-[var(--frame-ink)]">No {noun} matches.</p>
+              {hint(q) && <p data-siem-hint className="m-0 mt-1 max-w-[60ch] text-amber-900">{hint(q)} <HelpLink onClick={() => setPanel("help")} /></p>}
               <p className="m-0 mt-1 max-w-[60ch]">Check the spelling of the value, take away a filter, or widen the time. A star on each side looks inside a longer text: <span className="font-mono">field:*part*</span>.</p>
               {dirty && <button type="button" onClick={clear} className="desk-btn desk-btn-secondary focus-ring mt-3">Clear the search and the filters</button>}
             </div>

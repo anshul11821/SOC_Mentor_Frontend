@@ -3,7 +3,8 @@ import FIRST from "./desk-first-use.json";
 
 /**
  * The desk's toolbar as data (docs/desk-parity/SPEC.md S23 to S25): nine cells in the order an alert is worked, and
- * the tools each holds. A source tool (`src`) shows the task's evidence blocks that belong to it; which block belongs
+ * the tools each holds. A cell is named as the application an analyst would open. "SIEM" is kept for the screens that
+ * run a real search (the queues, the practice SIEM, a search step): Logs only shows what the steps have given. A source tool (`src`) shows the task's evidence blocks that belong to it; which block belongs
  * to which tool is desk-sources.json, written by `python tools/desk-parity/inventory.py --emit` and never by hand.
  */
 export type SourceKey = "alerts" | "queue" | "endpoint" | "network" | "identity" | "email" | "siem" | "intel" | "rules" | "client" | "case" | "other";
@@ -25,13 +26,13 @@ const src = (k: SourceKey, name: string, desc: string): ToolDef => ({ win: `src:
 export const CELLS: Cell[] = [
   { k: "home", label: "Home", icon: "home", sub: "Your tasks and your scores", tools: [
     { act: "tasks", name: "My tasks", desc: "This week's tasks and how far each has got" },
-    { win: "scores", name: "My scores", desc: "Each submitted task and its score" },
+    { win: "scores", name: "My Submissions", desc: "Each submitted task and its score" },
   ] },
   { k: "queue", label: "Queue", icon: "list", sub: "The alerts you are working, and what the last shift left", tools: [
     src("alerts", "Alert queue", "Every alert of the task side by side"),
     src("queue", "Handover notes", "What the last shift said is known, approved or open"),
   ] },
-  { k: "logs", label: "Logs", icon: "table", sub: "What the machines recorded", tools: [
+  { k: "logs", label: "Logs", icon: "table", sub: "What the steps have given you. Not a live search.", tools: [
     src("endpoint", "Endpoint", "What ran on the machine, what started it, what it touched"),
     src("network", "Network and web", "Where a machine connected, how often, how much it sent"),
     src("identity", "Identity and cloud", "Who signed in, from where, and what the account did next"),
@@ -40,29 +41,38 @@ export const CELLS: Cell[] = [
     { win: "find", name: "Find in evidence", desc: "Follow one name or address across every source" },
     { win: "time", name: "Time helper", desc: "Convert to UTC, or get the gap between two times" },
   ] },
-  { k: "intel", label: "Intel", icon: "search", sub: "What is known about a file, a domain or a rule", tools: [
+  { k: "intel", label: "Threat Intel", icon: "shield", sub: "What is known about a file, a domain or a rule", tools: [
     src("intel", "Intel and sandbox records", "What is already known about a file or a domain"),
     src("rules", "Rule notes", "What the rule looks for, and how it has fired before"),
     { href: "/app/library", name: "Detection Library", desc: "The detection rules, by category. Opens in a new tab." },
     { win: "attackref", name: "ATT&CK reference", desc: "What a technique ID means, before you choose one" },
   ] },
-  { k: "client", label: "Client", icon: "briefcase", sub: "Who the client is and what is normal there", direct: "src:client", tools: [
+  { k: "client", label: "Client Records", icon: "briefcase", sub: "Who the client is and what is normal there", direct: "src:client", tools: [
     src("client", "Client file", "What is approved, expected or scheduled at this client"),
   ] },
-  { k: "case", label: "Case", icon: "folder", sub: "The ticket: what others wrote and what you are writing", tools: [
-    src("case", "Case file", "What the last person concluded, and on what evidence"),
+  { k: "case", label: "Service Desk", icon: "clipboard", sub: "The ticket: what others wrote and what you are writing", tools: [
+    src("case", "Ticket file", "What the last person concluded, and on what evidence"),
     { win: "notes", name: "My notes", desc: "Your own scratchpad for this task. Not marked." },
     { win: "defang", name: "Defang helper", desc: "Make a link safe to paste into a ticket" },
   ] },
-  { k: "learn", label: "Learn", icon: "book", sub: "The reading and the references", tools: [
+  { k: "learn", label: "Runbooks", icon: "book", sub: "How to do the work: the reading and the references", tools: [
     { win: "read", name: "Chapter reading", desc: "Reread this task's chapter" },
     { win: "playbooks", name: "Playbooks", desc: "The working sections of the chapters you have reached" },
     { win: "glossary", name: "Glossary", desc: "SOC terms in plain words" },
   ] },
-  { k: "inbox", label: "Inbox", icon: "inbox", sub: "Messages about your tasks", direct: "inbox", tools: [] },
+  { k: "inbox", label: "Mail", icon: "mail", sub: "Messages about your tasks", direct: "inbox", tools: [] },
   // The cell and the window it opens share one name; "Step help" is the other thing, on each step's row.
   { k: "help", label: "Desk guide", icon: "help", sub: "How the desk works and how a task is marked", direct: "guide", tools: [] },
 ];
+/**
+ * A cell as the programme in hand names it. SOC 100 has no ticket evidence, so it has no service desk to open: its cell
+ * holds the notes and the link helper, and is called Notes.
+ */
+export const cellFor = (cell: Cell, tier: string): Cell =>
+  cell.k === "case" && tier && !firstUse("case", tier) ? { ...cell, label: "Notes", icon: "edit", sub: "Your own notes and a link helper" } : cell;
+/** The application a window belongs to, by its cell: the title bar shows the dock's own name and icon. */
+export const appOf = (k: string, tier = ""): Cell => cellFor(CELLS.find((c) => c.k === k)!, tier);
+
 /** On a phone these three sit behind More (S26). */
 export const MORE = ["intel", "learn", "help"];
 
@@ -104,7 +114,7 @@ export function placeOf(k: SourceKey): { cell: Cell; tool: ToolDef } {
   for (const cell of CELLS) for (const tool of cell.tools) if (tool.src === k) return { cell, tool };
   return { cell: CELLS[2], tool: OTHER };
 }
-/** "Logs › Endpoint": the two words the Where chip, the amber dot and the menu row share (S6). */
+/** "Logs › Endpoint": the two names the Where chip, the amber dot and the menu row share (S6). */
 export const placeName = (k: SourceKey) => { const p = placeOf(k); return `${p.cell.label} › ${p.tool.name}`; };
 
 /** The first task and step of a tier that shows a block of this tool; undefined when no task of the tier uses it. */

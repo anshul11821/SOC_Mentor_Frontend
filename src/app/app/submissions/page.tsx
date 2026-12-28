@@ -6,13 +6,14 @@ import { Icon } from "@/components/ui/icon";
 import { linkCls } from "@/components/ui/forms";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { BandFact, Block, Leaf, PageBand, type Tone } from "@/components/app/page-band";
-import { CountUp, EmptyState, ErrorState, RowLink, SectionHead, Status } from "@/components/app/page-bits";
+import { CountUp, EmptyState, ErrorState, LIST, RowLink, SectionHead, Status } from "@/components/app/page-bits";
 import { StepSquares } from "@/components/app/step-squares";
 import { SCORE_EXPLAINED, ScoreTable } from "@/components/app/score-table";
 import { useRecord } from "@/components/app/use-record";
 import { EXTRA_LABEL, chapterHref, coreOf, currentStep, progWeek, stepHref } from "@/lib/desk";
-import { fmtDate, type RecordChapter } from "@/lib/record";
-import { TIERS, labState, sealed, taskCode, taskName } from "@/lib/soc";
+import { fmtDate, type LearnerRecord, type RecordChapter } from "@/lib/record";
+import { queueBest } from "@/components/desk/queue-screen";
+import { TIERS, labState, sealed, taskCode, taskName, type CheckSummary } from "@/lib/soc";
 
 type Group = "failed" | "open" | "passed" | "waiting";
 const groupOf = (c: RecordChapter): Group => (sealed(c.lab) ? (c.lab.passed ? "passed" : "failed") : c.lab.done ? "open" : "waiting");
@@ -30,7 +31,7 @@ function lostOf(c: RecordChapter): Lost[] {
     : c.steps.map((s) => ({ n: s.n, kind: s.kind, lost: s.pts - s.score }));
   return rows.filter((r) => r.lost > 0).sort((a, b) => b.lost - a.lost);
 }
-const KINDS: Record<string, string> = { write: "Written steps", msg: "Inbox replies", query: "Search steps", fill: "Fill-in steps", pick: "Choose-one steps", multi: "Tick-all steps", verdict: "Verdict steps", read: "Readings" };
+const KINDS: Record<string, string> = { write: "Written steps", msg: "Mail replies", query: "Search steps", fill: "Fill-in steps", pick: "Choose-one steps", multi: "Tick-all steps", verdict: "Verdict steps", read: "Readings" };
 /** The kind of step that cost the most over a set of tasks, in one sentence. */
 function dearest(cs: RecordChapter[]): string {
   const by = new Map<string, number>();
@@ -99,7 +100,7 @@ function ScoredRow({ c }: { c: RecordChapter }) {
           <span className="mt-1.5 block text-[13px] leading-[1.45] text-slate-600">
             {c.lab.autofail && <span className="font-medium text-amber-800">A critical alert was missed, which fails the task. </span>}
             {lost.length ? <>Lost {lost.slice(0, 3).map((l, i) => (
-              <span key={i}>{i ? ", " : ""}<span className="font-mono tabular-nums text-slate-900">{pts(l.lost)}</span> on {l.n === null ? "the Inbox reply" : c.lab.passed ? `step ${l.n}` : <Link href={stepHref(c.id, l.n)} className={`${linkCls} whitespace-nowrap`}>step {l.n}</Link>}</span>
+              <span key={i}>{i ? ", " : ""}<span className="font-mono tabular-nums text-slate-900">{pts(l.lost)}</span> on {l.n === null ? "the Mail reply" : c.lab.passed ? `step ${l.n}` : <Link href={stepHref(c.id, l.n)} className={`${linkCls} whitespace-nowrap`}>step {l.n}</Link>}</span>
             ))}{lost.length > 3 ? ` and ${lost.length - 3} more` : ""}</> : "Every point earned"}
           </span>
         </span>
@@ -131,6 +132,30 @@ function OpenRow({ c }: { c: RecordChapter }) {
         <StepSquares c={c} />
       </span>
     </RowLink>
+  );
+}
+
+/** /me/record also sends the knowledge checks and the tier exams; the shared type does not name them yet. */
+type Rec = LearnerRecord & { checks?: CheckSummary[]; exams?: CheckSummary[] };
+
+/** The marked things that are not tasks, each with its best result. A row opens it on the desk. */
+function Beside({ rec }: { rec: Rec }) {
+  const rows = [
+    ...[...(rec.checks ?? []), ...(rec.exams ?? [])].filter((c) => c.bestScore !== null).map((c) => ({ id: c.id, code: c.kind === "exam" ? "Exam" : c.id, title: c.title, best: c.bestScore, passed: !!c.passed })),
+    ...(rec.queues ?? []).filter((q) => q.attempts.length > 0).map((q) => ({ id: q.id, code: q.id, title: q.title, best: queueBest(q), passed: !!q.passed })),
+  ];
+  if (!rows.length) return null;
+  return (
+    <section aria-labelledby="g-beside">
+      <SectionHead id="g-beside" title="Checks, exams and alert queues">Best result. They do not change your task marks.</SectionHead>
+      <ul className={LIST}>
+        {rows.map((r) => (
+          <RowLink key={r.id} href={chapterHref(r.id)} code={r.code} title={r.title}>
+            <span className="flex items-center gap-3"><span className="font-mono text-[13px] tabular-nums text-slate-900">{r.best}%</span><Status tone={r.passed ? "green" : "amber"} className="!text-[13px]">{r.passed ? "Passed" : "Not passed"}</Status></span>
+          </RowLink>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -214,6 +239,7 @@ export default function SubmissionsPage() {
           ))}
           {section("open", "In progress", "No score until you submit", rows)}
           {section("passed", "Passed", dearest(of("passed")), scored)}
+          {rec && <Beside rec={rec} />}
           {section("waiting", "Not started", `${tasks(coreOf(of("waiting")).length)}${of("waiting").some((c) => c.extra) ? ` and ${of("waiting").filter((c) => c.extra).length} extra practice` : ""} still to start`, rows)}
         </div>
       </div>

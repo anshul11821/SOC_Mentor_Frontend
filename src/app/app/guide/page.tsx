@@ -60,13 +60,13 @@ function Book() {
 /** What 110 points are made of and where the pass mark falls: the marking section's first rule, drawn. */
 function PointsBar() {
   return (
-    <div role="img" aria-label="A task's 110 points: 100 from the steps and 10 from the Inbox reply. The pass mark is 88." className="mb-6 max-w-[760px] pt-7">
+    <div role="img" aria-label="A task's 110 points: 100 from the steps and 10 from the Mail reply. The pass mark is 88." className="mb-6 max-w-[760px] pt-7">
       <div className="relative flex h-9 gap-[3px] text-[13px] font-medium">
         <span className="grid place-items-center rounded-l-md bg-sky-700 text-white" style={{ flex: 100 }}>Steps, 100 points</span>
         <span className="grid place-items-center rounded-r-md bg-sky-300 text-sky-900" style={{ flex: 10 }}>10</span>
         <span className="absolute -bottom-1.5 -top-7 flex gap-2 text-emerald-700" style={{ left: "80%" }}><span className="w-[3px] rounded-full bg-emerald-500" />Pass at 88</span>
       </div>
-      <p className="mt-2 text-right text-[13px] text-slate-600">Inbox reply, 10 points</p>
+      <p className="mt-2 text-right text-[13px] text-slate-600">Mail reply, 10 points</p>
     </div>
   );
 }

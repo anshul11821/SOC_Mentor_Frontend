@@ -7,7 +7,7 @@ import { EvidenceChart } from "@/components/charts/evidence-chart";
 import { Icon } from "@/components/icon";
 import { Md } from "@/components/md";
 import { asSearch, type Filter as SiemFilter, type SiemDoc } from "@/lib/siem";
-import { VERDICTS, VERDICT_MEANS, techId, type Answer, type Block, type EvidenceChartData, type QueryMark, type QueryRun, type Result, type Step, type Verdict, type VerdictAnswer, type WriteMark } from "@/lib/soc";
+import { VERDICTS, VERDICT_MEANS, stepDraft, techId, type Answer, type Block, type EvidenceChartData, type QueryMark, type QueryRun, type Result, type Step, type Verdict, type VerdictAnswer, type WriteMark } from "@/lib/soc";
 import { FloatWindow } from "./float-window";
 import { Siem } from "./siem";
 
@@ -179,7 +179,10 @@ const left = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : m
 export function AnswerSheet({ step: s, id, onSubmit, onState, run }: { step: Step; /** The form's id, for the button in the foot. */ id: string; onSubmit: (a: Answer) => void; onState: (st: { ready: boolean; why: string }) => void; /** Runs a typed search on a query step (lib/soc `runQuery`). */ run?: (q: string) => Promise<QueryRun> }) {
   const [pick, setPick] = useState<number | null>(null);
   const [ticks, setTicks] = useState<number[]>([]);
-  const [vals, setVals] = useState<string[]>(() => (s.fields ?? []).map(() => ""));
+  // What was typed here before a reload or an ended session (lib/soc.ts stepDraft). `id` ends in "<chapter>-<n>".
+  const at = id.replace("answer-form-", "");
+  const [was] = useState(() => stepDraft(at).get());
+  const [vals, setVals] = useState<string[]>(() => (s.fields ?? []).map((_, i) => String(was.vals?.[i] ?? "")));
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [escalate, setEscalate] = useState<boolean | null>(null);
   const [techs, setTechs] = useState<string[]>([]);
@@ -188,14 +191,17 @@ export function AnswerSheet({ step: s, id, onSubmit, onState, run }: { step: Ste
   const [noTech, setNoTech] = useState(false);
   const techDone = !s.techOpt?.length || techs.length > 0 || noTech;
   const min = s.minWords ?? 0;
-  const [text, setText] = useState("");
+  const [text, setText] = useState(String(was.text ?? ""));
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
   const empty = vals.filter((v) => !v.trim()).length;
   // A typed search: what is in the bar, and what the last run of it returned. Only a search that has just been run,
   // was read and returned something can be checked, so a typing slip never becomes the recorded answer.
   const table = s.kind === "query" ? querySource(s) : undefined;
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(String(was.q ?? ""));
+  useEffect(() => { if (s.kind === "write" || s.kind === "fill" || s.kind === "query") stepDraft(at).set({ text, vals, q }); }, [at, s.kind, text, vals, q]);
+  const help = useRef<HTMLDetailsElement>(null);
+  const toHelp = <button type="button" data-query-help-link onClick={() => { const d = help.current; if (d) { d.open = true; d.querySelector("summary")?.focus(); d.scrollIntoView({ block: "nearest" }); } }} className="focus-ring-stage rounded font-medium text-sky-300 underline underline-offset-2">What you can type</button>;
   const [ran, setRan] = useState<(QueryRun & { q: string }) | null>(null);
   const [running, setRunning] = useState(false);
   const [siem, setSiem] = useState(false);
@@ -270,7 +276,7 @@ export function AnswerSheet({ step: s, id, onSubmit, onState, run }: { step: Ste
             <fieldset className="m-0 grid min-w-0 grid-cols-2 gap-2 border-0 p-0"><legend className={`${legend} leading-[1.5]`}>Escalate to L2? <span className="font-normal text-slate-600">L1 escalates every true positive, except one a control already stopped with no user action and nothing left to contain. L1 closes that one with a ticket that says what stopped it.</span></legend>
               {([[true, "Yes, escalate"], [false, "No, close it at L1"]] as const).map(([v, name]) => <label key={name} className={box}><input type="radio" name={`e${s.n}`} checked={escalate === v} onChange={() => setEscalate(v)} className={mark} />{name}</label>)}
             </fieldset>
-            <fieldset data-tech className="m-0 grid min-w-0 gap-2 border-0 p-0"><legend className={`${legend} leading-[1.5]`}>ATT&amp;CK techniques. Tick each one the evidence shows, whatever your verdict. Choose None of these only when the activity matches no technique. A wrong extra tick lowers this part. Look an ID up in Intel › ATT&amp;CK reference.</legend>
+            <fieldset data-tech className="m-0 grid min-w-0 gap-2 border-0 p-0"><legend className={`${legend} leading-[1.5]`}>ATT&amp;CK techniques. Tick each one the evidence shows, whatever your verdict. Choose None of these only when the activity matches no technique. A wrong extra tick lowers this part. Look an ID up in Threat Intel › ATT&amp;CK reference.</legend>
               {s.techOpt?.map((o) => <label key={o} className={box}><input type="checkbox" checked={techs.includes(techId(o))} onChange={() => { setTechs(toggle(techs, techId(o))); setNoTech(false); }} className={mark} />{o}</label>)}
               {!!s.techOpt?.length && <label className={box}><input type="checkbox" data-tech-none checked={noTech} onChange={() => { setNoTech(!noTech); setTechs([]); }} className={mark} />None of these</label>}
             </fieldset>
@@ -291,16 +297,17 @@ export function AnswerSheet({ step: s, id, onSubmit, onState, run }: { step: Ste
               <p id={`q-fields-${s.n}`} className={`m-0 text-[12px] leading-[1.6] ${dim}`}>Fields: <span className="text-[color:var(--stage-text)]">{table.h.join("  ")}</span>. Enter runs the search.</p>
               <div id={`q-out-${s.n}`} data-query-out aria-live="polite" className="grid gap-2 border-t border-[var(--stage-hair)] pt-2.5">
                 {!ran ? <p className={`m-0 text-[13px] ${dim}`}>No search run yet. {table.r.length} rows in the table.</p>
-                  : ran.error ? <p role="alert" data-query-error className="m-0 font-sans text-[13px] leading-[1.5] text-amber-300 [overflow-wrap:anywhere]"><span className="font-semibold">Not run. </span>{ran.error}</p>
+                  : ran.error ? <p role="alert" data-query-error className="m-0 font-sans text-[13px] leading-[1.5] text-amber-300 [overflow-wrap:anywhere]"><span className="font-semibold">Not run. </span>{ran.error} {toHelp}</p>
                     : (
                       <>
                         <p data-query-count className={`m-0 text-[13px] tabular-nums ${current ? "text-white" : dim}`}>{ran.rows.length} of {ran.total} {ran.total === 1 ? "row" : "rows"} match{ran.rows.length === 1 ? "es" : ""}{current ? "" : " the search you ran before this change"}</p>
+                        {ran.hint && <p data-query-hint className="m-0 font-sans text-[13px] leading-[1.5] text-amber-300 [overflow-wrap:anywhere]">{ran.hint} {toHelp}</p>}
                         {ran.rows.length > 0 && <div className={`max-h-[300px] overflow-y-auto overscroll-contain px-2 ${current ? "" : "opacity-60"}`}><Rows h={table.h} rows={ran.rows.map((i) => table.r[i]).filter(Boolean)} /></div>}
                       </>
                     )}
               </div>
             </div>
-            <details data-query-help className="rounded-md border border-slate-200 px-3 py-2 text-[13px] leading-[1.5] text-slate-700">
+            <details ref={help} data-query-help className="rounded-md border border-slate-200 px-3 py-2 text-[13px] leading-[1.5] text-slate-700">
               <summary className="focus-ring cursor-pointer rounded font-medium text-slate-900 max-sm:py-2">What you can type</summary>
               <dl className="m-0 mt-2 grid gap-2">
                 {QUERY_HELP.map(([code, means]) => <div key={code}><dt className="font-mono text-[13px] text-slate-900 [font-variant-ligatures:none]">{code}</dt><dd className="m-0 text-slate-600">{means}</dd></div>)}
@@ -376,7 +383,15 @@ const ruleOf = (s: Step) => (s.kind === "pick" ? "All of the step's points for t
     : s.kind === "fill" ? "Each box is checked on its own and earns an equal share."
       : s.kind === "verdict" ? "The verdict is worth half the step, the escalation decision a fifth and the techniques the rest."
         : s.kind === "query" ? "Your search is run and its rows are compared with the rows the key expects. Exactly those rows earn all of the step's points, however the search is written. Any other set earns none."
-        : s.kind === "write" ? `${s.minWords ? `Under ${s.minWords} words, or copied` : "Copied"} from the evidence, the step scores nothing. Otherwise each line of the rubric earns an equal share: the facts the answer must name and, when the AI model marks it, whether it is clear and whether a colleague could act on it.` : "");
+        : s.kind === "write" ? "Each of these earns an equal share of the points." : "");
+
+/** The rubric of a written answer, before it is given: what is looked for, and never which facts. backend/app/soc.py `grade` and RUBRIC_EXTRA. */
+const WRITE_RUBRIC = [
+  "The facts a right answer has to state, one by one. Any wording that says the same counts.",
+  "It is clear to the person it is written for. Only the AI model marks this.",
+  "It does what the question asks for. Only the AI model marks this.",
+];
+const writeLimits = (s: Step) => `An idea that goes against the method caps the step at half its points. ${s.minWords ? `Under ${s.minWords} words, or copied` : "An answer copied"} from the evidence or the example, it earns nothing.`;
 
 /**
  * How the answer will be judged, above the form so it is read before the answer is given: the rule of the kind in one
@@ -390,6 +405,12 @@ export function CheckRule({ step: s }: { step: Step }) {
   return (
     <div data-check-rule className="grid gap-1.5 text-[13px] leading-[1.5] text-slate-700">
       <p className="m-0"><span className="font-semibold text-slate-900">How this is checked: </span>{ruleOf(s)}</p>
+      {s.kind === "write" && (
+        <>
+          <ul data-write-rubric className="m-0 grid list-disc gap-0.5 pl-5 marker:text-slate-400">{WRITE_RUBRIC.map((x) => <li key={x}>{x}</li>)}</ul>
+          <p className="m-0">{writeLimits(s)}</p>
+        </>
+      )}
       {critical && (
         <p data-autofail className="m-0 flex gap-2 text-slate-900"><Icon name="alertTriangle" size={15} className="mt-0.5 shrink-0 text-rose-600" /><span>Automatic fail on this step: {s.kind === "verdict" ? "a wrong verdict or a wrong escalation decision" : "a wrong option"} here fails the task whatever the total.</span></p>
       )}
@@ -435,7 +456,7 @@ const quoted = (ws: string[]) => ws.map((w) => `\u201c${w}\u201d`).join(ws.lengt
 /** One fact of the key as a learner reads it: at most three of its words, spelt as the model answer spells them. */
 const factWords = (g: string[], model: string) => quoted(looked(g, model).slice(0, 3));
 /** The two lines an AI mark adds after the key's facts, in the order of backend/app/soc.py RUBRIC_EXTRA. */
-const RUBRIC_EXTRA = ["It is clear on a first reading", "A colleague could act on it without asking you anything"];
+const RUBRIC_EXTRA = ["It is clear on a first reading", "It does what the question asks for"];
 const sub = "m-0 text-[13px] font-semibold text-slate-900";
 
 /**
@@ -481,7 +502,7 @@ function WriteOutcome({ step: s, r }: { step: Step; r: Result }) {
         <section data-contradicts aria-label="Against the method" className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5 text-slate-800">
           <h3 className="m-0 flex items-center gap-2 text-[13px] font-semibold text-amber-900"><Icon name="alertTriangle" size={14} className="shrink-0" />Part of your answer goes against the method</h3>
           <ul className="m-0 mt-1.5 grid list-none gap-1.5 p-0">{d.contradicts.map((say, i) => <li key={i} className="[overflow-wrap:anywhere]">{say}</li>)}</ul>
-          <p className="m-0 mt-1.5 text-[13px] leading-[1.5] text-slate-700">For that, the step earns at most half its points and does not pass, whatever else the answer names. The keyword check found it by its wording. If you meant the opposite, the model answer shows how to say it plainly.</p>
+          <p className="m-0 mt-1.5 text-[13px] leading-[1.5] text-slate-700">For that, the step earns at most half its points and does not pass, whatever else the answer names. {d.markedBy === "ai" ? "Software found it, and software can be wrong." : "The keyword check found it by its wording."} If you meant the opposite, the model answer shows how to say it plainly.</p>
         </section>
       )}
       <div className="@container mt-3">
@@ -574,12 +595,13 @@ export function Outcome({ step: s, r }: { step: Step; r: Result }) {
   // Judged as it was marked: a key can change after the answer, and full marks never read as wrong beside it.
   // An answer in parts is shown part by part: which was right, and the key for each that was not.
   const va = a as VerdictAnswer, vk = key as VerdictAnswer;
-  const parts: { label: string; yours: string; ok: boolean; key?: string }[] =
+  const parts: { label: string; yours: string; ok: boolean; key?: string; note?: string }[] =
     s.kind === "fill" ? (a as string[]).map((v, i) => ({ label: s.fields?.[i]?.label ?? `Box ${i + 1}`, yours: v, ok: r.detail.right?.[i] ?? r.passed, key: (key as string[] | undefined)?.[i] }))
       : s.kind === "verdict" && vk ? [
         { label: "Verdict", yours: verdictName(va.verdict), ok: full || (r.detail.verdictRight ?? va.verdict === vk.verdict), key: verdictName(vk.verdict) },
         { label: "Escalate to L2", yours: esc(va.escalate), ok: full || (r.detail.escalateRight ?? va.escalate === vk.escalate), key: esc(vk.escalate) },
-        { label: "Techniques", yours: techs(va.techniques), ok: full || [...va.techniques].sort().join() === [...(vk.techniques ?? [])].sort().join(), key: techs(vk.techniques ?? []) },
+        // A technique in `also` is accepted and not asked for: ticked or not, it changes no mark.
+        { label: "Techniques", yours: techs(va.techniques), ok: full || va.techniques.filter((t) => !vk.also?.includes(t)).sort().join() === [...(vk.techniques ?? [])].sort().join(), key: techs(vk.techniques ?? []), note: vk.also?.length ? `Also accepted, with or without it: ${techs(vk.also)}.` : undefined },
       ] : [];
   const tone = full ? "text-emerald-700" : "text-amber-800";
   return (
@@ -601,6 +623,7 @@ export function Outcome({ step: s, r }: { step: Step; r: Result }) {
                 <li key={p.label} data-part={p.ok ? "right" : "wrong"} className="text-slate-700">
                   <span className={`font-medium ${p.ok ? "text-emerald-700" : "text-amber-800"}`}>{p.ok ? "Right" : "Wrong"}</span>, <span className="font-semibold text-slate-900">{p.label}: </span><span className="[overflow-wrap:anywhere]">{p.yours}</span>
                   {!p.ok && p.key !== undefined && <span className="block"><span className="font-semibold text-slate-900">The key: </span><span className="[overflow-wrap:anywhere]">{p.key}</span></span>}
+                  {p.note && <span data-also className="block text-slate-600 [overflow-wrap:anywhere]">{p.note}</span>}
                 </li>
               ))}
             </ul>

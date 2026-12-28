@@ -21,7 +21,7 @@ const round = (n: number) => Math.round(n * 10) / 10;
 /** The step kinds in the desk's own names, then the Inbox reply. `short` is what fits under a bar of the band's object. */
 const KINDS: [string, string, string][] = [
   ["pick", "Choose one", "Choose"], ["multi", "Tick all", "Tick"], ["fill", "Fill in", "Fill"], ["verdict", "Verdict", "Verdict"],
-  ["write", "Write", "Write"], ["query", "Search", "Search"], ["msg", "Inbox reply", "Inbox"],
+  ["write", "Write", "Write"], ["query", "Search", "Search"], ["msg", "Mail reply", "Mail"],
 ];
 export interface KindScore { k: string; name: string; short: string; n: number; earned: number; pts: number; pct: number | null }
 /** Points earned of points attempted, by kind: every answered step, and the Inbox reply of each submitted task. */
@@ -69,7 +69,7 @@ export function MarksByKind({ kinds, core }: { kinds: KindScore[]; core: RecordC
   return (
     <section aria-labelledby="r-kinds" className="flex min-w-0 flex-1 flex-col">
       <h2 id="r-kinds" className="text-[18px] font-semibold tracking-[-0.01em] text-slate-900">Where your marks go, by step kind</h2>
-      <p className="mt-1 text-[14px] leading-[1.55] text-slate-600" style={{ textWrap: "pretty" }}>Points earned and lost, over the steps you have answered and the Inbox replies of submitted tasks.</p>
+      <p className="mt-1 text-[14px] leading-[1.55] text-slate-600" style={{ textWrap: "pretty" }}>Points earned and lost, over the steps you have answered and the Mail replies of submitted tasks.</p>
       <div data-block className="mt-3 flex flex-1 flex-col rounded-xl border border-slate-200 bg-white px-4 pb-4 pt-3 sm:px-5">
         <table className="w-full flex-1 text-left text-[14px]">
           <caption className="sr-only">Points earned and lost by step kind, most lost first</caption>
@@ -201,7 +201,7 @@ export function AttackMatrix({ core, covered, all }: { core: RecordChapter[]; co
                   {g.t.map(([id, name]) => {
                     const got = covered.includes(id);
                     return (
-                      <li key={id} title={`In ${core.filter((c) => c.attack?.includes(id)).map(taskCode).join(", ")}`} className={`rounded-[4px] px-2 py-1 leading-[1.3] ${got ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-700"}`}>
+                      <li key={id} title={`In ${core.filter((c) => c.attack?.includes(id)).map(taskCode).join(", ")}`} className={`rounded-[4px] px-2 py-1 leading-[1.3] ${got ? "bg-emerald-700 text-white" : "bg-slate-100 text-slate-700"}`}>
                         <span className="flex items-center justify-between font-mono text-[12px]">{id}{got && <Icon name="check" size={12} strokeWidth={2.5} />}</span>
                         <span className="block text-[13px]">{name}</span>
                         <span className="sr-only">{got ? "covered" : "not covered yet"}</span>

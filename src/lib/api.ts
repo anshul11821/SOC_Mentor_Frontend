@@ -99,7 +99,7 @@ async function call<T>(method: string, path: string, body?: unknown, opts: CallO
     token.clear();
     sessionEnded?.();
     const here = window.location.pathname;
-    if (!/^\/(signin|signup|forgot-password)(\/|$)/.test(here)) window.location.assign(signInPath(here + window.location.search));
+    if (!/^\/(signin|signup|forgot-password)(\/|$)/.test(here)) window.location.assign(signInPath(here + window.location.search + window.location.hash));
   }
   if (!res.ok) throw new ApiError(res.status, typeof data?.detail === "string" ? data.detail : "Something went wrong. Try again.");
   return camel(data, opts.keep) as T;

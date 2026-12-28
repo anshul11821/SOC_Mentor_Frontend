@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { TOTAL_CHAPTERS, TOTAL_STEPS } from "@/lib/tracks";
 
 // The link-preview card: text only, made at build time. ponytail: no font file is loaded, so it uses ImageResponse's
-// built-in sans; add Hanken Grotesk as a font option if the card must match the site's type.
+// built-in sans; add IBM Plex Sans as a font option if the card must match the site's type.
 
 export const alt = "SOC Mentor. Learn alert triage by doing it: read a chapter, work its task, checked the moment you answer.";
 export const size = { width: 1200, height: 630 };

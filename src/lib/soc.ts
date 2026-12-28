@@ -1,5 +1,6 @@
 import { api } from "./api";
 import type { Tickets } from "./tickets";
+import { userKey } from "./use-query";
 
 /**
  * The SOC programme (SOC 100 Bridge, SOC 101 Triage): what the backend's /me/soc sends. The chapter a learner is sent
@@ -108,7 +109,7 @@ export interface Chapter {
   task?: Task;
 }
 
-export interface VerdictAnswer { verdict: Verdict; escalate: boolean; techniques: string[] }
+export interface VerdictAnswer { verdict: Verdict; escalate: boolean; techniques: string[]; /** In a key only: techniques accepted and not asked for. */ also?: string[] }
 export type Answer = null | number | number[] | string[] | string | VerdictAnswer;
 export interface Result {
   passed: boolean; score: number;
@@ -126,7 +127,18 @@ export interface ChapterOut {
 
 export const getProgramme = () => api.get<Programme>("/me/soc");
 export const getChapter = (id: string) => api.get<ChapterOut>(`/me/soc/${id}`);
-export const postStep = (id: string, n: number, answer: Answer) => api.post<{ result: Result; lab: LabSummary; message?: Message | null }>(`/me/soc/${id}/step/${n}`, { answer });
+/** A recorded answer is the server's from then on, so its draft goes; one that was refused, or met an ended session, keeps it. */
+export const postStep = (id: string, n: number, answer: Answer) => api.post<{ result: Result; lab: LabSummary; message?: Message | null }>(`/me/soc/${id}/step/${n}`, { answer })
+  .then((r) => { stepDraft(`${id}-${n}`).set(null); return r; });
+/** What is typed on a step and not yet checked: this tab only, one learner's, so an ended session or a reload does not lose it. `at` is "<chapter>-<n>". */
+export interface StepDraft { text?: string; vals?: string[]; q?: string }
+export const stepDraft = (at: string) => {
+  const key = `soc:draft:${userKey()}:${at}`;
+  return {
+    get: (): StepDraft => { try { const d = JSON.parse(sessionStorage.getItem(key) ?? "{}"); return d && typeof d === "object" ? d : {}; } catch { return {}; } },
+    set: (d: StepDraft | null) => { try { if (d && (d.text || d.q || d.vals?.some(Boolean))) sessionStorage.setItem(key, JSON.stringify(d)); else sessionStorage.removeItem(key); } catch { /* storage blocked: the answer lasts until a reload */ } },
+  };
+};
 export const postMessage = (id: string, pick: number) => api.post<{ result: MsgResult; lab: LabSummary }>(`/me/soc/${id}/message`, { pick });
 export const submitTask = (id: string) => api.post<{ lab: LabSummary; submittedAt: number }>(`/me/soc/${id}/submit`);
 export const resetLab = (id: string) => api.post<{ lab: LabSummary; tries: number }>(`/me/soc/${id}/reset`);
@@ -163,8 +175,8 @@ export const getCheckAttempt = (id: string, n: number) => api.get<{ review: Chec
 /**
  * Alert triage queues (TQ1, TQ2, the capstone CAP, the L1 triage exam L1): docs/range/QUEUE_SPEC.md and docs/API.md
  * "Triage queues". Programme weeks 10, 12, 15 and 16. The alerts are AI-written training data, stored, never generated
- * when a learner triages. Marked by the server against an answer key (no AI, no person). No result changes a task
- * mark. The practice queues gate nothing; the SOC 101 certificate needs CAP and L1 passed (QUEUE_SPEC.md J).
+ * when a learner triages. The alerts are marked by the server against an answer key (no AI, no person); a capstone
+ * day's handover note is marked as a written step is (WriteMark). No result changes a task mark. The practice queues gate nothing; the SOC 101 certificate needs CAP and L1 passed (QUEUE_SPEC.md J).
  * An alert arrives as Wazuh wrote it: every call below passes `keep: "alert"`, so its field names are not camelCased.
  */
 /** One alert's three decisions: verdict, priority, what settles it (a cause key). Any may be null. */
@@ -214,7 +226,7 @@ export interface QueueReviewAlert extends QueueAlert { answer: QAnswer; key: { v
 /** One day of the attack, told once a capstone review is open. `pos` = the alert's place in that day's order, from 1. */
 export interface StoryDay { day: number; title: string; total: number; events: { ref: string; pos: number; time: string; text: string }[] }
 /** A capstone day's handover note. `covered` and `must` stay null while the review is held. */
-export interface QueueNote { note: string; notePoints: number; words: number; short: boolean; covered: boolean[] | null; must: string[][] | null }
+export interface QueueNote { note: string; notePoints: number; words: number; short: boolean; covered: boolean[] | null; must: string[][] | null; /** Absent on a note marked before 28 Dec 2026, which the keyword check marked. */ markedBy?: "ai" | "keywords"; aiWhy?: "off" | "down"; copied?: "evidence" | "example"; /** Held back with the key: its lines name the facts. */ ai?: { notes: string[]; model: string } }
 export interface QueueReviewPart { n: number; title: string | null; at: number; score: number; accuracy: number; right: number; total: number; missed: string[] | null; missedCount: number; note: QueueNote | null; sets: QueueSet<QueueReviewAlert>[] | null; /** The learner's own tickets of that part. */ tickets?: Tickets }
 /** While `held` is a sentence, `missed` and every `sets` are null. `score`, `passed`, `at` are null on an attempt still in progress. */
 export interface QueueReview { attempt: number; score: number | null; accuracy: number; passed: boolean | null; right: number; total: number; /** Counts, as `right` is. */ hostile: number | null; cause: number | null; /** 2 = the rules of 22 Dec 2026; 1 = an attempt started before them, marked by the rules it started under. */ rules: number; /** The rule this attempt was marked by. */ passRule: string; /** Null until the attempt is marked. */ conditions: QueueCondition[] | null; missed: string[] | null; missedCount: number; at: number | null; timedOut: boolean; held: string | null; /** True when the answers, marked at the time, would score differently against the key as it is now. Never re-marked. */ rekeyed?: boolean; /** The capstone's attack, day by day. Only when the review is open. */ story?: StoryDay[] | null; parts: QueueReviewPart[] }
@@ -267,7 +279,7 @@ export const getYourClients = () => api.get<{ clients: YourClientCard[] }>("/me/
 /**
  * What the `detail` of a written step's result also carries (docs/review/WRITTEN_MARKING.md); all absent on a row
  * stored before 23 Dec 2026, which the keyword check marked. `markedBy` "ai": an AI model marked it against the rubric,
- * `covered` is then one entry per rubric line (the key's facts, then "clear" and "actionable") and `ai.notes` one
+ * `covered` is then one entry per rubric line (the key's facts, then "clear" and "complete") and `ai.notes` one
  * sentence for each. "keywords": the platform's keyword check did, and `aiWhy` says why the model did not ("off" = not
  * switched on, "down" = not reachable or its reply was unusable). `copied`: the answer was lifted from the evidence or
  * the model answer, scored nothing and was sent to no model.
@@ -280,7 +292,7 @@ export interface WriteMark { markedBy?: "ai" | "keywords"; aiWhy?: "off" | "down
  * nothing; `error` is one plain sentence when the search could not be read. `reveal.ans` is the expected rows and
  * `reveal.model` one search that returns them.
  */
-export interface QueryRun { rows: number[]; total: number; error: string | null }
+export interface QueryRun { rows: number[]; total: number; error: string | null; /** With no rows: one sentence when the search is written another tool's way. */ hint?: string | null }
 /** What the `detail` of a query step's result also carries. Absent on a row stored while the step was another kind. */
 export interface QueryMark { rows?: number[] }
 export const runQuery = (id: string, n: number, q: string) => api.post<QueryRun>(`/me/soc/${id}/step/${n}/run`, { q });

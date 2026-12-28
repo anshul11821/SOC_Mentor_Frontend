@@ -21,8 +21,10 @@ import { PreparedFor } from "./prepared-for";
 const GRIP = 96;
 const STEP = 24;
 
-export function FloatWindow({ title, eyebrow, onClose, children, index = 0, front, onFront, width = 600, height = 480, side = "left", beside, cover }: { title: string; eyebrow?: string; onClose: () => void; children: ReactNode; /** Its place in the stack, so new windows cascade. */ index?: number; /** Drawn over the other windows. */ front?: boolean; /** Touched or focused: asks to be on top. */ onFront?: () => void; /** Its opening width and height, capped at the screen. */ width?: number; /** "auto": as tall as what it holds, up to the screen. */ height?: number | "auto"; /** The edge it opens at: help opens on the right, clear of the evidence. */ side?: "left" | "right"; /** A step is open: on a wide screen the window opens over the evidence, clear of the step panel on the right; "centre": the step has no evidence, so its panel is 640px in the middle and the window keeps to the strip left of it. */ beside?: boolean | "centre"; /** A window that needs the room: it opens over what opened it. */ cover?: boolean }) {
+export function FloatWindow({ title, app, eyebrow, onClose, children, index = 0, front, onFront, width = 600, height = 480, side = "left", beside, cover }: { title: string; /** The application the window belongs to: its name and icon, as the dock shows them. None: the window is its own (the SIEM, Step help). */ app?: { label: string; icon: string }; eyebrow?: string; onClose: () => void; children: ReactNode; /** Its place in the stack, so new windows cascade. */ index?: number; /** Drawn over the other windows. */ front?: boolean; /** Touched or focused: asks to be on top. */ onFront?: () => void; /** Its opening width and height, capped at the screen. */ width?: number; /** "auto": as tall as what it holds, up to the screen. */ height?: number | "auto"; /** The edge it opens at: help opens on the right, clear of the evidence. */ side?: "left" | "right"; /** A step is open: on a wide screen the window opens over the evidence, clear of the step panel on the right; "centre": the step has no evidence, so its panel is 640px in the middle and the window keeps to the strip left of it. */ beside?: boolean | "centre"; /** A window that needs the room: it opens over what opened it. */ cover?: boolean }) {
   const ref = useRef<HTMLElement>(null);
+  // Under the application's name: what is open in it.
+  const open = [app && app.label !== title ? title : "", eyebrow].filter(Boolean).join(", ");
   // Where the window has been moved to, in the page's own (zoomed) pixels; null until moved.
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
 
@@ -142,9 +144,13 @@ export function FloatWindow({ title, eyebrow, onClose, children, index = 0, fron
       className="float-win desk-pop pointer-events-auto absolute flex min-h-[160px] min-w-[280px] max-w-[calc(100vw/var(--app-zoom)-16px)] resize flex-col overflow-hidden rounded-xl border border-slate-300 bg-white shadow-[0_12px_32px_-12px_rgba(13,21,38,0.28)] outline-none"
     >
       <header onPointerDown={startDrag} className="flex min-h-11 shrink-0 cursor-grab touch-none select-none items-center border-b border-slate-200 pr-1 active:cursor-grabbing">
-        <div className="min-w-0 flex-1 px-3.5 py-1.5">
-          <h2 className="m-0 truncate text-[14px] font-semibold text-slate-900">{title}</h2>
-          {eyebrow && <p className="m-0 truncate text-[12px] text-slate-500">{eyebrow}</p>}
+        <span data-app-icon aria-hidden className="ml-2.5 grid h-7 w-7 shrink-0 place-items-center rounded-md bg-[var(--stage-active)] text-white">
+          {/* A window with no application of its own that is not Step help is the SIEM (lab-step.tsx). */}
+          <Icon name={app?.icon ?? (title === "Step help" ? "help" : "search")} size={15} strokeWidth={1.8} />
+        </span>
+        <div className="min-w-0 flex-1 py-1.5 pl-2.5 pr-2">
+          <h2 className="m-0 truncate text-[14px] font-semibold text-slate-900">{app?.label ?? title}</h2>
+          {open && <p title={open} className="m-0 truncate text-[12px] leading-[1.35] text-slate-500 max-sm:line-clamp-2 max-sm:whitespace-normal">{open}</p>}
         </div>
         <button type="button" onPointerDown={(e) => e.stopPropagation()} onKeyDown={nudge} aria-label={`Move ${title}. Use the arrow keys.`} title="Drag the title bar, or focus this and use the arrow keys"
           className="focus-ring grid h-9 w-9 shrink-0 cursor-grab place-items-center rounded-md text-slate-500 hover:text-slate-900 max-sm:h-11 max-sm:w-11">

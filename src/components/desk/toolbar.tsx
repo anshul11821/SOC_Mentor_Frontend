@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icon";
 import { evidenceOf, evidenceOpen, unlockHint } from "@/lib/desk";
-import { CELLS, MORE, OTHER, firstUse, toolOf, type Cell, type ToolDef } from "@/lib/desk-tools";
+import { CELLS, MORE, OTHER, cellFor, firstUse, toolOf, type Cell, type ToolDef } from "@/lib/desk-tools";
 import { useDesk, useDeskUi } from "./desk-context";
 import { blockTitle } from "./lab-step";
 import { orgColour } from "@/lib/desk-look";
@@ -12,7 +12,7 @@ import { usePlaybooks } from "./tools";
 /**
  * The desk's toolbar (docs/desk-parity/SPEC.md S23 to S26): nine cells on the console surface, floating at the foot of
  * the desk, grouped by where a thing comes from: Home | Queue, Logs, Intel | Client, Case | Learn | Inbox, Desk guide.
- * A cell opens a menu over itself; Client, Inbox and Desk guide open straight into their window. The cells and their tools
+ * A cell opens a menu over itself; Client Records, Mail and Desk guide open straight into their window. The cells and their tools
  * are data (lib/desk-tools.ts), the same on every task, so the learner learns the workbench once.
  *
  * A tool's row is one of four things:
@@ -111,7 +111,8 @@ export function Toolbar({ onTasks }: { /** Home › My tasks: the week's list. *
     return [{ ...t, state: "open" }];
   });
 
-  const cells = CELLS.map((c) => {
+  const cells = CELLS.map((cell) => {
+    const c = cellFor(cell, tier);
     const list = rowsOf(c);
     const srcOnly = c.tools.length > 0 && c.tools.every((t) => t.src);
     const locked = srcOnly && list.every((r) => r.state === "locked");
@@ -132,7 +133,7 @@ export function Toolbar({ onTasks }: { /** Home › My tasks: the week's list. *
   };
   const run = (t: Row) => { close(); if (t.act === "tasks") onTasks(); else if (t.win) openWin(t.win); };
 
-  const cellClass = (on: boolean, locked = false) => `group focus-ring relative flex h-14 min-w-[64px] touch-manipulation select-none flex-col items-center justify-center gap-1 px-2 text-[12px] leading-none transition-[background-color,transform] duration-150 max-md:min-w-0 max-md:flex-1 max-md:px-0 md:h-[52px] ${locked ? "cursor-not-allowed text-[var(--stage-muted)]" : `active:scale-[0.97] ${on ? "bg-[var(--stage-active)] text-white" : "text-[var(--stage-text)] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10"}`}`;
+  const cellClass = (on: boolean, locked = false) => `group focus-ring relative flex h-14 min-w-[56px] touch-manipulation select-none flex-col items-center justify-center gap-1 px-1.5 text-[12px] leading-none transition-[background-color,transform] duration-150 max-md:min-w-[44px] max-md:flex-auto max-md:px-0 md:h-[52px] lg:min-w-[64px] lg:px-2 ${locked ? "cursor-not-allowed text-[var(--stage-muted)]" : `active:scale-[0.97] ${on ? "bg-[var(--stage-active)] text-white" : "text-[var(--stage-text)] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/10"}`}`;
   const dot = <span data-dot className="absolute left-[calc(50%+7px)] top-[9px] h-[7px] w-[7px] rounded-full bg-amber-400 ring-2 ring-[var(--stage-top)]" aria-hidden />;
   const rule = <span aria-hidden className="my-3 w-px shrink-0 bg-[var(--stage-hair)] max-md:hidden" />;
   const rowClass = "focus-ring flex min-h-11 w-full items-center gap-3 px-3.5 py-2 text-left text-[14px] no-underline transition-colors duration-150 [outline-offset:-2px]";
@@ -159,14 +160,14 @@ export function Toolbar({ onTasks }: { /** Home › My tasks: the week's list. *
     return (
       <button key={c.k} type="button" data-dock={c.k} aria-expanded={c.direct ? undefined : pop === c.k} aria-disabled={off || undefined}
         onClick={(e) => { if (!off) pick(c, e.currentTarget); }}
-        title={off ? why : c.dot ? (c.k === "inbox" ? "Inbox · a message about this task is waiting" : `${c.label} · your current step reads from here`) : c.k === "client" && ch?.tenant ? `Client · ${ch.tenant}` : c.label}
+        title={off ? why : c.dot ? (c.k === "inbox" ? "Mail · a message about this task is waiting" : `${c.label} · your current step reads from here`) : c.k === "client" && ch?.tenant ? `Client Records · ${ch.tenant}` : c.label}
         className={`${cellClass(pop === c.k, off)} ${MORE.includes(c.k) ? "max-md:hidden" : ""}`}>
         <span className={`relative ${off ? "" : "transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)_and_(prefers-reduced-motion:no-preference)]:group-hover:-translate-y-0.5"}`}>
           <Icon name={c.icon} size={18} strokeWidth={1.7} className={off ? "" : TINT[c.k] ?? ""} />
           {c.k === "client" && !off && ch?.tenant && <span data-client-dot aria-hidden className="absolute -bottom-0.5 -right-1.5 h-[9px] w-[9px] rounded-full ring-[1.5px] ring-white" style={{ background: orgColour(ch.tenant.split(" and ")[0]) }} />}
           {c.locked && <span data-cell-lock className="absolute -bottom-1 -right-1.5 grid h-[13px] w-[13px] place-items-center rounded-full bg-[var(--stage)]"><Icon name="lock" size={9} strokeWidth={2.2} /></span>}
         </span>
-        <span className="whitespace-nowrap">{c.label}</span>
+        <span className="whitespace-nowrap max-[379px]:whitespace-normal max-[379px]:text-center max-[379px]:leading-[1.1]">{c.label}</span>
         {off && <span className="sr-only">, {why}</span>}
         {c.k === "inbox" && !!inbox?.unread && <span className="absolute left-[calc(50%+4px)] top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--accent)] px-1 text-[11px] font-semibold tabular-nums text-white ring-2 ring-[var(--stage-top)]">{inbox.unread}<span className="sr-only"> unread</span></span>}
         {c.dot && !off && pop !== c.k && !(c.k === "inbox" && inbox?.unread) && <>{dot}<span className="sr-only">, {c.k === "inbox" ? "a message about this task is waiting" : "your current step reads from here"}</span></>}

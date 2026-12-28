@@ -193,7 +193,11 @@
   "Sandbox report, ax64.dll (score 2/10)": "intel",
   "What the endpoint can see": "endpoint",
   "Deconfliction process": "endpoint",
-  "Detection history": "rules"
+  "Detection history": "rules",
+  "Alert ALR-3114": "alerts",
+  "Sysmon, BLR-DEV-052, 10:38-10:45 UTC": "endpoint",
+  "Proxy log, BLR-DEV-052, 10:38-10:45 UTC": "network",
+  "Context for ALR-3114": "client"
  },
  "V1-C08": {
   "Failed sign-ins by population, 2026-08-04 00:10-06:10 UTC (40,000 failures in total, grouped for you)": "identity",
@@ -233,7 +237,11 @@
   "Resolver log": "network",
   "Software on BUD-WEB-12": "endpoint",
   "State of BUD-WEB-11": "endpoint",
-  "WAF rules involved in the last shift": "rules"
+  "WAF rules involved in the last shift": "rules",
+  "Alert WAF-2231": "alerts",
+  "nginx access log, BUD-WEB-12, 05:38-05:42 UTC": "network",
+  "WAF record of the chat messages from 192.0.2.176": "network",
+  "Context: the chatbot on BUD-WEB-12": "client"
  },
  "V1-C10": {
   "Alert ALR-5101": "alerts",
@@ -258,7 +266,11 @@
   "File, sender and recipient": "email",
   "Case note so far": "case",
   "Routing": "case",
-  "Your triage notes, ALR-5101 (from steps 1 and 2)": "case"
+  "Your triage notes, ALR-5101 (from steps 1 and 2)": "case",
+  "Alert ALR-5115": "alerts",
+  "proxy.log, WAW-LT-0420, 4 August 2026, 13:20 to 14:15 UTC": "network",
+  "AI app register, the two apps in this alert": "client",
+  "File activity, l.pereira: the two uploads side by side": "case"
  },
  "V1-C11": {
   "CloudTech queue, 2026-08-03 to 2026-08-06 (UTC)": "queue",
@@ -298,17 +310,17 @@
  "V1-C12": {
   "ESS tenant log sources": "siem",
   "Search 1 and what it returned": "siem",
-  "One raw event, found with | head 1 on host=ESS-FS-02 EventCode=4625": "siem",
+  "One raw event, found by searching every index for host:ESS-FS-02 AND EventCode:4625": "siem",
   "Search 2 and what it returned": "siem",
   "What you know": "client",
   "Search 3 and what it returned": "siem",
   "One of the 38 events, as stored": "siem",
-  "Events in index=edr with process_name filled in": "siem",
+  "Events in the edr index with process_name filled in": "endpoint",
   "Change log": "client",
   "Search 4 and what happened": "siem",
   "Search 5 and what it returned": "siem",
-  "One raw event, found with | head 1 on index=cloudtrail eventName=AssumeRole": "identity",
-  "Events in index=wineventlog, sourcetype WinEventLog:Security, 2026-08-04 to 2026-08-06 09:00 UTC (lab extract, 48 events)": "siem",
+  "One raw event, found by searching index:cloudtrail AND eventName:AssumeRole": "identity",
+  "Events in index:wineventlog, sourcetype:\"WinEventLog:Security\", 2026-08-04 to 2026-08-06 09:00 UTC (lab extract, 48 events)": "siem",
   "Latest event per host, run at 2026-08-06 09:00 UTC": "siem"
  },
  "V1-C13": {
@@ -322,7 +334,10 @@
   "Alert ALR-5102": "alerts",
   "Evidence available for ALR-5102 (identity provider and mail audit)": "email",
   "The three tickets as closed, with the last events in each one's evidence": "case",
-  "A peer's ticket, INC-9120 (shift 2026-07-30)": "case"
+  "A peer's ticket, INC-9120 (shift 2026-07-30)": "case",
+  "Alert ALR-5116": "alerts",
+  "Evidence available for ALR-5116 (email gateway and SIEM), complete": "email",
+  "Draft closure note for ALR-5116, written by an AI tool": "case"
  },
  "V1-C14": {
   "Alert ALR-7710": "alerts",

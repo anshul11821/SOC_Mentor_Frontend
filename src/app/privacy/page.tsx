@@ -38,7 +38,7 @@ const sections: LegalSection[] = [
           rows={[
             ["Account", "Your name, your email address and your password. The password is stored only as a one-way scrypt hash, so we cannot read it. Also whether your email is confirmed, and which version of the terms you accepted and when."],
             ["Profile", "Your country, and the fields you choose to give: city, phone number, qualification, LinkedIn profile link and timezone. You can change them in Settings, and clear the optional ones."],
-            ["Task answers and results", "Every answer you give to a task step, your reply to the task's Inbox message, when you gave them, the result worked out from them, when you submitted the task, and how many times you started a task again."],
+            ["Task answers and results", "Every answer you give to a task step, your reply to the task's message in Mail, when you gave them, the result worked out from them, when you submitted the task, and how many times you started a task again."],
             ["Certificates", "When you pass every task of a tier (for SOC 101, also the capstone shift and the L1 triage exam): your name, the tier, summary figures from your record, a credential id, and the issue and expiry dates. See section 8."],
             ["Public CV link", "Only if you switch it on: a link that shows your CV page to anyone who has it. See section 8."],
             ["Problem reports", "Only if you send one: the note you write, the page you were on, and a screenshot if you choose to add one."],

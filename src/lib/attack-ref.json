@@ -132,6 +132,10 @@
   "name": "Malicious File"
  },
  {
+  "id": "T1204.004",
+  "name": "Malicious Copy and Paste"
+ },
+ {
   "id": "T1213",
   "name": "Data from Information Repositories"
  },
@@ -208,8 +212,8 @@
   "name": "Service Execution"
  },
  {
-  "id": "T1574.002",
-  "name": "DLL Side-Loading"
+  "id": "T1574.001",
+  "name": "DLL"
  },
  {
   "id": "T1595.001",

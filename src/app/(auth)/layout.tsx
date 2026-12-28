@@ -3,6 +3,7 @@ import { display } from "@/components/landing/display-font";
 import { HeroCard, HeroField } from "@/components/landing/hero-card";
 import landing from "@/components/landing/landing.module.css";
 import { Logo } from "@/components/ui/primitives";
+import { CookieNotice } from "@/components/cookie-notice";
 import { LEGAL_LINKS } from "@/lib/legal";
 
 // Inputs here are 16px (iOS zooms the page on anything smaller) and 44px high on a phone, whatever the shared form
@@ -24,6 +25,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className={`app-frame ${display.variable} grid min-h-screen bg-[var(--sheet)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] ${CONTROLS}`}>
       <div className="flex min-w-0 flex-col">
+        <CookieNotice inline />
         <header className="flex h-16 shrink-0 items-center px-5 sm:px-8">
           <Logo large />
         </header>

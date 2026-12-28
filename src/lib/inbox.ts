@@ -15,4 +15,4 @@ export interface Inbox { messages: InboxItem[]; unread: number }
 export const getInbox = () => api.get<Inbox>("/me/inbox");
 
 /** The one sentence for a step or a submit that waits for a reply. The API refuses with the same words. */
-export const REPLY_FIRST = "Reply to your message in the Inbox first.";
+export const REPLY_FIRST = "Reply to your message in Mail first.";

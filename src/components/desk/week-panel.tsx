@@ -24,8 +24,6 @@ import { queueBest, queueLab, queueState } from "./queue-screen";
 
 export const weekChapters = (rec: LearnerRecord, w: number) => rec.chapters.filter((c) => progWeek(c.tier, c.week) === w);
 export const tierOfWeek = (w: number) => (w <= 4 ? "soc100" : "soc101");
-/** "SOC 101 week 1": the week as its own tier counts it. */
-export const tierWeekLabel = (w: number) => `${TIERS[tierOfWeek(w)].name} week ${w <= 4 ? w : w - 4}`;
 /** A state's ink (lib/desk-look.ts): grey not started, cobalt under way, green passed, red not passed, amber waiting. */
 export const STATE_INK = TASK_INK;
 /** The client organisations of a list of tasks, each once, in task order. */
@@ -122,7 +120,7 @@ export function WeekTimeline({ rec, week, onWeek }: { rec: LearnerRecord; week: 
               </span>
             )}
             <button type="button" aria-current={here} onClick={() => onWeek(w)}
-              title={`Week ${w}, ${weekTitle(w)} (${tierWeekLabel(w)})${q && qs ? `: ${q.title}. ${qs.label}` : cs.length ? `: ${cs.map((c) => task(c).name).join("; ")}. ${locked ? task(cs[0]).why : `${s.done} of ${s.total} steps done`}` : ""}${w === today ? ". Today is in this week" : ""}`}
+              title={`Week ${w}, ${weekTitle(w)}${q && qs ? `: ${q.title}. ${qs.label}` : cs.length ? `: ${cs.map((c) => task(c).name).join("; ")}. ${locked ? task(cs[0]).why : `${s.done} of ${s.total} steps done`}` : ""}${w === today ? ". Today is in this week" : ""}`}
               className={`focus-ring relative flex min-w-[52px] flex-[1_0_52px] touch-manipulation select-none items-center justify-center gap-1.5 px-1 transition-colors duration-150 [outline-offset:-2px] ${here ? "bg-white text-[var(--frame-ink)] shadow-[inset_1px_0_0_var(--frame-hair),inset_-1px_0_0_var(--frame-hair)]" : `text-[var(--frame-dim)] ${hover}`}`}>
               <span className={`font-mono text-[12px] tabular-nums ${here ? "font-semibold" : "font-medium"}`}>W{w}</span>
               {locked && <><Icon name="lock" size={11} strokeWidth={2} className="text-[#586688]" /><span className="sr-only">locked</span></>}
@@ -162,7 +160,7 @@ export function WeekPanel({ rec, week, chapterId, onOverview, onChapter, onColla
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--sheet)]">
       <div className="flex shrink-0 items-center justify-between py-2 pl-4 pr-2">
-        <h2 className="m-0 text-[15px] font-semibold text-[var(--frame-ink)]">Week {week}<span className={`ml-2 text-[12px] font-normal ${dim}`}>{tierWeekLabel(week)}</span></h2>
+        <h2 className="m-0 text-[15px] font-semibold text-[var(--frame-ink)]">Week {week} of {WEEKS}</h2>
         <button type="button" onClick={onCollapse} aria-label="Hide the week panel" title="Hide the week panel"
           className={`focus-ring grid h-8 w-8 place-items-center rounded-md ${dim} transition-colors duration-150 ${hover}`}>
           <Icon name="chevronLeft" size={16} />
@@ -421,7 +419,7 @@ export function WeekOverview({ rec, week, onChapter, onWeek }: { rec: LearnerRec
             <Fact label="Pass mark" icon="target">{rec.passMark}% in each task</Fact>
           </>}
         </dl>
-        {q && <p className="m-0 mt-2.5 text-[13px] leading-[1.45] text-[var(--stage-dim)] [text-wrap:pretty]">You pass with {q.passRule} The SOC 101 certificate needs this passed, as well as every SOC 101 task. It does not change your task marks. The result shows in My scores. Dates lock nothing.</p>}
+        {q && <p className="m-0 mt-2.5 text-[13px] leading-[1.45] text-[var(--stage-dim)] [text-wrap:pretty]">You pass with {q.passRule} The SOC 101 certificate needs this passed, as well as every SOC 101 task. It does not change your task marks. The result shows in My Submissions. Dates lock nothing.</p>}
 
         <section data-week-band aria-label="Where this week stands" className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2.5 border-t border-[var(--stage-hair)] pt-2.5">
           <p className="m-0 min-w-0 flex-1 basis-[260px] text-[14px] leading-[1.45] text-[var(--stage-dim)] @[620px]:text-[15px]">{b.glyph && <Icon name={b.glyph} size={15} strokeWidth={2.4} className={`mr-1.5 inline-block align-[-2px] ${b.ink}`} />}<strong className={`font-semibold ${b.ink}`}>{band.head}</strong> {band.text}</p>

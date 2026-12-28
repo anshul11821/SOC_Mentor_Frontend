@@ -8,6 +8,7 @@ import { REPLY_FIRST } from "@/lib/inbox";
 import { useDesk, useDeskUi } from "./desk-context";
 import { AnswerSheet, CheckRule, CheckedHow, DataBlock, EvidencePane, Outcome, blockTitle, winWidth } from "./lab-step";
 import { FloatWindow } from "./float-window";
+import { appOf, placeOf, toolOf } from "@/lib/desk-tools";
 import { PreparedFor } from "./prepared-for";
 import { GlossText, Glossed } from "./gloss";
 import { MessageNotice } from "./inbox";
@@ -327,7 +328,7 @@ export function StepModal({ data, n, open, onClose, onStep }: { data: ChapterOut
       {open && out.length > 0 && (
         <div className="pointer-events-none fixed inset-0 z-[65]">
           {out.map((i, at) => (
-            <FloatWindow key={i} index={at} beside front={front === i} onFront={() => setFront(i)} title={blockTitle(blocks[i])} eyebrow={`Evidence, step ${n}`} width={winWidth(blocks[i])} onClose={() => unpop(i)}>
+            <FloatWindow key={i} index={at} beside front={front === i} onFront={() => setFront(i)} title={blockTitle(blocks[i])} app={appOf(placeOf(toolOf(ch.id, blockTitle(blocks[i]), blocks[i])).cell.k)} eyebrow={`Evidence, step ${n}`} width={winWidth(blocks[i])} onClose={() => unpop(i)}>
               <EvidencePane b={blocks[i]} />
             </FloatWindow>
           ))}
@@ -398,7 +399,7 @@ function ReadingSteps({ ch, goLabel, onGo }: { ch: ChapterOut["chapter"]; goLabe
         </div>
         <p className="m-0 mt-3 flex gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[13px] leading-[1.5] text-slate-700">
           <Icon name="info" size={15} className="mt-0.5 shrink-0 text-slate-500" />
-          <span>Nothing is marked here. The reading stays open beside every step: toolbar, Learn, Chapter reading.</span>
+          <span>Nothing is marked here. The reading stays open beside every step: toolbar, Runbooks, Chapter reading.</span>
         </p>
       </aside>
     </div>

@@ -31,12 +31,12 @@ const WEEKS = TRACKS.reduce((n, t) => n + t.weeks, 0);
 
 const HOW: [string, string][] = [
   ["Read the chapter", "Each chapter opens with a reading on one topic and why it matters on shift. You read it before the task."],
-  ["Work the task", "The task is a set of ordered steps on alerts, logs and tickets. You pick, tick, fill in, write, or give a verdict. Steps are answered in order, and one Inbox message needs your reply along the way. Then you submit the task."],
+  ["Work the task", "The task is a set of ordered steps on alerts, logs and tickets. You pick, tick, fill in, write, or give a verdict. Steps are answered in order, and one message in Mail needs your reply along the way. Then you submit the task."],
   ["Checked at once", "Each answer is checked against an answer key the moment you give it. You see what was right, what was missed and what the key expected. Your score is released when you submit the task."],
 ];
 
 const MARKING: [string, string][] = [
-  ["110 points", "In every task: 100 for the steps, 10 for your Inbox reply."],
+  ["110 points", "In every task: 100 for the steps, 10 for your Mail reply."],
   ["80%", "Of the points to pass a task."],
   ["First answer", "Your first answer to each step is the one recorded."],
   ["Critical step", "Some tasks have a critical step, such as the containment choice. Answer it wrong and the task fails whatever the total."],
@@ -54,7 +54,7 @@ const LEAVE: [string, string][] = [
 const FAQS: { q: string; a: string }[] = [
   { q: "Who is SOC Mentor for?", a: "People aiming at a first job as a SOC analyst, often called L1 or tier 1. SOC 100 starts from what a SOC is and how to read a log line, so you do not need to have worked in security." },
   { q: "How is my work checked?", a: "Automatically, the moment you answer. Each step is compared with an answer key held on the server. A written answer may be marked by an AI model, and its mark says so. When that model is off or cannot be reached, a keyword check marks it instead, for the facts it must name and not for quality. No person marks anything." },
-  { q: "How is a task marked?", a: "Each task is 110 points: 100 for the steps and 10 for your reply to its Inbox message. The pass mark is 80% of that. Some tasks have a critical step, and answering it wrong fails the task whatever the total. Your first answer to each step is the one recorded. Your score is released when you submit the task. After that you can start it again, which clears its answers and counts the attempt." },
+  { q: "How is a task marked?", a: "Each task is 110 points: 100 for the steps and 10 for your reply to its message in Mail. The pass mark is 80% of that. Some tasks have a critical step, and answering it wrong fails the task whatever the total. Your first answer to each step is the one recorded. Your score is released when you submit the task. After that you can start it again, which clears its answers and counts the attempt." },
   { q: "Do I work in a real SIEM?", a: "No. There is no live SOC range. The evidence for each step is on the page: an alert, a table of events, raw log lines or a ticket. All of it was written for the platform." },
   { q: "What does it cost?", a: "Sign-up is free and open today. There is no payment step and no card form." },
   { q: "How long does it take?", a: `The plan is ${TRACKS[0].weeks} weeks for SOC 100 and ${TRACKS[1].weeks} weeks for SOC 101. That is ${TOTAL_CHAPTERS} chapters and ${TOTAL_STEPS} task steps in all.` },
@@ -187,7 +187,7 @@ function How() {
               </div>
               <div className="mt-3 flex justify-between font-mono text-[12px] text-[#8b98b0]">
                 <span>100 steps</span>
-                <span>10 Inbox</span>
+                <span>10 Mail</span>
               </div>
             </div>
           </div>

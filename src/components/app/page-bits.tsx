@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { btnPrimary, btnSecondary } from "@/components/ui/forms";
 
-/** The page title: Archivo, a little wide (the `font-display` utility), one colour. One per page. */
+/** The page title: Saira (the `font-display` utility), one colour. One per page. */
 export const PAGE_TITLE = "font-display text-[26px] font-semibold leading-[1.15] tracking-[-0.02em] text-slate-900";
 
 /** A list of rows in one bordered surface, hairlines between. Put `RowLink`s (or any `li`) inside a `ul` or `ol` with this. */

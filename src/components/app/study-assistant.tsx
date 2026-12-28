@@ -17,11 +17,11 @@ import { getProgramme, taskCode } from "@/lib/soc";
 
 /** What the learner sees for each refusal. The server's own sentence is shown only for a reason we do not know. */
 const REFUSALS: Record<string, string> = {
-  not_configured: "The SOC Mentor is not switched on yet. Your question was not sent anywhere and was not counted.",
+  not_configured: "The SOC Mentor is off on this site. Your question was not sent anywhere and was not counted.",
   allowance: "You have used every mentor question included with the programme. If you are stuck, use Report a problem.",
   daily: "You have reached today's limit of mentor questions. You can ask again tomorrow.",
   busy: "The mentor is busy and did not answer. That question was not counted. Try again in a minute.",
-  exam: "The mentor is off while an exam sitting is running. Submit the exam, then ask again.",
+  exam: "The mentor is off while an exam sitting, a capstone shift or a triage queue is open. Submit it, then ask again.",
 };
 
 interface Msg extends Turn { refused?: boolean }
@@ -68,7 +68,7 @@ export function AssistantDock({ tutor }: { tutor: boolean }) {
 function Panel({ tutor, onClose }: { tutor: boolean; onClose: () => void }) {
   const pathname = usePathname();
   const at = useSyncExternalStore(subscribeHash, where, () => "");
-  const examLive = at.startsWith("!");
+  const onExam = at.startsWith("!");
   const hash = at.replace(/^!/, "");
   const place = placeFromHash(pathname, hash);
   const check = checkFromHash(pathname, hash);
@@ -85,7 +85,8 @@ function Panel({ tutor, onClose }: { tutor: boolean; onClose: () => void }) {
   const panel = useRef<HTMLElement>(null);
   const end = useRef<HTMLLIElement>(null);
 
-  useEffect(() => { if (tutor) tutorUsage().then(setUsage, () => {}); }, [tutor]);
+  // Asked again as the desk moves: the server also says whether graded work is open, which it alone knows.
+  useEffect(() => { if (tutor) tutorUsage().then(setUsage, () => {}); }, [tutor, at]);
   useEffect(() => { (view === "ask" ? box.current : panel.current?.querySelector<HTMLElement>("textarea"))?.focus(); }, [view]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs, busy]);
   useEffect(() => {
@@ -102,6 +103,7 @@ function Panel({ tutor, onClose }: { tutor: boolean; onClose: () => void }) {
   }, []);
 
   const left = usage ? Math.max(0, usage.allowance - usage.used) : null;
+  const examLive = onExam || (usage as (TutorUsage & { exam?: boolean }) | null)?.exam === true;
   const q = text.trim();
   const off = !tutor || usage?.enabled === false;
   const shut = off ? REFUSALS.not_configured : examLive ? REFUSALS.exam : left === 0 ? REFUSALS.allowance : "";

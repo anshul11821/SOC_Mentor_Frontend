@@ -25,7 +25,7 @@ export function placeFromHash(pathname: string, hash: string): Place | null {
   if (pathname !== "/app/desk" && !pathname.startsWith("/app/desk/")) return null;
   let h = hash.replace(/^#/, "");
   try { h = decodeURIComponent(h); } catch { return null; }
-  const m = h.match(/^(V\d+-C\d+)(?:-(\d+))?$/);
+  const m = h.match(/^(V\d+-C\d+[A-Z]?)(?:-(\d+))?$/);
   if (!m) return null;
   const step = m[2] ? Number(m[2]) : 0;
   return step > 0 ? { chapter: m[1], step } : { chapter: m[1] };

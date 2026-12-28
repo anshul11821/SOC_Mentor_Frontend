@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Icon } from "@/components/icon";
 import { MachineTag } from "@/components/app/page-bits";
 import { getCheck, getCheckAttempt, startCheck, submitCheck, taskCode, taskName, type CheckPaper, type CheckQuestion, type CheckReview, type CheckSummary, type LabSummary } from "@/lib/soc";
+import { useAuth } from "@/lib/auth";
 import { fmtDate } from "@/lib/record";
 import { progWeek, coreOf } from "@/lib/desk";
 import { weekTitle } from "@/lib/desk-look";
@@ -33,7 +34,7 @@ export const checkWeek = (id: string) => (id === "SOC100" ? 4 : id === "SOC101" 
 export const checkName = (c: Pick<CheckSummary, "id" | "kind" | "title">) => (c.kind === "exam" ? c.title : `Knowledge check ${c.id}`);
 
 export type CheckTone = "mute" | "steel" | "green" | "amber";
-/** Where a check stands, in the words the rail, the week's page and My scores all use. */
+/** Where a check stands, in the words the rail, the week's page and My Submissions all use. */
 export function checkState(c: CheckSummary): { label: string; tone: CheckTone; locked: boolean } {
   if (!c.open) return { label: c.whyClosed ?? "Not open yet", tone: "mute", locked: true };
   if (c.live) return { label: "Sitting in progress", tone: "steel", locked: false };
@@ -78,21 +79,21 @@ const quiet = "stage-press focus-ring-stage inline-flex h-10 shrink-0 items-cent
 const jump = (dom: string) => { const el = document.getElementById(dom); el?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); (el?.querySelector<HTMLElement>("[data-kc-opt] input") ?? el)?.focus({ preventScroll: true }); };
 
 /** What the learner is told before starting, less what the band above it says (the questions, the pass mark, the attempts, the time). Every line is a rule the server holds (backend/app/checks.py). */
-function rules(c: CheckSummary): [string, string][] {
+function rules(c: CheckSummary, tutor: boolean): [string, string][] {
   const how = "Some questions ask for one answer, some for two or three: the question says how many.";
   if (c.kind === "exam")
     return [
       ["list", how],
       ["clock", "The clock starts with the sitting and does not pause, also when you close the page. At zero the sitting is submitted as it stands. If the page is closed at that moment, the sitting scores 0% and still counts."],
       ["refresh", "Every sitting has the same questions in a new order. Your best score is kept."],
-      ["bot", "The AI mentor is off while a sitting is running. Your notes, the glossary and the playbooks stay open on the toolbar."],
-      ["chart", "The result shows in My scores. It does not change your task marks or your certificate."],
+      ...(tutor ? [["bot", "The AI mentor is off while a sitting is running. Your notes, the glossary and the playbooks stay open on the toolbar."] as [string, string]] : []),
+      ["chart", "The result shows in My Submissions. It does not change your task marks or your certificate."],
       ["checkSquare", "Marked against an answer key the moment you submit. You then see each right answer and the reason."],
     ];
   return [
     ["list", how],
     ["refresh", "You can take it as often as you like. Your best score is kept."],
-    ["chart", "It is practice. The result shows in My scores and does not change your task marks or your certificate."],
+    ["chart", "It is practice. The result shows in My Submissions and does not change your task marks or your certificate."],
     ["checkSquare", "Marked against an answer key the moment you submit. You then see each right answer and the reason."],
   ];
 }
@@ -100,6 +101,7 @@ function rules(c: CheckSummary): [string, string][] {
 export function CheckScreen({ id, onBack }: { id: string; onBack: () => void }) {
   const { refresh, checks, rec, rows } = useDesk();
   const { openChapter } = useDeskUi();
+  const tutor = useAuth().user?.tutor === true;
   const known = checks.find((c) => c.id === id)!;
   const [check, setCheck] = useState<CheckSummary>(known);
   const [paper, setPaper] = useState<CheckPaper | null>(null);
@@ -267,7 +269,7 @@ export function CheckScreen({ id, onBack }: { id: string; onBack: () => void }) 
                       <span className="min-w-0 flex-1 max-w-[76ch] pt-0.5 text-[17px] font-semibold leading-[1.45] text-[#0d1526] [text-wrap:pretty]">{q.q}</span>
                     </legend>
                     <div className="clear-both px-4 pb-4 pt-3 sm:pb-5 sm:pl-[68px] sm:pr-5">
-                      {q.show && <div className="mb-3 overflow-x-auto rounded-md"><EvidencePane b={q.show} /></div>}
+                      {q.show && <div className="mb-3 overflow-x-auto rounded-md max-sm:[&_pre]:whitespace-pre-wrap max-sm:[&_pre]:[overflow-wrap:anywhere]"><EvidencePane b={q.show} /></div>}
                       <p className="m-0 mb-2 flex flex-wrap items-center gap-x-3 text-[14px] text-slate-600">
                         <span className="font-medium text-slate-700">{q.kind === "single" ? "Choose one" : `Choose ${q.pick}`}</span>
                         {q.kind === "multi" && <span className="tabular-nums" aria-live="polite">{mine.length} of {q.pick} chosen{full ? ". Untick one to change it." : ""}</span>}
@@ -424,7 +426,7 @@ export function CheckScreen({ id, onBack }: { id: string; onBack: () => void }) 
                   </div>
                 </div>
                 <div className="mt-3 sm:pl-10">
-                  {q.show && <div className="mb-3 overflow-x-auto rounded-md"><EvidencePane b={q.show} /></div>}
+                  {q.show && <div className="mb-3 overflow-x-auto rounded-md max-sm:[&_pre]:whitespace-pre-wrap max-sm:[&_pre]:[overflow-wrap:anywhere]"><EvidencePane b={q.show} /></div>}
                   <ul className="m-0 grid list-none gap-1.5 p-0">
                     {q.opt.map((o, k) => {
                       const ok = q.correct.includes(k), mine = q.picked.includes(k);
@@ -501,7 +503,7 @@ export function CheckScreen({ id, onBack }: { id: string; onBack: () => void }) 
       <section>
       <h2 className={h2}>How it works</h2>
       <ul className="m-0 mt-3 grid max-w-[78ch] list-none gap-2.5 p-0">
-        {rules(check).map(([icon, text]) => (
+        {rules(check, tutor).map(([icon, text]) => (
           <li key={text} className="grid grid-cols-[28px_minmax(0,1fr)] items-start gap-3 text-[15px] leading-[1.55] text-slate-700">
             <span className="grid h-7 w-7 place-items-center rounded-md bg-[#e9effd] text-sky-800"><Icon name={icon} size={14} /></span>
             <span className="pt-0.5 [text-wrap:pretty]">{text}</span>
