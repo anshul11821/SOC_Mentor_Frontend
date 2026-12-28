@@ -13,6 +13,7 @@ import { GlossText, Glossed } from "./gloss";
 import { MessageNotice } from "./inbox";
 import { ReadFirst, hasHelp } from "./step-help";
 import { useAuth } from "@/lib/auth";
+import { userKey } from "@/lib/use-query";
 import { Diagram } from "@/components/charts";
 import { StepGuide, hasGuide } from "./step-guide";
 import depth from "./desk-depth.module.css";
@@ -76,7 +77,7 @@ export function StepModal({ data, n, open, onClose, onStep }: { data: ChapterOut
   const tops = useRef<{ ev?: number; ans?: number }>({});
   // What the answer form says of itself: whether it can be checked, and if not, why (the foot's line).
   const [form, setForm] = useState({ ready: false, why: "" });
-  // "Show me how": runs from its button only, so a first step is never covered. Up only while the learner has it up. Hiding the step ends it; another step is another window.
+  // "Show me how": by itself the first time each step is opened (owner, 28 Dec 2026), then from its button. Hiding the step ends it; another step is another window.
   const [guide, setGuide] = useState(false);
   if (!open && guide) setGuide(false);
   // The window rises from the sheet when it is opened, not when Next or Previous puts another step in it.
@@ -151,6 +152,20 @@ export function StepModal({ data, n, open, onClose, onStep }: { data: ChapterOut
   const code = taskCode({ taskId: rows[ch.id]?.taskId ?? ch.task?.id, n: ch.n });
   const held = !r && data.message?.state === "waiting" && data.message.holdStep === n;
   const formId = `answer-form-${ch.id}-${n}`;
+  // The first time: not on an answered step, nor on one a message still holds (it starts once the reply is in). It waits
+  // for the window to finish rising. Seen from the moment it is up, however it was started or closed.
+  // ponytail: "seen" is one localStorage key a step and account, as the desk's tour (desk-intro.tsx), so a new browser shows it again.
+  const firstGuide = open && !!s && hasGuide(s) && !r && !held;
+  const guideKey = `soc:guide:${ch.id}-${n}:${userKey()}`;
+  useEffect(() => {
+    // Storage blocked reads as seen: otherwise it would start on every opening.
+    try {
+      if (guide) return localStorage.setItem(guideKey, "1");
+      if (!firstGuide || localStorage.getItem(guideKey)) return;
+    } catch { return; }
+    const id = setTimeout(() => setGuide(true), 500);
+    return () => clearTimeout(id);
+  }, [firstGuide, guide, guideKey]);
   /** The last step's way on: the Submit footer of the task sheet, or the result once it is sealed. */
   const toSheet = () => { onClose(); requestAnimationFrame(() => document.querySelector('footer[aria-label="Submit"], footer[aria-label="Result"]')?.scrollIntoView({ block: sealed(lab) ? "start" : "center" })); };
   const startGuide = () => setGuide(true);
