@@ -250,69 +250,101 @@ body {
 
 /* Indigo halo rippling out of the spotlit toggle. The second shadow is the dim over the rest of
    the app — it stays constant across keyframes so the backdrop never flickers. */
-/* The guide's "click here" cursor (guided-tour.tsx): arcs in from below-right, settles its tip on
-   the control, presses, and throws click sparks; then rests and fades before the next pass. Each
-   segment eases out, so it arrives quickly and settles rather than drifting. */
-@keyframes guidePointer {
-  0% {
-    opacity: 0;
-    transform: translate(46px, 54px) rotate(16deg) scale(1);
-  }
-  12% {
-    opacity: 1;
-  }
-  28% {
-    transform: translate(30px, 14px) rotate(7deg) scale(1);
-  }
-  44% {
-    transform: translate(0, 0) rotate(0) scale(1);
-  }
+/* "Show me how" (step-guide.tsx, spotlight.tsx). The card, the light and the pointer are moved by the glider there; what
+   follows is what happens once they have arrived. Each waits for the glide (300ms), so pressing Next quickly never
+   starts one, and each ends: nothing in the guide moves for ever. */
+/* The pointer presses once, and a ring leaves the place it pressed. */
+@keyframes guidePress {
   50% {
-    transform: translate(0, 0) rotate(0) scale(0.82);
+    transform: scale(0.8);
   }
-  58% {
-    transform: translate(0, 0) rotate(0) scale(1);
+}
+@keyframes guideRipple {
+  from {
+    opacity: 0.8;
+    transform: scale(0.4);
   }
-  84% {
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+.guide-press {
+  transform-origin: 3px 3px;
+  animation: guidePress 260ms var(--ease-out) 300ms;
+}
+.guide-ripple {
+  opacity: 0;
+  animation: guideRipple 520ms var(--ease-out) 420ms;
+}
+/* The card waits for a click: a second ring comes and goes round what is lit, three times, then rests. */
+@keyframes guideBreathe {
+  50% {
     opacity: 1;
-    transform: translate(0, 0) rotate(0) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(5px, 7px) rotate(0) scale(1);
   }
 }
-@keyframes guideSpark {
-  0%,
-  49% {
-    opacity: 0;
-    transform: translateX(5px) scaleX(0.3);
-  }
-  54% {
-    opacity: 1;
-    transform: translateX(8px) scaleX(1);
-  }
-  72%,
-  100% {
-    opacity: 0;
-    transform: translateX(17px) scaleX(0.3);
-  }
+.guide-breathe {
+  opacity: 0;
+  animation: guideBreathe 1.5s ease-in-out 350ms 3;
 }
-.guide-pointer {
-  animation: guidePointer 2.4s cubic-bezier(0.23, 1, 0.32, 1) infinite;
-  transform-origin: 3.5px 2.3px;
+/* Next has just opened: one ring in the accent. */
+.guide-alive::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 9px;
+  outline: 3px solid var(--color-sky-400);
+  opacity: 0;
+  animation: guideBreathe 700ms ease-in-out 200ms;
 }
-.guide-spark {
-  animation: guideSpark 2.4s cubic-bezier(0.23, 1, 0.32, 1) infinite;
-  transform-origin: 0 50%;
+/* A card seen leaving is a still picture of it: what comes in on a card does not come in again on the picture. */
+.guide-picture,
+.guide-picture * {
+  animation: none !important;
+  transition: none !important;
+}
+/* The last card has handed over: the light rests on the form's first field, then goes out. */
+.guide-out {
+  opacity: 0;
+  transition: opacity 220ms ease 560ms;
+}
+/* The card's icon is a tile with a front, a back and a side: it turns over to the next card's icon. */
+.guide-tile {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  transform-style: preserve-3d;
+  transition: transform 300ms var(--ease-out);
+}
+.guide-tile > * {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+}
+.guide-tile > i {
+  background: var(--tile-side);
+}
+.guide-tile > span {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  backface-visibility: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
-  .guide-pointer,
-  .guide-spark {
+  .guide-press,
+  .guide-ripple,
+  .guide-breathe,
+  .guide-alive::after {
     animation: none;
   }
-  .guide-spark {
-    opacity: 0;
+  /* Flat, and the face in use is simply the one shown. */
+  .guide-tile,
+  .guide-tile > * {
+    transform: none !important;
+    transition: none;
+  }
+  .guide-tile > [data-off] {
+    visibility: hidden;
   }
 }
 

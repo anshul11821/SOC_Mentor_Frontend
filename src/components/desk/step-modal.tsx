@@ -80,6 +80,9 @@ export function StepModal({ data, n, open, onClose, onStep }: { data: ChapterOut
   // "Show me how": by itself the first time each step is opened (owner, 28 Dec 2026), then from its button. Hiding the step ends it; another step is another window.
   const [guide, setGuide] = useState(false);
   if (!open && guide) setGuide(false);
+  // Its last card has been pressed: the guide is over, and its light is still on its way to the form's first field.
+  const [handing, setHanding] = useState(false);
+  if (!open && handing) setHanding(false);
   // The window rises from the sheet when it is opened, not when Next or Previous puts another step in it.
   const [enter, setEnter] = useState(() => !stepUp);
   if (!open && !enter) setEnter(true);
@@ -168,10 +171,10 @@ export function StepModal({ data, n, open, onClose, onStep }: { data: ChapterOut
   }, [firstGuide, guide, guideKey]);
   /** The last step's way on: the Submit footer of the task sheet, or the result once it is sealed. */
   const toSheet = () => { onClose(); requestAnimationFrame(() => document.querySelector('footer[aria-label="Submit"], footer[aria-label="Result"]')?.scrollIntoView({ block: sealed(lab) ? "start" : "center" })); };
-  const startGuide = () => setGuide(true);
+  const startGuide = () => { if (!handing) setGuide(true); };
   /** The guide's last card, "Start the step", puts the keyboard in the first control of the form. */
   const endGuide = (start?: boolean) => {
-    setGuide(false);
+    setGuide(false); setHanding(!!start);
     if (!start) return;
     show("ans");
     requestAnimationFrame(() => { const c = document.getElementById(formId)?.querySelector<HTMLElement>("input, textarea"); c?.focus({ preventScroll: true }); c?.scrollIntoView({ block: "center" }); });
@@ -207,7 +210,8 @@ export function StepModal({ data, n, open, onClose, onStep }: { data: ChapterOut
             <>
               <MessageNotice data={data} n={n} />
               {/* Wide: two columns that scroll apart. Narrow: one column that scrolls, the panel's parts placed in it by `order`. */}
-              <div ref={scroller} className={`desk-scroll flex min-h-0 flex-1 max-[980px]:flex-col max-[980px]:overflow-y-auto min-[981px]:overflow-hidden ${only ? "min-[981px]:bg-[#f5f6f9]" : ""}`}>
+              {/* scroll-pt and scroll-pb: on a phone the switch and the check bar stick to its edges, and what the guide scrolls to must not stop behind them. */}
+              <div ref={scroller} className={`desk-scroll flex min-h-0 flex-1 max-[980px]:flex-col max-[980px]:overflow-y-auto max-[980px]:scroll-pb-[72px] max-[980px]:scroll-pt-[64px] min-[981px]:overflow-hidden ${only ? "min-[981px]:bg-[#f5f6f9]" : ""}`}>
                 {!only && (
                   <section aria-label="Evidence" id={`step-ev-${n}`} className={`desk-scroll min-w-0 bg-[#f5f6f9] px-4 pb-6 pt-3 sm:px-5 max-[980px]:order-4 max-[980px]:shrink-0 min-[981px]:flex-1 min-[981px]:overflow-y-auto ${view === "ev" ? "" : off}`}>
                     <p className="m-0 mb-2.5 flex flex-wrap items-baseline justify-between gap-x-3 text-[13px] text-slate-600">
@@ -319,7 +323,7 @@ export function StepModal({ data, n, open, onClose, onStep }: { data: ChapterOut
         </div>
       </div>
       {/* Over the step, its windows and the toolbar, so the guide can light a tool and dim the rest. Under the desk tour. */}
-      {open && guide && !!s && hasGuide(s) && <StepGuide ch={ch} step={s} answered={!!r} onClose={endGuide} />}
+      {open && (guide || handing) && !!s && hasGuide(s) && <StepGuide ch={ch} step={s} answered={!!r} onClose={endGuide} />}
       {open && out.length > 0 && (
         <div className="pointer-events-none fixed inset-0 z-[65]">
           {out.map((i, at) => (

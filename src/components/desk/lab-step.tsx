@@ -312,9 +312,10 @@ export function AnswerSheet({ step: s, id, onSubmit, onState, run }: { step: Ste
         {s.kind === "write" && (
           <label className="grid gap-1.5 text-[13px] font-medium text-slate-700">Write it here
             <textarea value={text} onChange={(e) => setText(e.target.value)} rows={10} maxLength={6000}
-              className={`${input} p-3 leading-[1.6]`} />
+              placeholder={s.eg} aria-describedby={s.eg ? `eg-${s.n}` : undefined} className={`${input} p-3 leading-[1.6] placeholder:text-slate-500`} />
+            {s.eg && <span id={`eg-${s.n}`} className="sr-only">{s.eg}</span>}
             <span className="text-[12px] font-normal tabular-nums text-slate-500">{words} {words === 1 ? "word" : "words"}{min ? `, at least ${min}` : ""}</span>
-            <span className={`${note} font-normal`}>Write it in your own words. An answer copied from the evidence scores nothing.</span>
+            <span className={`${note} font-normal`}>Write it in your own words. An answer copied from the evidence or the example scores nothing.</span>
           </label>
         )}
       </form>
@@ -475,7 +476,7 @@ function WriteOutcome({ step: s, r }: { step: Step; r: Result }) {
     <>
       <p data-marked-by={d.copied ? "copy" : d.short ? "short" : d.markedBy ?? "keywords"} className="m-0 mt-2.5"><MachineTag>{by}</MachineTag></p>
       {d.short && <p className="m-0 mt-2 text-slate-700">Too short to check: {d.words} words{s.minWords ? `, and this step needs ${s.minWords}` : ""}.</p>}
-      {d.copied && <p data-copied className="m-0 mt-2 text-slate-700">Most of this answer is copied word for word from the {d.copied === "model" ? "model answer" : "evidence"}, so it scores nothing. Saying it in your own words is the skill this step practises.</p>}
+      {d.copied && <p data-copied className="m-0 mt-2 text-slate-700">Most of this answer is copied word for word from the {d.copied === "model" ? "model answer" : d.copied === "example" ? "example in the box" : "evidence"}, so it scores nothing. Saying it in your own words is the skill this step practises.</p>}
       {!!d.contradicts?.length && (
         <section data-contradicts aria-label="Against the method" className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5 text-slate-800">
           <h3 className="m-0 flex items-center gap-2 text-[13px] font-semibold text-amber-900"><Icon name="alertTriangle" size={14} className="shrink-0" />Part of your answer goes against the method</h3>

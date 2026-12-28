@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/icon";
 import { VERDICTS, type Chapter, type HowTry, type Step, type Verdict } from "@/lib/soc";
 import { placeOf, type SourceKey } from "@/lib/desk-tools";
 import { useDeskUi } from "./desk-context";
 import { GlossText } from "./gloss";
 import { EvidencePane, blockTitle } from "./lab-step";
-import { Spotlight, cutOut } from "./spotlight";
+import { GLIDE, Spotlight, cutOut, glider, type Glider } from "./spotlight";
 
 /*
  * "Show me how", to GRC Mentor's method (its guided-tour.tsx and step-guides.ts; docs/desk-parity/GUIDE_PATTERN.md):
@@ -34,6 +34,12 @@ import { Spotlight, cutOut } from "./spotlight";
  * evidence, fields and tools between backticks (drawn as chips); glossary terms in it carry their dotted underline.
  * A card with one line and no backticks is drawn as the plain paragraph it always was.
  *
+ * It moves as one thing (28 Dec 2026). The card comes out of the "Show me how" button and goes back into it. Next takes
+ * the card in hand off the pile and the one behind it comes up, while the light, the card and the pointer travel together
+ * to the next part of the step (spotlight.tsx, `glider`); Back is the same the other way. A card that was waiting for the
+ * learner nods when it gets what it asked for. The section is the card's final place and is never transformed: it is what
+ * is measured, here and by the light. Everything that moves is inside it, and has no transform left once it is still.
+ *
  * ponytail: everything the guide waits for is read from the page (which tab shows, which window is open), not passed
  * in: the toolbar and the windows belong to other files. The dim stops the pointer, not the Tab key. A window left
  * open from before can sit over a lit part of the step; the learner closes it.
@@ -56,13 +62,15 @@ function Rich({ text }: { text: string }) {
   return <>{text.split("`").map((p, i) => (i % 2 ? <code key={i} data-guide-chip className="rounded-[5px] border border-[#d2dbee] bg-[#eef2fb] px-1 py-px font-mono text-[0.9em] text-[#16213f] [overflow-wrap:anywhere]">{p}</code> : <GlossText key={i} text={p} />))}</>;
 }
 const para = "m-0 text-[14px] leading-[1.55] text-slate-800 [text-wrap:pretty]";
+/** What a card says comes in line by line, 20ms apart, all of it inside the glide and legible in the first half of it. */
+const rise = (i: number) => ({ className: "desk-rise", style: { transitionDuration: "130ms, 220ms", transitionDelay: `${Math.min(i, 3) * 20}ms` } });
 /** A card's text: each line is one point. One line is a paragraph, which is how a card written before the points still reads. */
 function Body({ text }: { text: string }) {
   const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
-  if (lines.length < 2) return <p className={para}><Rich text={text} /></p>;
+  if (lines.length < 2) return <p {...rise(1)} className={`desk-rise ${para}`}><Rich text={text} /></p>;
   return (
     <ul data-guide-points className="m-0 grid list-none gap-1.5 p-0">
-      {lines.map((l, i) => <li key={i} className={`${para} relative pl-4 before:absolute before:left-0.5 before:top-[0.62em] before:h-1.5 before:w-1.5 before:rounded-full before:bg-[#3d63d9]`}><Rich text={l} /></li>)}
+      {lines.map((l, i) => <li key={i} {...rise(i + 1)} className={`desk-rise ${para} relative pl-4 before:absolute before:left-0.5 before:top-[0.62em] before:h-1.5 before:w-1.5 before:rounded-full before:bg-[#3d63d9]`}><Rich text={l} /></li>)}
     </ul>
   );
 }
@@ -155,16 +163,68 @@ function TryIt({ t, done, onDone }: { t: HowTry; done: boolean; onDone: () => vo
   );
 }
 
-const cardBase = "pointer-events-auto absolute z-10 flex flex-col border-slate-300 bg-white outline-none shadow-[0_12px_32px_-12px_rgba(20,31,66,0.28)] max-[980px]:w-full max-[980px]:border-y min-[981px]:rounded-xl min-[981px]:border";
+const cardBase = "pointer-events-auto absolute z-10 flex flex-col outline-none max-[980px]:w-full";
+const sheet = "border-slate-300 bg-white max-[980px]:border-y min-[981px]:rounded-xl min-[981px]:border";
+/** The card out of its button, and the light on the form's first field after the last card (ms). */
+const OPENING = 400, HANDOVER = 800;
 type Side = "left" | "right" | "top" | "bottom";
-interface Place { left: number; top: number; /** The tail: the edge of the card it is on, and how far along that edge. */ tail: { side: Side; at: number } | null }
+interface Place { left: number; top: number; /** The tail: the edge of the card it is on, and how far along that edge. */ tail: { side: Side; at: number } | null; /** Which of the places round the target it is (a change of place is travelled), and whether it is only following a scroll. */ spot: number; follow: boolean }
 const ghost = "focus-ring inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-[13.5px] font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-600 max-sm:h-11";
+
+/** The card's icon, as a tile with a thickness. Each new `id` turns it over, to a face that already has the next icon. */
+function Tile({ id, icon, right, back }: { id: string; icon: IconName; right: boolean; back: boolean }) {
+  const now = { icon, right };
+  const [t, setT] = useState({ id, turn: 0, faces: [now, now] });
+  if (t.id !== id) { const turn = t.turn + (back ? -1 : 1); setT({ id, turn, faces: turn % 2 ? [t.faces[0], now] : [now, t.faces[1]] }); }
+  return (
+    <span aria-hidden className="shrink-0 [perspective:260px]">
+      <span className="guide-tile block" style={{ transform: `rotateX(9deg) rotateY(${t.turn * 180 - 20}deg)`, ["--tile-side" as string]: right ? "#065f46" : "#223b87" }}>
+        {[-3, -1, 1, 3].map((z) => <i key={z} style={{ transform: `translateZ(${z}px)` }} />)}
+        {t.faces.map((f, i) => <span key={i} data-off={(t.turn % 2 ? 1 : 0) === i ? undefined : ""} className={f.right ? "bg-emerald-600" : "bg-[#3d63d9]"} style={{ transform: i ? "rotateY(180deg) translateZ(4px)" : "translateZ(4px)" }}><Icon name={f.icon} size={18} /></span>)}
+      </span>
+    </span>
+  );
+}
+
+/** A still picture of part of the guide, to be seen leaving: nothing in it can be found, read out or pressed. */
+function picture(el: HTMLElement) {
+  const copy = el.cloneNode(true) as HTMLElement;
+  copy.classList.add("guide-picture");
+  for (const e of [copy, ...copy.querySelectorAll<HTMLElement>("*")]) for (const n of e.getAttributeNames()) if (n === "id" || (n.startsWith("data-") && n !== "data-off")) e.removeAttribute(n);
+  copy.inert = true; copy.ariaHidden = "true";
+  return copy;
+}
+/**
+ * The guide put away: the card goes into `to` and the light goes out. It is a picture of the guide that does this. The
+ * guide itself is gone at once, so the keyboard, Escape and the step never wait for it.
+ */
+function putAway(all: HTMLElement, card: HTMLElement, to: () => HTMLElement | null, dim: boolean) {
+  const host = all.cloneNode(false) as HTMLElement, a = card.getBoundingClientRect(), scroll = card.querySelector("[data-guide-body]")?.scrollTop ?? 0;
+  const pic = picture(dim ? all : card), leaf = pic.querySelector<HTMLElement>(".guide-rig"), body = pic.querySelector<HTMLElement>(".guide-body");
+  host.className += " guide-picture"; host.inert = true; host.ariaHidden = "true"; host.append(...(dim ? pic.childNodes : [pic]));
+  // After the guide has left the page and before the next frame is drawn.
+  requestAnimationFrame(() => {
+    const t = to();
+    if (card.isConnected || !shown(t) || !leaf) return;
+    document.body.append(host);
+    if (body) body.scrollTop = scroll;
+    const b = t.getBoundingClientRect(), z = zoom(), easing = "cubic-bezier(0.23, 1, 0.32, 1)";
+    const x = (b.left + b.width / 2 - a.left - a.width / 2) / z, y = (b.top + b.height / 2 - a.top - a.height / 2) / z;
+    // The dim, the light and the pointer go out at once; the card is seen most of the way.
+    const section = leaf.parentElement;
+    for (const e of section?.parentElement?.children ?? []) e.animate({ opacity: e === section ? [1, 1, 0] : [1, 0] }, { duration: 240, easing: e === section ? "linear" : easing, fill: "forwards" });
+    if (calm() === "smooth") leaf.animate({ transform: [leaf.style.transform || "translate(0px, 0px) perspective(1200px) rotateX(0deg) rotateY(0deg) scale(1)", `translate(${x}px, ${y}px) perspective(1200px) rotateX(-38deg) rotateY(30deg) scale(0.2)`] }, { duration: 260, easing, fill: "forwards" });
+    setTimeout(() => host.remove(), 260);
+  });
+}
 
 export function StepGuide({ ch, step: s, answered, onClose }: {
   ch: Chapter; step: Step; answered: boolean;
   /** `start`: the last card's "Start the step". */
   onClose: (start?: boolean) => void;
 }) {
+  // The last card has handed over: the card is gone, the light goes to the form's first field, and then it goes too.
+  const [handed, setHanded] = useState(false);
   const { closeWin } = useDeskUi();
   const how = s.how;
   const rich = !!how?.try;
@@ -177,11 +237,13 @@ export function StepGuide({ ch, step: s, answered, onClose }: {
     }
     return [...out, ...(answered ? [] : [{ k: "finish" as const, x: FINISH }]), { k: "replay" as const, x: REPLAY }];
   }, [how, answered]);
-  const [at, setAt] = useState(0);
+  const [{ at, back }, setCard] = useState({ at: 0, back: false });
   // The practice item has been got right; and the cards whose place the learner has opened (kept, so closing it again does not lock the card).
   const [tried, setTried] = useState(false);
   const [opened, setOpened] = useState<number[]>([]);
+  const all = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLElement>(null);
+  const rig = useRef<HTMLDivElement>(null), leaf = useRef<HTMLDivElement>(null), off = useRef<HTMLDivElement>(null), under = useRef<HTMLDivElement>(null);
   const c = cards[Math.min(at, cards.length - 1)];
   const last = at >= cards.length - 1;
 
@@ -250,7 +312,9 @@ export function StepGuide({ ch, step: s, answered, onClose }: {
   const waiting = !!wait;
   const locked = waiting || (c.k === "try" && !tried);
 
-  const lit = () => { const n = need(); return n ? [n.el] : c.k === "you" ? [target(), inStep('[data-guide="foot"]')] : [target()]; };
+  /** Where the form starts: its first box, or the whole of its first question when that is a choice (never one option). */
+  const field = () => { const f = inStep('[data-guide="you"]')?.querySelector<HTMLElement>("input, textarea, select"); return f?.matches("[type=radio], [type=checkbox]") ? f.closest("fieldset") : f ?? null; };
+  const lit = () => { if (handed) return [field()]; const n = need(); return n ? [n.el] : c.k === "you" ? [target(), inStep('[data-guide="foot"]')] : [target()]; };
   const point = () => {
     const n = need();
     if (n) return n.el;
@@ -265,16 +329,27 @@ export function StepGuide({ ch, step: s, answered, onClose }: {
     return t;
   };
 
-  // The keyboard goes to the card, and back to the button that opened it.
-  useEffect(() => () => inStep("[data-guide-open]")?.focus({ preventScroll: true }), []);
+  // The keyboard goes to the card, and back to the button that opened it, as the card does. After the last card both
+  // have gone to the form instead (step-modal.tsx).
+  useLayoutEffect(() => {
+    const a = all.current;
+    return () => { const card = a?.querySelector<HTMLElement>("[data-step-guide]"); if (a && card) putAway(a, card, () => inStep("[data-guide-open]"), true); };
+  }, []);
+  const over = useRef(false);
+  useEffect(() => () => { if (!over.current) inStep("[data-guide-open]")?.focus({ preventScroll: true }); }, []);
 
   // Escape closes the card before the step: heard on the way down, ahead of the step's own listener, and marked
   // handled as float-window.tsx does. An open window, toolbar menu or glossary definition keeps its turn.
   const close = useRef(onClose);
   useEffect(() => { close.current = onClose; });
   useEffect(() => {
+    if (!handed) return;
+    const id = setTimeout(() => close.current(), HANDOVER);
+    return () => clearTimeout(id);
+  }, [handed]);
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented || q('.float-win, [data-desk-dock] [aria-expanded="true"], [data-gloss][aria-expanded="true"]')) return;
+      if (e.key !== "Escape" || e.defaultPrevented || over.current || q('.float-win, [data-desk-dock] [aria-expanded="true"], [data-gloss][aria-expanded="true"]')) return;
       e.preventDefault();
       close.current();
     };
@@ -295,7 +370,7 @@ export function StepGuide({ ch, step: s, answered, onClose }: {
   // the place that covers least and the hole is cut clear of it (spotlight.tsx). With nothing lit, the middle.
   const [pos, setPos] = useState<Place | null>(null);
   useLayoutEffect(() => {
-    const put = () => {
+    const put = (follow: boolean) => {
       const el = root.current;
       if (!el) return;
       // Measured pixels are real ones; the page is drawn with CSS zoom, so they are divided by it to become a style.
@@ -304,7 +379,7 @@ export function StepGuide({ ch, step: s, answered, onClose }: {
       const b = rs.length ? { left: Math.min(...rs.map((r) => r.left)), top: Math.min(...rs.map((r) => r.top)), right: Math.max(...rs.map((r) => r.right)), bottom: Math.max(...rs.map((r) => r.bottom)) } : null;
       const phone = narrow(), m = (phone ? 0 : 16) * z, gap = 18 * z, head = 60 * z, foot = (phone ? (matchMedia("(max-width: 767px)").matches ? 56 : 76) : 84) * z;
       const cx = (x: number) => Math.max(m, Math.min(x, vw - m - w)), cy = (y: number) => Math.max(head, Math.min(y, Math.max(head, vh - foot - h)));
-      let best: [number, number] = [(vw - w) / 2, cy((vh - foot - h) / 2)], tail: Place["tail"] = null;
+      let best: [number, number] = [(vw - w) / 2, cy((vh - foot - h) / 2)], tail: Place["tail"] = null, spot = -1;
       if (b) {
         // The thing in hand (the pointer's target) when it is inside what is lit; otherwise the lit part's own start.
         const pt = point()?.getBoundingClientRect();
@@ -317,7 +392,7 @@ export function StepGuide({ ch, step: s, answered, onClose }: {
         // A place that clears what is lit but was pushed off its side by the screen's edge is no longer beside it: it comes second.
         const beside = ([l, t]: [number, number], i: number) => (!phone && i < 2 ? Math.min(t + h, b.bottom) - Math.max(t, b.top) >= Math.min(36 * z, b.bottom - b.top) : Math.min(l + w, b.right) - Math.max(l, b.left) >= Math.min(36 * z, b.right - b.left));
         const cost = spots.map((p, i) => over(p) + (beside(p, i) ? 0 : 0.5));
-        best = spots[cost.indexOf(Math.min(...cost))];
+        spot = cost.indexOf(Math.min(...cost)); best = spots[spot];
         // The tail: on the edge of the card that faces what is left lit, level with the thing in hand where the two overlap.
         const [l, t] = best, hole = cutOut(b, { left: l - 8, top: t - 8, right: l + w + 8, bottom: t + h + 8 });
         if (hole) {
@@ -330,16 +405,50 @@ export function StepGuide({ ch, step: s, answered, onClose }: {
           if (side && near && a >= h0 && a <= h1) tail = { side, at: Math.round((a - (across ? t : l)) / z) };
         }
       }
-      const next: Place = { left: Math.round(best[0] / z), top: Math.round(best[1] / z), tail };
+      const next: Place = { left: Math.round(best[0] / z), top: Math.round(best[1] / z), tail, spot, follow };
       setPos((old) => (old && old.left === next.left && old.top === next.top && old.tail?.side === tail?.side && old.tail?.at === tail?.at ? old : next));
     };
-    put();
-    const id = setInterval(put, 250);
-    window.addEventListener("resize", put);
-    document.addEventListener("scroll", put, true);
-    return () => { clearInterval(id); window.removeEventListener("resize", put); document.removeEventListener("scroll", put, true); };
+    put(false);
+    const id = setInterval(() => put(false), 250), stay = () => put(true);
+    window.addEventListener("resize", stay);
+    document.addEventListener("scroll", stay, true);
+    return () => { clearInterval(id); window.removeEventListener("resize", stay); document.removeEventListener("scroll", stay, true); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- per card and per state of it
   }, [at, waiting, tried]);
+
+  // The card on its way: left, top, how small it is (out of the button), its two turns, how far down the pile it still is,
+  // and how much of the card before it is still to be seen.
+  const card = useRef<Glider | null>(null);
+  useLayoutEffect(() => {
+    const g = card.current = glider(([x, y, small, rx, ry, down, gone], to, still) => {
+      if (!rig.current || !leaf.current || !under.current || !off.current) return;
+      const up = under.current.dataset.up ? -1 : 1, turn = (k: number) => `perspective(1200px) rotateX(${rx * k}deg) rotateY(${ry * k}deg)`;
+      rig.current.style.transform = still ? "" : `translate(${x - to[0]}px, ${y - to[1]}px) scale(${1 - small})`;
+      rig.current.style.opacity = still ? "" : String(Math.min(1, (0.8 - small) * 8));
+      leaf.current.style.transform = still ? "" : `${turn(1)} translateY(${down * 7 * up}px) scale(${1 - down * 0.03})`;
+      // The pile turns half as far, so the card in hand lifts off it.
+      [...under.current.children].forEach((e, i) => { const d = Math.max(0, i + 1 + down); Object.assign((e as HTMLElement).style, { transform: `${still ? "" : turn(0.5)} translateY(${d * 7 * up}px) scaleX(${1 - d * 0.03})`, opacity: String(Math.max(0, Math.min(1, 3 - d))) }); });
+      // The card taken off turns over like a page. On a phone it is as wide as the screen, so it slides off the side.
+      const side = off.current.dataset.back ? 1 : -1, away = side * (1 - gone);
+      if (still) off.current.replaceChildren();
+      Object.assign(off.current.style, { transform: still ? "" : narrow() ? `translateX(${away * 100}%) rotate(${away * 3}deg)` : `perspective(1200px) translateX(${away * 60}px) rotateY(${away * 88}deg)`, transformOrigin: side < 0 ? "0 50%" : "100% 50%", opacity: String(Math.min(1, gone * 5)) });
+    });
+    return () => g.stop();
+  }, []);
+  const was = useRef<{ at: number; waiting: boolean; tried: boolean; spot: number } | null>(null);
+  useLayoutEffect(() => {
+    const g = card.current, w = was.current, el = root.current;
+    if (!pos || !g || !el) return;
+    const to = [pos.left, pos.top, 0, 0, 0, 0, 0], swing = narrow() ? 5 : 15;
+    if (!w) {
+      const b = inStep("[data-guide-open]")?.getBoundingClientRect(), z = zoom();
+      g.to(to, OPENING, { from: () => [b ? (b.left + b.width / 2) / z - el.offsetWidth / 2 : pos.left, b ? (b.top + b.height / 2) / z - el.offsetHeight / 2 : pos.top + 24, 0.8, -50, narrow() ? 14 : 38, 0, 0] });
+    } else if (w.at !== at) {
+      g.to(to, GLIDE, { kick: [0, 0, 0, 0, back ? -swing : swing], from: (n) => [n[0], n[1], n[2], n[3], n[4], back ? -1 : 1, off.current?.childElementCount ? 1 : n[6]] });
+    } else if ((w.waiting && !waiting) || (!w.tried && tried)) g.to(to, GLIDE, { kick: [0, 0, 0, narrow() ? -6 : -12] });
+    else g.to(to, pos.follow && w.spot === pos.spot ? 0 : GLIDE);
+    was.current = { at, waiting, tried, spot: pos.spot };
+  }, [pos, at, back, waiting, tried]);
 
   // Once the card has its place (until then it is hidden, and a hidden thing takes no focus).
   const placed = !!pos;
@@ -348,33 +457,55 @@ export function StepGuide({ ch, step: s, answered, onClose }: {
   /** To another card. A window the learner opened for this one is put away, so it cannot sit over the next card's subject. */
   const go = (i: number) => {
     if (place && opened.includes(at)) closeWin(place.key);
-    setAt(i);
+    // The card in hand is seen leaving, unless the one before it still is: pressed quickly, the cards only move on.
+    if (off.current && leaf.current && root.current && !card.current?.moving() && calm() === "smooth") {
+      const old = picture(leaf.current);
+      Object.assign(old.style, { width: `${root.current.offsetWidth}px`, height: `${root.current.offsetHeight}px` });
+      off.current.replaceChildren(old);
+      off.current.dataset.back = i < at ? "1" : "";
+    }
+    setCard({ at: i, back: i < at });
+  };
+  /** The last card's button: the card goes into the form's first field, and so does the keyboard. */
+  const start = () => {
+    over.current = true;
+    setHanded(true);
+    onClose(true);
+    // After `onClose`, so the form has been scrolled to its place by the time the card looks for the field.
+    if (all.current && root.current) putAway(all.current, root.current, field, false);
   };
 
   const kind = waiting ? "open" : c.k;
   const heading = waiting ? "Open it yourself" : TITLE[c.k];
   const done = s.o?.replace(/^done when:\s*/i, "").replace(/^./, (ch0) => ch0.toUpperCase());
+  const left = cards.length - 1 - at, move = `${at}-${wait?.say ?? ""}-${pos?.spot}-${handed}`;
   const TAIL: Record<Side, string> = { left: "-left-[9px] border-b border-l", right: "-right-[9px] border-r border-t", top: "-top-[9px] border-l border-t", bottom: "-bottom-[9px] border-b border-r" };
   return (
-    <div className="pointer-events-none fixed inset-0 z-[75]">
-      <Spotlight name="data-guide-scrim" getEls={lit} avoid={() => root.current} point={c.k === "example" || c.k === "try" ? undefined : point} dep={`${at}-${wait?.say ?? ""}-${answered}-${pos?.left}-${pos?.top}`}>
-        <section ref={root} tabIndex={-1} data-step-guide data-card={kind} data-at={at + 1} data-total={cards.length} aria-label={`Show me how, step ${s.n}: ${heading}`} style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: "hidden" }}
+    <div ref={all} className="pointer-events-none fixed inset-0 z-[75]">
+      <Spotlight name="data-guide-scrim" getEls={lit} avoid={() => root.current} point={handed || c.k === "example" || c.k === "try" ? undefined : point} move={move} breathe={waiting && !handed} dep={`${move}-${answered}-${pos?.left}-${pos?.top}`} className={handed ? "guide-out" : ""}>
+        {!handed && <section ref={root} tabIndex={-1} data-step-guide data-card={kind} data-at={at + 1} data-total={cards.length} aria-label={`Show me how, step ${s.n}: ${heading}`} style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: "hidden" }}
           className={`${cardBase} ${c.k === "try" ? "max-h-[78%] min-[981px]:w-[520px]" : "max-h-[64%] max-[980px]:max-h-[58%] min-[981px]:w-[400px]"}`}>
-          {pos?.tail && <span data-guide-tail={pos.tail.side} aria-hidden className={`absolute h-[18px] w-[18px] rotate-45 rounded-[3px] border-slate-300 bg-white ${TAIL[pos.tail.side]}`} style={pos.tail.side === "left" || pos.tail.side === "right" ? { top: pos.tail.at - 9 } : { left: pos.tail.at - 9 }} />}
+          <div ref={rig} className="guide-rig relative flex min-h-0 flex-col">
+          {/* The cards still to come: two edges, then one, then none. On the side away from what the card points at. */}
+          <div ref={under} aria-hidden data-up={pos?.tail?.side === "bottom" ? "1" : ""} className="pointer-events-none absolute inset-0">
+            {[1, 2].map((i) => <div key={i} className={`${sheet} absolute inset-0 ${i > left ? "invisible" : ""}`} style={{ zIndex: -i }} />)}
+          </div>
+          <div ref={leaf} className={`${sheet} relative flex min-h-0 flex-col shadow-[0_12px_32px_-12px_rgba(20,31,66,0.28)]`}>
+          {pos?.tail && <span key={move} data-guide-tail={pos.tail.side} aria-hidden className={`desk-fade absolute h-[18px] w-[18px] rotate-45 rounded-[3px] border-slate-300 bg-white ${TAIL[pos.tail.side]}`} style={pos.tail.side === "left" || pos.tail.side === "right" ? { top: pos.tail.at - 9 } : { left: pos.tail.at - 9 }} />}
           <header className="relative flex shrink-0 items-start gap-3 px-4 pt-3.5">
-            <span data-guide-icon={kind} aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[#3d63d9] text-white"><Icon name={ICON[kind]} size={18} /></span>
+            <span data-guide-icon={kind} className="contents"><Tile id={`${at}-${kind}-${c.k === "try" && tried}`} icon={c.k === "try" && tried ? "check" : ICON[kind]} right={c.k === "try" && tried} back={back} /></span>
             <div className="min-w-0 flex-1">
               <p className="m-0 text-[12px] font-semibold leading-[1.3] tabular-nums text-sky-700">Guide, card {at + 1} of {cards.length}</p>
-              <h3 className="m-0 mt-0.5 text-[17px] font-bold leading-[1.25] tracking-[-0.012em] text-slate-900">{heading}</h3>
+              <h3 key={`${at}-${kind}`} {...rise(0)} className="desk-rise m-0 mt-0.5 text-[17px] font-bold leading-[1.25] tracking-[-0.012em] text-slate-900">{heading}</h3>
             </div>
             <button type="button" data-guide-close data-guide-skip onClick={() => onClose()} aria-label="Close the guide" title="Close the guide" className="focus-ring -mr-1.5 -mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 max-sm:h-11 max-sm:w-11"><Icon name="x" size={16} /></button>
           </header>
-          <div aria-live="polite" data-guide-body className="desk-scroll scroll-hint min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-2.5">
+          <div aria-live="polite" data-guide-body className="guide-body desk-scroll scroll-hint min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-2.5">
             {wait ? <Body text={`${wait.say}\nThe guide opens nothing for you. It goes on by itself when you have clicked.`} /> : (
-              <>
+              <Fragment key={at}>
                 <Body text={c.x} />
                 {c.k === "do" && (how?.job || done) && (
-                  <div data-guide-note className="mt-3 rounded-lg border border-[#cdd9f6] bg-[#e9effd] px-3 py-2.5 text-[13.5px] leading-[1.5] text-[#16213f]">
+                  <div data-guide-note {...rise(3)} className="desk-rise mt-3 rounded-lg border border-[#cdd9f6] bg-[#e9effd] px-3 py-2.5 text-[13.5px] leading-[1.5] text-[#16213f]">
                     <p className="m-0 flex items-center gap-1.5 text-[12px] font-semibold text-sky-800"><Icon name="info" size={14} />Note</p>
                     {how?.job && <p className="m-0 mt-1"><b className="font-semibold">Your job in this step: </b><Rich text={how.job} /></p>}
                     {done && <p className="m-0 mt-1"><b className="font-semibold">It is done when: </b><Rich text={done} /></p>}
@@ -383,23 +514,27 @@ export function StepGuide({ ch, step: s, answered, onClose }: {
                 {reading !== null && !rich && <p className="m-0 mt-2 text-[13px] leading-[1.5] text-slate-600">Open it from the toolbar: Learn › Chapter reading › <span className="font-medium text-slate-900">{reading}</span></p>}
                 {place && opened.includes(at) && <p className="m-0 mt-2 text-[13px] leading-[1.5] text-slate-600"><Rich text={`\`Next\` puts this window away. It is always in the toolbar: ${place.path}.`} /></p>}
                 {c.k === "try" && how?.try && <TryIt t={how.try} done={tried} onDone={() => setTried(true)} />}
-              </>
+              </Fragment>
             )}
-            {locked && <p data-guide-wait className="m-0 mt-2 text-[13px] font-medium leading-[1.5] text-amber-800">{waiting ? "Next is locked until you have opened it." : "Next is locked until your practice answer is right."}</p>}
+            {locked && <p key={move} data-guide-wait {...rise(3)} className="desk-rise m-0 mt-2 text-[13px] font-medium leading-[1.5] text-amber-800">{waiting ? "Next is locked until you have opened it." : "Next is locked until your practice answer is right."}</p>}
           </div>
           <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-slate-200 px-4 py-2.5">
             <div className="flex min-w-0 items-center gap-2">
-              <div data-guide-dots className="flex items-center gap-[5px]">
-                {cards.map((_, i) => <span key={i} role="img" aria-label={`Card ${i + 1}`} aria-current={i === at ? "step" : undefined} className={`h-1.5 shrink-0 rounded-full ${i === at ? "w-5 bg-[#3d63d9]" : i < at ? "w-1.5 bg-[#9db6f3]" : "w-1.5 bg-slate-300"}`} />)}
+              {/* Each dot is as long as the lit one and cut short; as the lit place moves on, one is drawn in and the next drawn out. */}
+              <div data-guide-dots className="flex items-center pr-[9px]">
+                {cards.map((_, i) => <span key={i} role="img" aria-label={`Card ${i + 1}`} aria-current={i === at ? "step" : undefined} style={{ clipPath: `inset(0 ${i === at ? 0 : 14}px 0 0 round 3px)`, transform: i > at ? "translateX(14px)" : "none" }} className={`-mr-[9px] h-1.5 w-5 shrink-0 transition-[clip-path,transform] duration-300 ease-[var(--ease-out)] motion-reduce:transition-none ${i === at ? "bg-[#3d63d9]" : i < at ? "bg-[#9db6f3]" : "bg-slate-300"}`} />)}
               </div>
               <span data-guide-count className="shrink-0 text-[12px] tabular-nums text-slate-500">{at + 1} / {cards.length}</span>
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-1">
               <button type="button" data-guide-back disabled={at === 0} onClick={() => go(at - 1)} className={ghost}><Icon name="arrowLeft" size={14} />Back</button>
-              <button type="button" data-guide-next disabled={locked} onClick={() => (last ? onClose(!answered) : go(at + 1))} className="desk-btn desk-btn-primary focus-ring inline-flex items-center gap-1.5">{!last ? "Next" : answered ? "Close" : "Start the step"}<Icon name={last ? "check" : "arrowRight"} size={14} /></button>
+              <button type="button" data-guide-next disabled={locked} onClick={() => (!last ? go(at + 1) : answered ? onClose() : start())} className={`desk-btn desk-btn-primary focus-ring relative inline-flex items-center gap-1.5 ${(c.k === "try" && tried) || opened.includes(at) ? "guide-alive" : ""}`}>{!last ? "Next" : answered ? "Close" : "Start the step"}<Icon name={last ? "check" : "arrowRight"} size={14} /></button>
             </div>
           </footer>
-        </section>
+          </div>
+          <div ref={off} aria-hidden className="pointer-events-none absolute left-0 top-0" />
+          </div>
+        </section>}
       </Spotlight>
     </div>
   );

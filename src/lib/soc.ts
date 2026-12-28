@@ -88,7 +88,7 @@ export interface HowTry {
  */
 export interface StepHow { work: string; job?: string; cards: { k: "do" | "where" | "example" | "you" | "check"; x: string; on?: string }[]; try?: HowTry }
 export interface Step {
-  n: number; kind: StepKind; t: string; pts: number; data?: Block[]; opt?: string[]; techOpt?: string[]; /** Wrong here fails the task whatever the total. */ critical?: boolean; fields?: { label: string; /** A format example shown in the box ("hh:mm"). Never the answer or one of its accepted spellings: backend/tests/test_soc.py. */ hint?: string }[]; minWords?: number;
+  n: number; kind: StepKind; t: string; pts: number; data?: Block[]; opt?: string[]; techOpt?: string[]; /** Wrong here fails the task whatever the total. */ critical?: boolean; fields?: { label: string; /** A format example shown in the box ("hh:mm"). Never the answer or one of its accepted spellings: backend/tests/test_soc.py. */ hint?: string }[]; minWords?: number; /** Write steps: the example shown in the empty box, about something else. */ eg?: string;
   /** "Done when", the help and the sources (docs/TASKS.md section 2). All optional: a chapter gets them when its content lands. */
   o?: string; help?: StepHelp; src?: Src[]; how?: StepHow;
 }
@@ -272,7 +272,7 @@ export const getYourClients = () => api.get<{ clients: YourClientCard[] }>("/me/
  * switched on, "down" = not reachable or its reply was unusable). `copied`: the answer was lifted from the evidence or
  * the model answer, scored nothing and was sent to no model.
  */
-export interface WriteMark { markedBy?: "ai" | "keywords"; aiWhy?: "off" | "down"; copied?: "evidence" | "model"; ai?: { notes: string[]; model: string } }
+export interface WriteMark { markedBy?: "ai" | "keywords"; aiWhy?: "off" | "down"; copied?: "evidence" | "model" | "example"; ai?: { notes: string[]; model: string } }
 
 /**
  * A typed-search step, kind "query" (docs/TASKS.md section 8): the learner types a search, the server runs it over the
